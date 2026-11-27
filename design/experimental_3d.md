@@ -201,6 +201,42 @@ signs respectively 3 and 5 pixels to the right and both 8 pixels lower in
 the browser pre-roll frame. A patch on the fountain was 4 pixels lower with
 no horizontal offset. These measurements describe those three image details.
 
+### Castle Trodain turn UI and motion
+
+The game renderer identifies the native board to the client so it can select
+the English HUD and the matching camera, roll and input presentation. At the
+780×448 reference size the four seats occupy roughly x=500–730, y=240–389.
+The upper-left action menu exposes Roll, View board, Sell stocks, Manage shops
+and Other. View board is local inspection. Shop, trade and auction submenus
+send the existing server actions. The separate yes/no strips appear at the
+same upper-left anchor for stop and purchase. The purchase phase replaces
+the four rows with the buyer’s asset summary and the district share strip.
+Prices, holdings, available undo and the accepted choice come from the server.
+The venture selection grid uses the original card frame and Slime backs.
+Server ownership and legal selections determine which cells can be picked.
+
+The status pane uses the two original dark strip images over the seat color,
+the IA4 missing-suit plate, and the English name font. Its cash and net-worth
+fields index 20-pixel cells of the vertical IA8 texture `ui_number01.tpl`.
+Both values come from live state and align against separate right edges.
+The English text uses the locally decoded font sheets. Reference-sized glyphs
+scale with viewport height. The source share certificate uses RGB565. Dice
+effects use the IA8 glint and C8 star with its RGB5A3 palette from the original
+effect texture archive. The renderer positions and tints these particles
+during the spin.
+
+The throw trajectory was sampled from consecutive Dolphin frames 1803–1837.
+The camera moves back toward the board on release. The die drops into the
+foreground, rebounds, holds the result, and slides into the movement counter.
+The counter is docked by frame 34 after release, and the route indicators
+return at about frame 52. Both the visual motion and the local presentation
+barrier use the playback clock. Reduced motion shows the result directly.
+The exported weighted body and head lift together on adjacent steps. In the
+reference, frames 5412, 5416 and 5420 show takeoff, apex and landing.
+The adjacent hop and its camera follow use those eight 60 Hz frames on Trodain.
+The last step also retains the existing arrival pause.
+Motion is visual and transitions between legal squares supplied by the server.
+
 ## Coordinated turn pacing
 
 The browser now presents one foreground action at a time. Supporting movement

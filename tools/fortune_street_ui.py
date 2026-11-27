@@ -8,10 +8,22 @@ import struct
 from pathlib import Path
 
 if __package__:
-    from .fortune_street_textures import _decode_ia8, _encode_png, decode_tpl
+    from .fortune_street_textures import (
+        _decode_color16,
+        _decode_ia8,
+        _encode_png,
+        _rgb565,
+        decode_tpl,
+    )
     from .import_fortune_street_graphics import staged_output, validate_output
 else:
-    from fortune_street_textures import _decode_ia8, _encode_png, decode_tpl
+    from fortune_street_textures import (
+        _decode_color16,
+        _decode_ia8,
+        _encode_png,
+        _rgb565,
+        decode_tpl,
+    )
     from import_fortune_street_graphics import staged_output, validate_output
 
 LAYOUT_PATH = "arc/blyt/ui_game_003.brlyt"
@@ -199,7 +211,7 @@ def parse_brlyt(data: bytes) -> dict:
 
 
 def decode_tpl_ui(data: bytes) -> bytes:
-    """Decode the RGB5A3 and IA8 TPL formats used by the native HUD/menu."""
+    """Decode RGB565, RGB5A3, IA4 and IA8 single-image TPL resources."""
     if len(data) < 24 or data[:4] != b"\x00\x20\xaf\x30":
         raise ValueError("invalid TPL header")
     _, table_offset = struct.unpack_from(">II", data, 4)
@@ -220,12 +232,17 @@ def decode_tpl_ui(data: bytes) -> bytes:
         raise ValueError("invalid TPL dimensions or image offset")
     if gx_format == 5:
         return decode_tpl(data)
-    if gx_format != 3:
+    if gx_format == 2:
+        size = ((width + 7) // 8) * ((height + 3) // 4) * 32
+        return _decode_ia4(data[image_offset : image_offset + size], width, height)
+    if gx_format not in (3, 4):
         raise ValueError(f"unsupported TPL GX format: {gx_format}")
     size = ((width + 3) // 4) * ((height + 3) // 4) * 32
     if size > len(data) - image_offset:
-        raise ValueError("TPL IA8 image is truncated")
-    pixels = _decode_ia8(data[image_offset:image_offset + size], width, height)
+        raise ValueError("TPL image data is truncated")
+    image = data[image_offset:image_offset + size]
+    pixels = (_decode_color16(image, width, height, expand=_rgb565) if gx_format == 4
+              else _decode_ia8(image, width, height))
     return _encode_png(width, height, pixels)
 
 
@@ -500,7 +517,8 @@ def extract_play_ui_bundle(
         "ui_face_dummy00.tpl", "ui_face_dummy01.tpl",
         "ui_face_dummy02.tpl", "ui_face_dummy03.tpl",
         "ui_spade2.tpl", "ui_heart2.tpl", "ui_diamond2.tpl", "ui_club2.tpl",
-        "ui_number02.tpl", "ui_botan.tpl", "ui_window_17a.tpl", "ui_window_17b.tpl",
+        "ui_number01.tpl", "ui_number02.tpl", "ui_mark_back2.tpl", "ui_ya09.tpl",
+        "ui_botan.tpl", "ui_window_17a.tpl", "ui_window_17b.tpl",
         "ui_window_17c.tpl", "ui_window_17d.tpl",
     )
     layouts = {}
@@ -599,7 +617,7 @@ def extract_play_ui_bundle(
             "portraits": portrait_map,
             "fonts": font_manifest,
             "formatLimit": (
-                "RGB5A3 and IA8 TPL textures are decoded. Referenced RFNA/RFNT font "
+                "RGB565, RGB5A3, IA4 and IA8 TPL textures are decoded. Referenced RFNA/RFNT font "
                 "atlases export IA4/IA8 ASCII glyph cells and advance metrics; other "
                 "GX formats remain source references in layout JSON."
             ),

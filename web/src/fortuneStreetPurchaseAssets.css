@@ -1,0 +1,51 @@
+.purchase-assets {
+  color: white; pointer-events: none; text-shadow: 0 1px 2px #000;
+  font: 3vh/1 "Avenir Next Condensed","Arial Narrow",sans-serif;
+}
+.purchase-market,.purchase-buyer {
+  position: fixed; z-index: 16; right: 6.4%; box-sizing: border-box;
+}
+.purchase-market {
+  top: 4.45%; width: 26.5%; height: 13.6%;
+  display: grid; grid-template-columns: 23% 1fr; gap: .25vw;
+}
+.purchase-market ul {
+  margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  list-style: none; min-width: 0; gap: .2vw;
+}
+.purchase-market li,.purchase-share-price {
+  display: grid; grid-template-rows: 52% 48%; align-items: center; justify-items: stretch;
+  min-width: 0; padding: .25vh .25vw; border-radius: .85vh;
+  background: var(--purchase-seat,#a6a5a1);
+}
+.purchase-market :is(li,.purchase-share-price) strong {
+  display: grid; place-content: center; grid-auto-flow: column; align-items: baseline; height: 91%;
+  color: white; background: #050519; border-radius: .65vh; font-size: 3.45vh;
+}
+.purchase-share-price img { width: 86%; height: 80%; object-fit: contain; }
+.purchase-share-price span { display: grid; place-items: center; height: 100%; }
+.purchase-share-price small { font-size: .67em; color: #ffd958; }
+.purchase-seat-portrait { height: 100%; min-height: 0; }
+.purchase-seat-portrait :is(img,span,svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.purchase-buyer {
+  right: 6.4%; bottom: 13.25%; width: 20.4%; height: 17.5%;
+  border-radius: .8vh; padding: .35vh .26vw; background: var(--purchase-seat,#1685ff);
+}
+.purchase-buyer-name {
+  display: flex; height: 30%; gap: .4vw; align-items: center;
+  color: #fff; font-size: 3.5vh; text-shadow: 1px 1px 2px #171622;
+}
+.purchase-buyer-name .purchase-seat-portrait { aspect-ratio: 1; }
+.purchase-buyer dl { height: 70%; margin: 0; display: grid; grid-template-rows: repeat(3,1fr); }
+.purchase-buyer dl div {
+  display: flex; align-items: center; justify-content: space-between; gap: .3vw;
+  padding: 0 .45vw; border-radius: .65vh; background: #04041c;
+  border-bottom: 1px solid var(--purchase-seat);
+}
+.purchase-buyer dt { font: inherit; text-transform: none; color: #fff; }
+.purchase-buyer dd { margin: 0; font: bold 3.25vh/1 sans-serif; }
+@media (max-aspect-ratio: 1/1) {
+  .purchase-market { right: 3%; width: 44%; height: 9%; }
+  .purchase-buyer { right: 3%; width: 36%; height: 11.5%; }
+  .purchase-assets,.purchase-market :is(li,.purchase-share-price) strong,.purchase-buyer-name,.purchase-buyer dd { font-size: 3.2vw; }
+}

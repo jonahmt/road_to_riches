@@ -1,5 +1,4 @@
-import type { CSSProperties } from "react";
-import { nativeUiTexture } from "./nativeGameUiAssets";
+import { useState } from "react";
 import { NativeBitmapText } from "./NativeBitmapText";
 import "./TurnMenu.css";
 
@@ -12,46 +11,43 @@ const ACTIONS = [
   ["auction", "Auction"],
 ] as const;
 
-export function TurnMenu({ nativeTrodain, responsePending, onSubmit }: {
+type Action = (typeof ACTIONS)[number][0];
+
+export function TurnMenu({ nativeTrodain, responsePending, onSubmit, onViewBoard }: {
   nativeTrodain: boolean;
   responsePending: boolean;
   onSubmit: (value: unknown) => void;
+  onViewBoard?: () => void;
 }) {
-  const cssVars = {
-    "--menu-frame-a": nativeUiTexture("ui_window_17a.png") ? `url("${nativeUiTexture("ui_window_17a.png")}")` : "none",
-    "--menu-frame-b": nativeUiTexture("ui_window_17b.png") ? `url("${nativeUiTexture("ui_window_17b.png")}")` : "none",
-    "--menu-frame-c": nativeUiTexture("ui_window_17c.png") ? `url("${nativeUiTexture("ui_window_17c.png")}")` : "none",
-    "--menu-frame-d": nativeUiTexture("ui_window_17d.png") ? `url("${nativeUiTexture("ui_window_17d.png")}")` : "none",
-  } as CSSProperties;
+  const [submenu, setSubmenu] = useState<"root" | "shops" | "other">("root");
+  const text = (label: string, size = 15) => nativeTrodain ? <NativeBitmapText text={label} size={size} /> : label;
+  const actionButton = (value: Action, label: string) => <button key={value} type="button"
+    className="secondary native-turn-action" data-turn-action={value} aria-label={label}
+    disabled={responsePending} onClick={() => onSubmit(value)}><span className="native-turn-action-label">{text(label)}</span></button>;
+  const nativeRows = submenu === "root" ? <>
+    {actionButton("roll", "Roll")}
+    <button type="button" className="secondary native-turn-action" data-turn-action="view_board"
+      disabled={responsePending || !onViewBoard} onClick={onViewBoard}><span className="native-turn-action-label">{text("View board")}</span></button>
+    {actionButton("sell_stock", "Sell stocks")}
+    <button type="button" className="secondary native-turn-action" data-turn-action="manage_shops"
+      disabled={responsePending} aria-expanded={false} onClick={() => setSubmenu("shops")}><span className="native-turn-action-label">{text("Manage shops")}</span></button>
+    <button type="button" className="secondary native-turn-action" data-turn-action="other"
+      disabled={responsePending} aria-expanded={false} onClick={() => setSubmenu("other")}><span className="native-turn-action-label">{text("Other")}</span></button>
+  </> : <>
+    <button type="button" className="secondary native-turn-action native-turn-back" onClick={() => setSubmenu("root")} disabled={responsePending}>
+      <span className="native-turn-action-label">{text("‹ Back")}</span>
+    </button>
+    {(submenu === "shops" ? ACTIONS.slice(2, 4) : ACTIONS.slice(4)).map(([value, label]) => actionButton(value, label))}
+  </>;
+
   return (
-    <div
-      className="turn-menu native-turn-menu"
-      role="group"
-      aria-label="Turn actions"
-      data-native-turn-actions
-      data-source-layout="ui_menu_009c.brlyt"
-      style={cssVars}
-    >
-      <span className="native-menu-frame native-menu-frame-a" aria-hidden="true" />
-      <span className="native-menu-frame native-menu-frame-b" aria-hidden="true" />
-      <span className="native-menu-frame native-menu-frame-c" aria-hidden="true" />
-      <span className="native-menu-frame native-menu-frame-d" aria-hidden="true" />
+    <div className={`turn-menu native-turn-menu${nativeTrodain ? " is-native-trodain" : ""}`} role="group"
+      aria-label="Turn actions" data-native-turn-actions data-source-layout="ui_menu_009c.brlyt"
+      data-menu-page={submenu}>
       <div className="action-grid">
-        {ACTIONS.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className="secondary native-turn-action"
-            data-turn-action={value}
-            aria-label={label}
-            disabled={responsePending}
-            onClick={() => onSubmit(value)}
-          >
-            <span className="native-turn-action-label">{nativeTrodain ? <NativeBitmapText text={label} size={15} /> : label}</span>
-          </button>
-        ))}
+        {nativeTrodain ? nativeRows : ACTIONS.map(([value, label]) => actionButton(value, label))}
       </div>
-      <p className="turn-menu-help">{nativeTrodain ? <NativeBitmapText text="WASD / arrows to choose · Enter / Space to confirm" size={11} /> : "WASD / arrows to choose · Enter / Space to confirm"}</p>
+      {!nativeTrodain && <p className="turn-menu-help">{text("WASD / arrows: choose · Enter / Space: confirm", 11)}</p>}
     </div>
   );
 }

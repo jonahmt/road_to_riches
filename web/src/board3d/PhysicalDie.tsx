@@ -5,11 +5,13 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Group, Mesh, NeutralToneMapping } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { DIE_PIPS, DICE_ROLL_DURATION_MS } from "../dicePresentation";
+import { NATIVE_DIE_TUMBLE_MS } from "./fortuneStreetDieMotion";
 import { DIE_FACES, physicalDieFaceValue, physicalDieRotation, physicalDieSpin } from "./dieGeometry";
 
 import { hasNativeBoardObjects, nativeBoardModel } from "./FortuneStreetBoardObjects";
 
 interface DieProps {
+  native: boolean;
   value: number;
   rolling: boolean;
   spinning?: boolean;
@@ -50,23 +52,23 @@ export default function PhysicalDie(props: DieProps) {
         <ambientLight intensity={1.5} />
         <directionalLight position={[-3, 5, 6]} intensity={2.4} />
         <directionalLight position={[4, -2, -2]} intensity={0.5} color="#8bbdce" />
-        <DieMesh value={props.value} rolling={props.rolling && !reduced} startedAt={props.startedAt} spinning={props.spinning} />
+        <DieMesh native={props.native} value={props.value} rolling={props.rolling && !reduced} startedAt={props.startedAt} spinning={props.spinning} />
       </Canvas>
     </div>
   </DieBoundary>;
 }
 
-function DieMesh({ value, rolling, startedAt, spinning }: Omit<DieProps, "fallback">) {
+function DieMesh({ native, value, rolling, startedAt, spinning }: Omit<DieProps, "fallback">) {
   const group = useRef<Group>(null);
   const geometry = useMemo(() => new RoundedBoxGeometry(2, 2, 2, 5, 0.10), []);
   const [source, setSource] = useState<Group>();
   useEffect(() => {
-    if (!hasNativeBoardObjects || !document.querySelector('[data-native-board="trodain"]')) return;
+    if (!native || !hasNativeBoardObjects) { setSource(undefined); return; }
     let active = true;
     nativeBoardModel("obj_dice01").then(model => { if (active) setSource(model); })
       .catch(error => console.warn("Native die unavailable", error));
     return () => { active = false; };
-  }, []);
+  }, [native]);
   const die = useMemo(() => {
     if (!source || value < 1 || value > 9) return;
     const model = source.clone(true);
@@ -89,15 +91,15 @@ function DieMesh({ value, rolling, startedAt, spinning }: Omit<DieProps, "fallba
   useEffect(() => () => geometry.dispose(), [geometry]);
   useFrame(() => {
     if (!group.current) return;
-    if (spinning) {
+    if (spinning && rolling) {
       const time = (playbackNow() - startedAt) / 1000;
-      group.current.rotation.set(time * 4.8, time * 3.2, 0);
+      group.current.rotation.set(time * (native ? 17 : 4.8), time * (native ? 12 : 3.2), native ? time * 6.3 : 0);
       return;
     }
-    const progress = rolling ? Math.min(1, Math.max(0, (playbackNow() - startedAt) / DICE_ROLL_DURATION_MS)) : 1;
+    const progress = rolling ? Math.min(1, Math.max(0, (playbackNow() - startedAt) / (native ? NATIVE_DIE_TUMBLE_MS : DICE_ROLL_DURATION_MS))) : 1;
     group.current.rotation.set(...physicalDieSpin(facing, progress));
   });
-  if (die) return <group rotation={[-0.17, -0.23, 0]}>
+  if (die) return <group rotation={[0.12, -0.24, -0.025]}>
     <group ref={group} rotation={rotation}><primitive object={die.model} scale={1 / 6.94} /></group>
   </group>;
   return <group ref={group} rotation={rotation}>

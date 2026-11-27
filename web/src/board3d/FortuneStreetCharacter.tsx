@@ -4,6 +4,7 @@ import { AnimationMixer, Group, LoopOnce, LoopRepeat, Object3D, type AnimationAc
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { playbackSpeed as matchPlaybackSpeed } from "../playback";
+import { diceSpinningAction } from "./characterAnimation";
 import { TextureReadinessContext } from "./textures";
 import {
   CASTLE_TRODAIN_CHARACTER_ROSTER,
@@ -54,7 +55,6 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
   const eventActions = useRef<Partial<Record<FortuneStreetCharacterAction, AnimationAction>>>({});
   const previousStride = useRef(-1);
   const runStep = useRef(-1);
-  const previousAction = useRef<FortuneStreetCharacterAction | undefined>(undefined);
   const [isLoaded, setIsLoaded] = useState(false);
   const reducedMotion = useRef(reduced);
   reducedMotion.current = reduced;
@@ -134,7 +134,6 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
       eventActions.current = eventActionsByType;
       previousStride.current = -1;
       runStep.current = -1;
-      previousAction.current = undefined;
       mixer.current = animationMixer;
       if (!headUrl) { setIsLoaded(true); releaseTicket(); }
       chooseAction(stride?.current ?? -1, reducedMotion.current, idleAction.current,
@@ -166,17 +165,14 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
     const currentStride = stride?.current ?? -1;
     if (currentStride >= 0 && previousStride.current < 0) runStep.current++;
     previousStride.current = currentStride >= 0 ? currentStride : -1;
-    if (action !== previousAction.current) {
-      if (action === "dice_spinning") eventActions.current.dice_throw?.stop();
-      previousAction.current = action;
-    }
     const runIndex = runStep.current >= 0 ? runStep.current % Math.max(1, runActions.current.length) : 0;
     const runAction = runActions.current[runIndex] ?? null;
     let eventAction = action ? eventActions.current[action] : undefined;
     if (action === "dice_spinning") {
-      const throwAction = eventActions.current.dice_throw;
-      eventAction = throwAction && (!throwAction.paused || throwAction.isRunning())
-        ? throwAction : eventActions.current.dice_spinning;
+      eventAction = diceSpinningAction(
+        eventActions.current.dice_throw,
+        eventActions.current.dice_spinning,
+      );
     }
     if (action === "waiting" && currentStride >= 0) eventAction = undefined;
     const specialActions = Object.values(eventActions.current).filter((candidate): candidate is AnimationAction => !!candidate);
@@ -224,7 +220,6 @@ function chooseAction(
   if (idle && idle !== next) idle.stop();
   for (const action of allRuns) if (action !== next) action.stop();
   for (const action of allSpecial) if (action !== next) action.stop();
-  if (next && next === run && shouldRun) run.setEffectiveTimeScale(1.15);
 }
 
 function findBone(root: Object3D, name: string): Object3D | null {

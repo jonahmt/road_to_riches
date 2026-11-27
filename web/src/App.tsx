@@ -1,8 +1,10 @@
+import { FortuneStreetPurchaseAssets } from "./FortuneStreetPurchaseAssets";
+import { nativeDieCenter, nativeMovementDiePhase, NATIVE_DIE_DOCK_MS } from "./board3d/fortuneStreetDieMotion";
 import { FortuneStreetShopPanel, hasFortuneStreetShopPanel } from "./FortuneStreetShopPanel";
 import { FortuneStreetMinimap, hasFortuneStreetMinimap } from "./FortuneStreetMinimap";
 import { isCastleTrodain, TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import { playbackNow } from "./playback";
-import { VentureCardReveal, VentureSelectionResult, VentureBack } from "./VenturePresentation";
+import { VentureCardReveal, VentureSelectionResult, VentureBack, nativeVentureGridFrame } from "./VenturePresentation";
 import { ArcadePresentation } from "./ArcadePresentation";
 import { statusResult } from "./statusResults";
 import { MatchResults } from "./MatchResultsScreen";
@@ -65,9 +67,11 @@ import {
   commissionStatusIndicators,
 } from "./playerStatusPresentation";
 import { getPromptHelp, getPromptTitle } from "./promptMetadata";
+import { ShopDecision } from "./ShopDecision";
 import { StopConfirmationControls } from "./StopConfirmationControls";
 import { TurnMenu } from "./TurnMenu";
-import { nativePlayerPortrait, nativeUiTexture } from "./nativeGameUiAssets";
+import { FortuneStreetStatusArt } from "./FortuneStreetStatusArt";
+import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import { NativeBitmapText } from "./NativeBitmapText";
 import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { UiKeyboardNavigation } from "./KeyboardNavigation";
@@ -609,6 +613,8 @@ function App() {
   }, []);
   const [boardReady, setBoardReady] = useState(false);
   const [nativeTrodain, setNativeTrodain] = useState(false);
+  const [boardOverview, setBoardOverview] = useState(false);
+  const [matchControls, setMatchControls] = useState(false);
   const boardProjector = useRef<BoardProjector | null>(null);
   const {
     clientState,
@@ -623,7 +629,7 @@ function App() {
     clearReportSubmission,
     acknowledgePresentation,
     dismissPresentation,
-  } = useGameClient(DEFAULT_URI, boardReady);
+  } = useGameClient(DEFAULT_URI, boardReady, nativeTrodain);
   const [uri, setUri] = useState(DEFAULT_URI);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
   const [reporterOpen, setReporterOpen] = useState(false);
@@ -778,7 +784,11 @@ function App() {
       : null;
   const blockingPresentationActive =
     activePresentation !== null && activePresentation.type !== "suit_collected";
-  const keyboardRequest = clientState.responsePending || reporterOpen || blockingPresentationActive ? null : clientState.pendingRequest;
+  const browsingBoard = boardOverview && nativeTrodain && ["PRE_ROLL", "CHOOSE_PATH"].includes(clientState.pendingRequest?.type ?? "");
+  useEffect(() => {
+    if (!browsingBoard) setBoardOverview(false);
+  }, [browsingBoard]);
+  const keyboardRequest = browsingBoard || clientState.responsePending || reporterOpen || blockingPresentationActive ? null : clientState.pendingRequest;
   useMovementControls(clientState.pendingRequest, activePresentation, clientState.responsePending,
     reporterOpen || devPanelOpen || clientState.status !== "connected" || clientState.error !== null,
     clientState.playerId, submitResponse, boardProjector);
@@ -941,13 +951,20 @@ function App() {
     return clientState.gameState.board.squares.find((square) => square.id === selectedSquareId) ?? null;
   }, [clientState.gameState, selectedSquareId]);
 
-  const focusSquare =
+  const decisionRequest = nativeTrodain && !blockingPresentationActive &&
+    (clientState.pendingRequest?.type === "CONFIRM_STOP" || clientState.pendingRequest?.type === "BUY_SHOP")
+      ? clientState.pendingRequest : null;
+  const decisionSquare = decisionRequest && clientState.gameState?.board.squares.find(
+    (square) => square.id === decisionRequest.data.square_id,
+  );
+  const activeDecision = decisionSquare && decisionRequest ? { square: decisionSquare, request: decisionRequest } : null;
+  const focusSquare = activeDecision?.square ?? (
     (stopConfirmationActive && currentPlayer
       ? clientState.gameState?.board.squares.find((square) => square.id === currentPlayer.position)
       : selectedSquare) ??
     (clientState.gameState && assignedPlayer
       ? clientState.gameState.board.squares.find((square) => square.id === assignedPlayer.position) ?? null
-      : null);
+      : null));
 
   function handleConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -960,15 +977,23 @@ function App() {
     <main
       data-stock-open={Boolean(stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))}
       data-board-ready={boardReady}
+      data-native-ui={nativeTrodain || undefined}
+      data-match-controls={matchControls || undefined}
+      data-browsing-board={browsingBoard || undefined}
       data-tools-open={devPanelOpen}
       data-request={clientState.pendingRequest?.type ?? ""}
-      data-inspecting={selectedSquareId !== null}
+      data-inspecting={selectedSquareId !== null || activeDecision?.square.type === "SHOP"}
       data-pacing-type={activePresentation?.type}
       data-pacing-phase={activePresentation?.phase}
       data-pacing-id={activePresentation?.requestId}
       className={`app-shell theme-tabletop layout-immersive ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""} ${squareSelection ? "is-square-picking" : ""}`}
     >
       <UiKeyboardNavigation />
+      {nativeTrodain && <button className="native-match-options" type="button" aria-label="Match controls"
+        aria-expanded={matchControls} title="Match controls" onClick={() => setMatchControls(open => !open)}>•••</button>}
+      {browsingBoard && <div className="native-view-back" role="dialog" aria-modal="true" aria-label="View board">
+        <button type="button" data-ui-back data-ui-confirm onClick={() => setBoardOverview(false)}>Back</button>
+      </div>}
       {clientState.status === "connected" && (playback.local || playback.canClaimAll) && <div className="local-playback-controls">
         {playback.local && <label>Game speed <select aria-label="Game speed" value={playback.speed} onChange={event => changePlaybackSpeed(Number(event.target.value))}>
           <option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option>
@@ -1024,14 +1049,16 @@ function App() {
         />
       ) : (
         <>
-          <PlayerHud
+          {activeDecision?.request.type === "BUY_SHOP"
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={activeDecision.square} playerId={activeDecision.request.player_id} />
+            : <PlayerHud
             state={clientState.gameState}
             assignedPlayerId={clientState.playerId}
             cashDeltas={paymentCashDeltas}
             nativeTrodain={nativeTrodain}
-          />
+          />}
           <section className="game-layout">
-            <BoardPanel onNativeBoardChange={setNativeTrodain} stockOpen={Boolean(stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))} onReady={() => setBoardReady(true)}
+            <BoardPanel native={nativeTrodain} onViewBoard={keyboardRequest && ["PRE_ROLL", "CHOOSE_PATH"].includes(keyboardRequest.type) ? () => setBoardOverview(true) : undefined} onNativeBoardChange={setNativeTrodain} stockOpen={Boolean(browsingBoard || stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))} onReady={() => setBoardReady(true)}
               squareCursor={squareCursor.current} onCursorSquareChange={setSelectedSquareId}
               projectorRef={boardProjector}
               previewDirections={keyboardRequest?.type === "PRE_ROLL"}
@@ -1048,7 +1075,7 @@ function App() {
                 presentation.playerId === clientState.playerId)
                 ? acknowledgePresentation : undefined}
               showDice={isRollingOrMoving}
-              selectedSquare={selectedSquare}
+              selectedSquare={activeDecision?.square ?? selectedSquare}
               focusDistrictId={activeStockPriceChange?.districtId ?? null}
               temporaryFreeCamera={Boolean(
                 (investmentRequest ||
@@ -1072,7 +1099,7 @@ function App() {
                 latestEvent={latestEvent}
                 gameOverWinner={clientState.gameOverWinner}
               />
-              {!stockRequest &&
+              {!stockRequest && !browsingBoard &&
                 (liquidationRequest ? (
                   liquidationAssetMode === "choose" ? (
                     <LiquidationChoiceWidget
@@ -1185,8 +1212,8 @@ function App() {
                         : null
                     }
                   />
-                ) : (
-                  <PromptPanel
+                ) : activeDecision ? null : (
+                  <PromptPanel onViewBoard={() => setBoardOverview(true)}
                     request={clientState.pendingRequest}
                     state={clientState.gameState}
                     nativeTrodain={nativeTrodain}
@@ -1197,6 +1224,9 @@ function App() {
                 ))}
               <SquarePanel native={nativeTrodain} square={focusSquare} state={clientState.gameState} />
             </aside>
+            {activeDecision && <ShopDecision key={`${activeDecision.request.type}:${activeDecision.square.id}`}
+              request={activeDecision.request} square={activeDecision.square}
+              pending={clientState.responsePending} onSubmit={submitResponse} />}
           </section>
           {squareSelection && <SquarePicker
             cursor={squareCursor.current} snapAll={simpleSquareRequest?.type === "CHOOSE_ANY_SQUARE"}
@@ -1225,6 +1255,7 @@ function App() {
               request={ventureRequest}
               responsePending={clientState.responsePending}
               onSubmit={submitResponse}
+              nativeTrodain={nativeTrodain}
             />
           )}
           {stockRequest && (
@@ -1494,6 +1525,8 @@ function StatusPill({
 }
 
 type BoardPanelProps = Parameters<typeof SvgBoardPanel>[0] & {
+  native: boolean;
+  onViewBoard?: () => void;
   stockOpen: boolean;
   squareCursor: SquareCursorControl;
   onCursorSquareChange: (id: number | null) => void;
@@ -1529,10 +1562,10 @@ function BoardPanel(props: BoardPanelProps) {
           onSelectSquare={props.onSelectSquare} onFallback={() => setThreeDimensional(false)} />
       </Suspense>
       {hasFortuneStreetMinimap && isCastleTrodain(props.state.board)
-        ? <FortuneStreetMinimap state={props.state} viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`} />
+        ? <FortuneStreetMinimap onViewBoard={props.onViewBoard} state={props.state} viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`} />
         : <BoardMinimap state={props.state} bounds={bounds} />}
     </section> : <SvgBoardPanel {...props} />}
-    <BoardDice dice={props.dice} showSettled={props.showDice} threeDimensional={threeDimensional} onComplete={props.onDiceComplete} />
+    <BoardDice native={props.native} dice={props.dice} showSettled={props.showDice} threeDimensional={threeDimensional} onComplete={props.onDiceComplete} />
     <button className="board-renderer-toggle" onClick={() => setThreeDimensional(!threeDimensional)}>
       {threeDimensional ? "2D view" : "3D view"}
     </button>
@@ -2456,6 +2489,20 @@ function DieFace({ value, side }: { value: number; side: string }) {
   );
 }
 
+const dieEffects = import.meta.glob<string>("../../.runtime/fortune-street-game-art/{die-glint,die-star}.png", {
+  eager: true, query: "?url", import: "default",
+});
+function NativeDieSparkles() {
+  const files = Object.entries(dieEffects);
+  const star = files.find(([name]) => name.endsWith("/die-star.png"))?.[1];
+  const glint = files.find(([name]) => name.endsWith("/die-glint.png"))?.[1];
+  if (!star || !glint) return null;
+  return <div aria-hidden="true" className="die-sparkles">
+    {["#ff8eae", "#94efc7", "#fffbc1", "#89e0ff"].map((color, i) =>
+      <i key={color} style={{ color, "--index": i, "--die-star": `url("${i % 2 ? glint : star}")` } as CSSProperties} />)}
+  </div>;
+}
+
 function DiceSpin({ presentation, owner, native, onThrow }: { native: boolean; presentation: PresentationState; owner: boolean; onThrow: () => void }) {
   const [startedAt] = useState(playbackNow);
   const enabled = owner && presentation.canContinue !== false && !presentation.acknowledgmentPending;
@@ -2468,21 +2515,22 @@ function DiceSpin({ presentation, owner, native, onThrow }: { native: boolean; p
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [enabled, onThrow]);
-  return <div className="dice-spin-overlay" role="dialog" aria-label="Throw the die">
+  return <div className={`dice-spin-overlay ${native ? "native-dice-prompt" : ""}`} role="dialog" aria-label="Throw the die">
     <div className="dice-spin-cube"><Suspense fallback={<span>🎲</span>}>
-      <PhysicalDie value={1} rolling spinning startedAt={startedAt} fallback={<span>🎲</span>} />
-    </Suspense></div>
-    {owner ? <button disabled={!enabled} data-ui-confirm onClick={onThrow} aria-label="Throw the die">{native ? <NativeBitmapText text="Press Space or click to throw the die." size={14} /> : "Throw!"}</button> : <p><NativeBitmapText text={`Player ${presentation.playerId} is rolling…`} size={14} /></p>}
+      <PhysicalDie native={native} value={1} rolling spinning startedAt={startedAt} fallback={<span>🎲</span>} />
+    </Suspense>{native && <NativeDieSparkles />}</div>
+    {owner ? <button disabled={!enabled} data-ui-confirm onClick={onThrow} aria-label="Throw the die">{native ? <>Press Space or click to throw<br />the die.</> : "Throw!"}</button> : <p>Player {presentation.playerId + 1} is rolling…</p>}
   </div>;
 }
 
-function BoardDice({ dice, showSettled, threeDimensional, onComplete }: {
-  dice: DiceState | null; showSettled: boolean; threeDimensional: boolean;
+function BoardDice({ native, dice, showSettled, threeDimensional, onComplete }: {
+  native: boolean; dice: DiceState | null; showSettled: boolean; threeDimensional: boolean;
   onComplete?: (requestId: string) => void;
 }) {
   const [phase, setPhase] = useState<DicePresentationPhase>("hidden");
   const [presentedRoll, setPresentedRoll] = useState<DiceState | null>(null);
   const [startedAt, setStartedAt] = useState(0);
+  const dieRoot = useRef<HTMLDivElement>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -2500,10 +2548,17 @@ function BoardDice({ dice, showSettled, threeDimensional, onComplete }: {
     let frame = 0;
     const tick = () => {
       const elapsed = playbackNow() - start;
+      const nativeMovement = native && dice.purpose === "movement";
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (nativeMovement && dieRoot.current) {
+        const [x, y] = nativeDieCenter(reduce ? NATIVE_DIE_DOCK_MS : elapsed);
+        dieRoot.current.style.setProperty("--throw-x", `${x * 100}%`);
+        dieRoot.current.style.setProperty("--throw-y", `${y * 100}%`);
+      }
       const tumbleEnd = DICE_ROLL_DURATION_MS;
       const readEnd = tumbleEnd + EVENT_DICE_HOLD_DURATION_MS;
-      const end = readEnd + (dice.purpose === "movement" ? DICE_SETTLE_DURATION_MS : EVENT_DICE_FADE_DURATION_MS);
-      setPhase(elapsed < tumbleEnd ? "rolling" : elapsed < readEnd ? "event-hold" : elapsed < end
+      const end = nativeMovement ? NATIVE_DIE_DOCK_MS : readEnd + (dice.purpose === "movement" ? DICE_SETTLE_DURATION_MS : EVENT_DICE_FADE_DURATION_MS);
+      setPhase(nativeMovement ? nativeMovementDiePhase(elapsed) : elapsed < tumbleEnd ? "rolling" : elapsed < readEnd ? "event-hold" : elapsed < end
         ? dice.purpose === "movement" ? "settling" : "event-fading"
         : dice.purpose === "movement" ? "settled" : "hidden");
       if (elapsed >= end) {
@@ -2513,7 +2568,7 @@ function BoardDice({ dice, showSettled, threeDimensional, onComplete }: {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [dice?.animationId]);
+  }, [dice?.animationId, native]);
 
   const activeDice = presentedRoll ?? dice;
   const shouldShowSettledMovement = showSettled && activeDice?.purpose === "movement";
@@ -2544,6 +2599,7 @@ function BoardDice({ dice, showSettled, threeDimensional, onComplete }: {
 
   return (
     <div
+      ref={dieRoot}
       className={`board-dice is-${visible ? visualPhase : "hidden"} is-${activeDice?.purpose ?? "movement"} ${threeDimensional ? "has-solid-die" : ""}`}
       style={{ "--die-roll-duration": `${DICE_ROLL_DURATION_MS}ms` } as CSSProperties}
       role="img"
@@ -2553,7 +2609,7 @@ function BoardDice({ dice, showSettled, threeDimensional, onComplete }: {
     >
       <div className="physical-die-stage" aria-hidden="true">
         {threeDimensional ? <Suspense fallback={solidFallback}>
-          <PhysicalDie value={faceValue} rolling={visualPhase === "rolling"} startedAt={startedAt} fallback={solidFallback} />
+          <PhysicalDie native={native} value={faceValue} rolling={visualPhase === "rolling"} startedAt={startedAt} fallback={solidFallback} />
         </Suspense> : fallback}
       </div>
       <span className="board-die-roll">
@@ -3651,6 +3707,50 @@ function PlayerCommissionIndicators({
   );
 }
 
+function NativeTrodainPlayerRow({
+  state,
+  player,
+  isCurrent,
+  isAssigned,
+  cashDelta,
+}: {
+  state: GameState;
+  player: PlayerState;
+  isCurrent: boolean;
+  isAssigned: boolean;
+  cashDelta: number;
+}) {
+  const identity = characterForPlayer(player.player_id);
+  const name = identity?.displayName ?? `Player ${player.player_id + 1}`;
+  const portrait = nativePlayerPortrait(identity?.portraitKey);
+  const color = TRODAIN_PLAYER_COLORS[player.player_id % TRODAIN_PLAYER_COLORS.length];
+  const suits = SUIT_ORDER.map((suit) => ({ suit, owned: (player.suits[suit] ?? 0) > 0 }));
+  return (
+    <article
+      className={`trodain-player-card ${isCurrent ? "is-current" : ""} ${isAssigned ? "is-assigned" : ""}`}
+      data-player-id={player.player_id}
+      data-current-player={isCurrent}
+      aria-label={`${name}, player ${player.player_id + 1}${isAssigned ? ", you" : ""}`}
+    >
+      <FortuneStreetStatusArt seat={player.player_id} name={name} portrait={portrait}
+        portraitFallback={<PlayerPortrait color={color} playerId={player.player_id} />}
+        suits={suits} cash={player.ready_cash} worth={netWorth(state, player)} current={isCurrent}
+        indicators={<PlayerCommissionIndicators statuses={player.statuses} />} />
+      {cashDelta !== 0 && (
+        <span
+          className={`hud-cash-delta ${cashDelta > 0 ? "is-positive" : "is-negative"}`}
+          aria-label={`Ready cash ${cashDelta > 0 ? "increases" : "decreases"} by ${formatGold(Math.abs(cashDelta))}`}
+        >
+          {cashDelta > 0 ? "+" : "−"}{formatGold(Math.abs(cashDelta))}
+        </span>
+      )}
+      {!player.bankrupt && netWorth(state, player) >= state.board.target_networth && (
+        <span className="hud-bank-ready" title="Target reached. Return to the bank to win.">★ Bank to win</span>
+      )}
+    </article>
+  );
+}
+
 function PlayerHud({
   state,
   assignedPlayerId,
@@ -3668,31 +3768,38 @@ function PlayerHud({
 
   return (
     <section
-      className={`player-hud ${cashDeltas ? "has-cash-deltas" : ""}`}
+      className={`player-hud ${nativeTrodain ? "native-trodain-player-hud" : ""} ${cashDeltas ? "has-cash-deltas" : ""}`}
       aria-label="Players"
       data-native-player-hud
-      style={{
-        "--native-player-strip": nativeUiTexture("ui_st_01a.png") ? `url("${nativeUiTexture("ui_st_01a.png")}")` : "none",
-        "--native-player-strip-end": nativeUiTexture("ui_st_01b.png") ? `url("${nativeUiTexture("ui_st_01b.png")}")` : "none",
-        "--native-coin-icon": nativeUiTexture("ui_coin_02.png") ? `url("${nativeUiTexture("ui_coin_02.png")}")` : "none",
-      } as CSSProperties}
+
     >
       <div className="hud-match-goal" aria-label="Match goal"><span>Target net worth</span><strong>{formatGold(state.board.target_networth)}</strong><small>Reach the target, then return to the bank</small></div>
       {state.players.map((player) => {
         const isCurrent = state.players[state.current_player_index]?.player_id === player.player_id;
         const isAssigned = assignedPlayerId === player.player_id;
         const cashDelta = cashDeltas?.get(player.player_id) ?? 0;
+        if (nativeTrodain) {
+          return (
+            <NativeTrodainPlayerRow
+              key={player.player_id}
+              state={state}
+              player={player}
+              isCurrent={isCurrent}
+              isAssigned={isAssigned}
+              cashDelta={cashDelta}
+            />
+          );
+        }
         const nativeIdentity = nativeTrodain ? characterForPlayer(player.player_id) : undefined;
-        const portraitUrl = nativePlayerPortrait(nativeIdentity?.portraitKey);
         return (
           <article
             key={player.player_id}
-            className={`hud-player-card native-player-row ${isCurrent ? "current" : ""} ${isAssigned ? "assigned" : ""}`}
+            className={`hud-player-card ${isCurrent ? "current" : ""} ${isAssigned ? "assigned" : ""}`}
             data-player-id={player.player_id}
             data-current-player={isCurrent}
             style={{
-              borderColor: nativeTrodain ? TRODAIN_PLAYER_COLORS[player.player_id % 4] : getPlayerColor(player.player_id),
-              "--player-color": nativeTrodain ? TRODAIN_PLAYER_COLORS[player.player_id % 4] : getPlayerColor(player.player_id),
+              borderColor: getPlayerColor(player.player_id),
+              "--player-color": getPlayerColor(player.player_id),
             } as CSSProperties}
           >
             {!player.bankrupt && netWorth(state, player) >= state.board.target_networth && <span className="hud-bank-ready" title="Target reached. Return to the bank to win.">★ Bank to win</span>}
@@ -3705,12 +3812,10 @@ function PlayerHud({
               </span>
             )}
             <div className="hud-player-title" aria-label={`${nativeIdentity?.displayName ?? `Player ${player.player_id + 1}`}, Player ${player.player_id + 1}${isAssigned ? ", you" : ""}`}>
-              {portraitUrl ? <img className="native-player-portrait" src={portraitUrl} alt="" aria-hidden="true" /> : (
-                <PlayerPortrait color={getPlayerColor(player.player_id)} playerId={player.player_id} />
-              )}
+              <PlayerPortrait color={getPlayerColor(player.player_id)} playerId={player.player_id} />
               <div>
                 <div className="hud-player-name-row">
-                  <strong>{nativeTrodain ? <NativeBitmapText text={nativeIdentity?.displayName ?? `Player ${player.player_id + 1}`} size={16} /> : nativeIdentity?.displayName ?? `Player ${player.player_id + 1}`}</strong>
+                  <strong>Player {player.player_id + 1}</strong>
                   <PlayerCommissionIndicators statuses={player.statuses} />
                 </div>
                 <span>{isAssigned ? "You" : isCurrent ? "Turn" : `Square #${player.position}`}</span>
@@ -3719,11 +3824,11 @@ function PlayerHud({
             <dl>
               <div>
                 <dt>Cash</dt>
-                <dd title="Ready cash"><span className="native-cash-icon" aria-hidden="true" />{nativeTrodain ? <NativeBitmapText text={formatGold(player.ready_cash)} size={16} numeric /> : formatGold(player.ready_cash)}</dd>
+                <dd title="Ready cash"><span className="native-cash-icon" aria-hidden="true" />{formatGold(player.ready_cash)}</dd>
               </div>
               <div>
                 <dt>Worth</dt>
-                <dd title="Net worth">{nativeTrodain ? <NativeBitmapText text={formatGold(netWorth(state, player))} size={16} numeric /> : formatGold(netWorth(state, player))}</dd>
+                <dd title="Net worth">{formatGold(netWorth(state, player))}</dd>
               </div>
               <div>
                 <dt>Level</dt>
@@ -4050,10 +4155,12 @@ function VentureGridOverlay({
   request,
   responsePending,
   onSubmit,
+  nativeTrodain,
 }: {
   request: InputRequest;
   responsePending: boolean;
   onSubmit: (value: unknown) => void;
+  nativeTrodain: boolean;
 }) {
   const cells = useMemo(() => getVentureCells(request), [request]);
   const [cursor, setCursor] = useState<VentureCursor>(() => findFirstUnclaimedVentureCell(cells));
@@ -4151,19 +4258,25 @@ function VentureGridOverlay({
   return (
     <section
       ref={overlayRef}
-      className={`venture-grid-overlay ${usingKeyboardNavigation ? "is-keyboard-navigation" : ""} ${responsePending ? "is-resolving" : ""}`}
+      className={`venture-grid-overlay ${nativeTrodain ? "is-native-venture-grid" : ""} ${usingKeyboardNavigation ? "is-keyboard-navigation" : ""} ${responsePending ? "is-resolving" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="venture-grid-title"
+      data-source-layout={nativeTrodain ? "ui_game_043.brlyt" : undefined}
+      style={nativeTrodain && nativeVentureGridFrame()
+        ? { "--native-venture-grid-frame": `url("${nativeVentureGridFrame()}")` } as CSSProperties
+        : undefined}
       tabIndex={-1}
     >
-          <header className="venture-grid-header">
-            <div>
-              <p className="eyebrow">Venture Card</p>
-              <h2 id="venture-grid-title">Claim a Venture Square</h2>
-            </div>
-            <span className="venture-grid-available">{availableCount} open</span>
-          </header>
+      <header className="venture-grid-header">
+        <div>
+          {!nativeTrodain && <p className="eyebrow">Venture Card</p>}
+          <h2 id="venture-grid-title">
+            {nativeTrodain ? <NativeBitmapText text="Pick a venture card." size={14} /> : "Claim a Venture Square"}
+          </h2>
+        </div>
+        <span className="venture-grid-available">{availableCount} open</span>
+      </header>
       <div className="venture-grid-shell">
         <div className="venture-grid-panel">
 
@@ -4171,7 +4284,7 @@ function VentureGridOverlay({
           {cells.length > 0 ? (
             <div
               className="venture-grid-board"
-              style={{ "--venture-grid-size": columnCount } as CSSProperties}
+              style={{ "--venture-grid-size": columnCount, "--venture-grid-rows": cells.length } as CSSProperties}
               role="grid"
               aria-label="Shared venture grid"
               onPointerMove={() => setUsingKeyboardNavigation(false)}
@@ -6319,6 +6432,7 @@ function PromptPanel({
   request,
   state,
   nativeTrodain,
+  onViewBoard,
   onSubmit,
   connected,
   responsePending,
@@ -6326,6 +6440,7 @@ function PromptPanel({
   request: InputRequest | null;
   state: GameState | null;
   nativeTrodain: boolean;
+  onViewBoard: () => void;
   onSubmit: (value: unknown) => void;
   connected: boolean;
   responsePending: boolean;
@@ -6347,7 +6462,7 @@ function PromptPanel({
         </div>
       </header>
       {request ? (
-        <PromptControls
+        <PromptControls onViewBoard={onViewBoard}
           request={request}
           state={state}
           nativeTrodain={nativeTrodain}
@@ -6371,6 +6486,7 @@ function PromptControls({
   request,
   state,
   nativeTrodain,
+  onViewBoard,
   amount,
   amountNumber,
   responsePending,
@@ -6380,6 +6496,7 @@ function PromptControls({
   request: InputRequest;
   state: GameState | null;
   nativeTrodain: boolean;
+  onViewBoard: () => void;
   amount: string;
   amountNumber: number;
   responsePending: boolean;
@@ -6389,7 +6506,7 @@ function PromptControls({
   const data = request.data;
 
   if (request.type === "PRE_ROLL") {
-    return <TurnMenu nativeTrodain={nativeTrodain} responsePending={responsePending} onSubmit={onSubmit} />;
+    return <TurnMenu onViewBoard={onViewBoard} nativeTrodain={nativeTrodain} responsePending={responsePending} onSubmit={onSubmit} />;
   }
 
   if (request.type === "CHOOSE_PATH") {

@@ -141,3 +141,14 @@ def test_tpl_rgb5a3_tile_order_is_left_to_right():
 def test_rejects_malformed_tpl_records(record: bytes, message: str):
     with pytest.raises(ValueError, match=message):
         textures.decode_tpl(record)
+
+
+def test_ui_tpl_decodes_the_ia4_status_suit_plate():
+    from tools.fortune_street_ui import decode_tpl_ui
+
+    record = bytearray(tpl(8, 4, lambda _x, _y: 0))
+    struct.pack_into(">I", record, 24, 2)
+    record[56:] = bytes([0xF3, 0x01] * 16)
+    width, height, pixels = png_rgba(decode_tpl_ui(bytes(record)))
+    assert (width, height) == (8, 4)
+    assert pixels == [(51, 51, 51, 255), (17, 17, 17, 0)] * 16

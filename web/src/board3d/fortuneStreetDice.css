@@ -37,3 +37,43 @@
 .app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .board-die-roll {
   display: none;
 }
+
+/* The prompt covers two text rows in the Wii layout. It is also the browser's
+   pointer target and keeps its regular focus indication for keyboard users. */
+.app-shell.theme-tabletop.layout-immersive[data-native-ui] .native-dice-prompt :is(button,p) {
+  position: absolute; top: 6.8%; left: 6.4%; width: 35.7%; height: auto; margin: 0;
+  padding: .7vh 1.35vw; min-width: 0; min-height: 12.2vh; border: 0;
+  border-block: .85vh solid; border-image: linear-gradient(#e4e3ce,#8c887a 50%,#211f19) 1;
+  background: linear-gradient(90deg,#08040250,#090705d6 7% 93%,#08040270);
+  border-radius: 0; box-shadow: none; color: white; text-align: left; letter-spacing: 0;
+  font: 3.6vh/1.15 "Avenir Next Condensed","Arial Narrow",sans-serif; text-shadow: 0 1px 2px black;
+}
+.app-shell.theme-tabletop.layout-immersive[data-native-ui] .native-dice-prompt :is(button,p):focus-visible {
+  outline: 1px solid #eee6af; outline-offset: 1px;
+}
+.app-shell.theme-tabletop.layout-immersive[data-native-ui] .dice-spin-cube {
+  left: 48.85%; top: 37%; width: 26vh; height: 26vh;
+  filter: drop-shadow(0 0 1.6vh #ffd648);
+}
+.app-shell.theme-tabletop .native-dice-prompt .solid-die-canvas {
+  filter: sepia(.42) saturate(1.4) brightness(1.32) drop-shadow(0 0 1.35vh #ffda52);
+}
+.app-shell.theme-tabletop.layout-immersive[data-native-ui] .board-dice.has-solid-die.is-movement:not(.is-hidden) {
+  --die-size: 24vh; top: var(--throw-y,37%); left: var(--throw-x,48.85%);
+  transform: translate(-50%,-50%); transition: none;
+}
+.app-shell.theme-tabletop.layout-immersive[data-native-ui] .board-dice.has-solid-die.is-movement .physical-die-stage {
+  animation: none;
+}
+.die-sparkles { position: absolute; inset: 0; pointer-events: none; }
+.die-sparkles i {
+  position: absolute; top: 50%; left: 50%; width: 17%; height: 17%; background: currentColor;
+  mask: var(--die-star) center / contain no-repeat;
+  animation: native-die-star 780ms linear infinite; animation-delay: calc(var(--index) * -195ms);
+}
+@keyframes native-die-star {
+  0% { opacity: 0; transform: rotate(calc(var(--index)*87deg + 24deg)) translateX(170%) scale(.25); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--index)*87deg + 48deg)) translateX(320%) scale(.95); }
+}
+@media (prefers-reduced-motion: reduce) { .die-sparkles i { animation: none; opacity: 0; } }

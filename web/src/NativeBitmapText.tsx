@@ -36,11 +36,13 @@ export function NativeBitmapText({
   className,
   size = 14,
   numeric = false,
+  referenceHeight,
 }: {
   text: string;
   className?: string;
   size?: number;
   numeric?: boolean;
+  referenceHeight?: number;
 }) {
   const characters = [...text];
   const numberFont = uiManifest.fonts?.["font_alps_number.brfna"];
@@ -51,7 +53,9 @@ export function NativeBitmapText({
   );
   const glyphs = characters.map((char) => font?.glyphs[char]);
   const canRender = Boolean(font && glyphs.length && glyphs.every(Boolean));
-  const scale = font ? (size * 1.7) / font.glyphCell.height : 1;
+  const unit = referenceHeight ? "vh" : "px";
+  const cellHeight = referenceHeight ? referenceHeight * 100 / 448 : size * 1.7;
+  const scale = font ? cellHeight / font.glyphCell.height : 1;
 
   return (
     <span className={className}>
@@ -64,14 +68,14 @@ export function NativeBitmapText({
               const pageName = page?.split("/").pop();
               const url = pageName ? sheetUrls[pageName] : undefined;
               if (!url) return <span key={`${index}-${text[index]}`}>{text[index]}</span>;
-              const position = `${-(entry.x * scale)}px ${-(entry.y * scale)}px`;
+              const position = `${-(entry.x * scale)}${unit} ${-(entry.y * scale)}${unit}`;
               const glyphStyle: CSSProperties = {
                 display: "inline-block",
-                width: `${Math.max(0, entry.width * scale)}px`,
-                height: `${font!.glyphCell.height * scale}px`,
-                marginInlineStart: `${entry.left * scale}px`,
-                marginInlineEnd: `${(entry.advance - entry.left - entry.width) * scale}px`,
-                verticalAlign: `${(font!.glyphCell.height - font!.glyphCell.baseline) * scale}px`,
+                width: `${Math.max(0, entry.width * scale)}${unit}`,
+                height: `${font!.glyphCell.height * scale}${unit}`,
+                marginInlineStart: `${entry.left * scale}${unit}`,
+                marginInlineEnd: `${(entry.advance - entry.left - entry.width) * scale}${unit}`,
+                verticalAlign: `${(font!.glyphCell.height - font!.glyphCell.baseline) * scale}${unit}`,
                 backgroundColor: "currentColor",
                 WebkitMaskImage: `url("${url}")`,
                 maskImage: `url("${url}")`,
@@ -79,8 +83,8 @@ export function NativeBitmapText({
                 maskRepeat: "no-repeat",
                 WebkitMaskPosition: position,
                 maskPosition: position,
-                WebkitMaskSize: `${font!.sheet.width * scale}px ${font!.sheet.height * scale}px`,
-                maskSize: `${font!.sheet.width * scale}px ${font!.sheet.height * scale}px`,
+                WebkitMaskSize: `${font!.sheet.width * scale}${unit} ${font!.sheet.height * scale}${unit}`,
+                maskSize: `${font!.sheet.width * scale}${unit} ${font!.sheet.height * scale}${unit}`,
               };
               return <span key={`${index}-${text[index]}`} style={glyphStyle} />;
             })

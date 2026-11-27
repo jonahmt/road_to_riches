@@ -13,6 +13,9 @@ const cardUrl = new Map(Object.entries(originalCards).map(([path, url]) =>
 const nativeBack = Object.values(import.meta.glob<string>("../../.runtime/fortune-street-game-art/venture-back.png", {
   query: "?url", eager: true, import: "default",
 }))[0];
+const nativeGridFrame = Object.values(import.meta.glob<string>("../../.runtime/fortune-street-game-art/venture-frame.png", {
+  query: "?url", eager: true, import: "default",
+}))[0];
 
 function gridCells(state?: GameState): (number | null)[][] {
   return (state?.venture_grid as {cells?: (number | null)[][]} | undefined)?.cells ?? [];
@@ -23,6 +26,9 @@ export function VentureBack({small=false}:{small?:boolean}) {
       <image href={nativeBack} width="64" height="32" />
     </svg>}
   </svg>;
+}
+export function nativeVentureGridFrame() {
+  return nativeGridFrame;
 }
 function BackdropGrid({presentation, reveal=false}:{presentation:PresentationState;reveal?:boolean}) {
   const cells = gridCells(presentation.after);

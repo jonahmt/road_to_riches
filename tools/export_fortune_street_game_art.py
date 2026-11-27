@@ -3,9 +3,16 @@
 import argparse
 import csv
 import json
+import struct
 from pathlib import Path
 
-from fortune_street_textures import decode_texture
+from fortune_street_textures import (
+    _decode_i8,
+    _decode_ia8,
+    _decode_rgb5a3,
+    _encode_png,
+    decode_texture,
+)
 from fortune_street_ui import decode_tpl_ui, read_u8
 from import_fortune_street_graphics import (
     decompress_lz11,
@@ -25,6 +32,10 @@ def export_art(dump: Path, output: Path) -> None:
     ui = read_u8((files / "game/langEN/game_board_EN.arc").read_bytes())
     with staged_output(output) as publish:
         (publish / "minimap.png").write_bytes(decode_tpl_ui(ui["arc/timg/ui_minimap_icon_ja.tpl"]))
+        (publish / "venture-frame.png").write_bytes(
+            decode_tpl_ui(ui["arc/timg/ui_chancecard_slot.tpl"])
+        )
+        (publish / "stock-certificate.png").write_bytes(decode_tpl_ui(ui["arc/timg/ui_kabu_s.tpl"]))
         for rank in range(1, 8):
             key = f"ui_shop_s_{rank:02}"
             (publish / f"shop-{rank}.png").write_bytes(decode_tpl_ui(ui[f"arc/timg/{key}.tpl"]))
@@ -41,8 +52,55 @@ def export_art(dump: Path, output: Path) -> None:
             path = files / f"chance_card/langEN/ui_chancecard_{image:03}_EN.cmpres"
             resource = f"ui_chancecard_{image:03}_ja"
             (publish / f"card-{card}.png").write_bytes(archive_texture(path, resource))
+        effects = (files / "effect/Itasuto_Effects.breft").read_bytes()
+        for name, filename in (("tx_Star20_sk", "die-glint"), ("tx_Star21_sk", "die-star")):
+            (publish / f"{filename}.png").write_bytes(effect_texture(effects, name))
         panel = files / "game/ui_game_chance_panel.cmpres"
         (publish / "venture-back.png").write_bytes(archive_texture(panel, "ui_chance_panel00b"))
+
+
+def effect_texture(data: bytes, texture: str) -> bytes:
+    """Decode IA8 and paletted C8 textures used by the original dice emitters."""
+    if len(data) < 32 or data[:4] != b"REFT":
+        raise ValueError("invalid effect texture archive")
+    base = 24 + struct.unpack_from(">I", data, 24)[0]
+    cursor = base + 8
+    for _ in range(struct.unpack_from(">H", data, base + 4)[0]):
+        length = struct.unpack_from(">H", data, cursor)[0]
+        cursor += 2
+        name = data[cursor : cursor + length]
+        cursor += length
+        offset, size = struct.unpack_from(">II", data, cursor)
+        cursor += 8
+        if name != texture.encode("ascii") + b"\0":
+            continue
+        entry = base + offset
+        width, height, byte_count, fmt = struct.unpack_from(">HHIB", data, entry + 4)
+        start = entry + 0x40
+        end = start + byte_count
+        if not width or not height or size < byte_count or start + size > len(data):
+            raise ValueError("invalid effect texture dimensions or payload")
+        pixels = data[start:end]
+        if fmt == 3 and byte_count == ((width + 3) // 4) * ((height + 3) // 4) * 32:
+            colors = _decode_ia8(pixels, width, height)
+        elif fmt == 9 and byte_count == ((width + 7) // 8) * ((height + 3) // 4) * 32:
+            palette_format, entries, palette_size = struct.unpack_from(">BHI", data, entry + 13)
+            if (
+                palette_format != 2
+                or entries * 2 != palette_size
+                or byte_count + palette_size > size
+            ):
+                raise ValueError("invalid RGB5A3 effect palette")
+            packed_palette = data[end : end + palette_size]
+            palette = [_decode_rgb5a3(v) for (v,) in struct.iter_unpack(">H", packed_palette)]
+            indices = [rgba[0] for rgba in _decode_i8(pixels, width, height)]
+            if not palette or max(indices) >= len(palette):
+                raise ValueError("effect texture palette index out of range")
+            colors = [palette[index] for index in indices]
+        else:
+            raise ValueError(f"unsupported format or dimensions for {texture}")
+        return _encode_png(width, height, colors)
+    raise ValueError(f"missing effect texture {texture}")
 
 
 def archive_texture(path: Path, name: str) -> bytes:

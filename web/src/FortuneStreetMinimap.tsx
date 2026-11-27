@@ -22,7 +22,7 @@ function cell(square: SquareInfo): Cell {
   return special[square.type] ?? [4, 1];
 }
 
-export function FortuneStreetMinimap({ state, viewBox }: { state: GameState; viewBox: string }) {
+export function FortuneStreetMinimap({ state, viewBox, onViewBoard }: { state: GameState; viewBox: string; onViewBoard?: () => void }) {
   const imageId = useId();
   const active = state.players[state.current_player_index]?.player_id;
   // A shared square displays the current player's marker above its other occupants.
@@ -39,10 +39,17 @@ export function FortuneStreetMinimap({ state, viewBox }: { state: GameState; vie
       })}
       {players.filter(player => !player.bankrupt).map(player => {
         const square = state.board.squares.find(s => s.id === player.position);
-        return square && <circle key={player.player_id} cx={square.position[0]} cy={square.position[1]}
-          r={player.player_id === active ? 1.75 : 1.25} fill={TRODAIN_PLAYER_COLORS[player.player_id]}
-          stroke="#f2f5f8" strokeWidth={0.2}><title>{`Player ${player.player_id + 1}`}</title></circle>;
+        return square && <g key={player.player_id} className={`minimap-player${player.player_id === active ? " is-active" : ""}`}>
+          <circle cx={square.position[0]} cy={square.position[1]} r={player.player_id === active ? 1.8 : 1.35}
+            fill={TRODAIN_PLAYER_COLORS[player.player_id]} stroke="#fff" strokeWidth={0.32}>
+            <title>{`Player ${player.player_id + 1}${player.player_id === active ? ", current player" : ""}`}</title>
+          </circle>
+          {player.player_id === active && <circle cx={square.position[0]} cy={square.position[1]} r={2.2}
+            fill="none" stroke="#fff0a3" strokeWidth={0.3} opacity={0.95} aria-hidden="true" />}
+        </g>;
       })}
     </svg>
+    {onViewBoard && <button type="button" className="minimap-view-board" onClick={onViewBoard}
+      aria-label="View full board"><span aria-hidden="true">−</span> View board</button>}
   </aside>;
 }

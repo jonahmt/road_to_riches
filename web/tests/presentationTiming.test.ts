@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { presentedState, beatTiming } from "../src/presentationTiming.ts";
+import { presentedState, beatTiming, NATIVE_TRODAIN_STEP_MS, PACING } from "../src/presentationTiming.ts";
 import { completePresentation, enqueuePresentation, resolvePresentation, type PresentationState } from "../src/presentationQueue.ts";
 import type { GameState } from "../src/protocol.ts";
 
@@ -46,9 +46,24 @@ test("ordinary steps have no extra reading hold; arrival has a distinct settle",
   assert.deepEqual(step.motion, ["piece", "camera"]);
 });
 
+test("Castle Trodain steps reveal after eight source frames and preserve the final settle", () => {
+  const movement = { ...beat, type: "piece_moved", data: { remaining: 2 } };
+  const lastMovement = { ...beat, type: "piece_moved", data: { remaining: 0 } };
+  assert.equal(beatTiming(movement, true).reveal, NATIVE_TRODAIN_STEP_MS);
+  assert.equal(beatTiming(lastMovement, true).reveal, NATIVE_TRODAIN_STEP_MS + PACING.arrival);
+  assert.equal(beatTiming(movement, false).reveal, PACING.step);
+});
+
 
 test("older suit beats release immediately with no animation or extra hold", () => {
   const pickup = { ...beat, type: "suit_collected", requiresAcknowledgment: false };
   assert.equal(presentedState(pickup, 0), after);
   assert.deepEqual(beatTiming(pickup), { reveal: 0, human: 0, auto: 0, exit: 0, motion: [] });
+});
+
+test("Castle Trodain releases a movement roll on the source-frame cadence", () => {
+  const move = { ...beat, type: "dice_rolled", data: { purpose: "movement" } };
+  assert.equal(beatTiming(move, true).reveal, 52 * 1000 / 60);
+  assert.deepEqual(beatTiming(move, true).motion, ["dice"]);
+  assert.equal(beatTiming({ ...move, data: { purpose: "event" } }, true).reveal, beatTiming(move).reveal);
 });

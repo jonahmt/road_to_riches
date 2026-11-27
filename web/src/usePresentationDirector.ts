@@ -8,7 +8,7 @@ export const PresentationMotionContext = createContext<{
 }>({ beat: null, complete: () => {} });
 
 export function usePresentationDirector(beat: PresentationState | null, playerId: number | null,
-  finish: (requestId: string) => void, acknowledge: (requestId: string) => void, rendererReady = true) {
+  finish: (requestId: string) => void, acknowledge: (requestId: string) => void, rendererReady = true, nativeBoard = false) {
   const latest = useRef({ beat, finish, acknowledge, rendererReady });
   latest.current = { beat, finish, acknowledge, rendererReady };
   const clock = useRef({ id: "", elapsed: 0, readableAt: -1, exitAt: -1, done: false, motion: new Set<string>() });
@@ -21,7 +21,7 @@ export function usePresentationDirector(beat: PresentationState | null, playerId
     if (!beat?.coordinated) return;
     const c = { id: beat.requestId, elapsed: 0, readableAt: -1, exitAt: -1, done: false, motion: new Set<string>() };
     clock.current = c;
-    const timing = beatTiming(beat);
+    const timing = beatTiming(beat, nativeBoard);
     let previous = performance.now(), painted = -Infinity, raf = 0;
     const trace = (phase: string) => {
       if (new URLSearchParams(location.search).has("pacingTrace")) {
@@ -58,11 +58,11 @@ export function usePresentationDirector(beat: PresentationState | null, playerId
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [beat?.requestId, beat?.coordinated, playerId]);
+  }, [beat?.requestId, beat?.coordinated, playerId, nativeBoard]);
 
   if (!beat?.coordinated) return { beat, displayState: undefined, motion: { beat: null, complete } };
   const f = frame.id === beat.requestId ? frame : { elapsed: 0, readableAt: -1, exitAt: -1, done: false };
-  const canContinue = f.readableAt >= 0 && f.elapsed >= f.readableAt + beatTiming(beat).human && f.exitAt < 0;
+  const canContinue = f.readableAt >= 0 && f.elapsed >= f.readableAt + beatTiming(beat, nativeBoard).human && f.exitAt < 0;
   const phase = f.done ? "complete" : f.exitAt >= 0 ? "exit" : f.readableAt >= 0 ? "readable" : "enter";
   const presented: PresentationState = { ...beat, elapsed: f.elapsed, canContinue, phase };
   return { beat: presented, displayState: presentedState(beat, f.elapsed), motion: { beat: presented, complete } };

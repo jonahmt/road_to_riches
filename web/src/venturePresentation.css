@@ -21,6 +21,201 @@
 .app-shell.theme-tabletop.layout-immersive .venture-grid-overlay .venture-grid-instructions{display:none}
 .app-shell.theme-tabletop.layout-immersive .venture-explanation{background:#fffef8;color:#253444;border:4px solid #b7bab5;border-radius:12px;font-size:24px;font-weight:500;box-shadow:0 5px 0 #27374688}
 
+/* Castle Trodain's native venture selector: ui_game_043 uses the chance-card
+   slot frame, a compact 8×8 board and a separate prompt at upper left. */
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-header {
+  position: absolute;
+  top: 7.8vh;
+  left: 6.4vw;
+  z-index: 3;
+  display: flex;
+  width: min(29vw, 440px);
+  min-height: 4.6vh;
+  margin: 0;
+  padding: .4vh .8vw;
+  align-items: center;
+  justify-content: flex-start;
+  border: 0;
+  border-bottom: 3px solid #a5a5a5;
+  background: linear-gradient(90deg, #08090df2 0%, #090a0cdd 86%, #090a0c00 100%);
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-header > div {
+  min-width: 0;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-header h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-header .venture-grid-available {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-shell {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  display: block;
+  width: 39.8vw;
+  height: 71.7vh;
+  transform: translate(-50%, -50%);
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-panel {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+  border: 4.4vh solid #765025;
+  border-image-source: var(--native-venture-grid-frame);
+  border-image-slice: 29 14 29 14 fill;
+  border-image-width: 4.4vh 2.5vw;
+  border-image-repeat: stretch;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-panel::before {
+  position: absolute;
+  z-index: 1;
+  inset: -4.4vh -2.5vw;
+  background:
+    radial-gradient(circle, #f3e7bf 0 25%, #986d37 30% 48%, transparent 54%) 4% 5% / 10px 10px no-repeat,
+    radial-gradient(circle, #f3e7bf 0 25%, #986d37 30% 48%, transparent 54%) 96% 5% / 10px 10px no-repeat,
+    radial-gradient(circle, #f3e7bf 0 25%, #986d37 30% 48%, transparent 54%) 4% 95% / 10px 10px no-repeat,
+    radial-gradient(circle, #f3e7bf 0 25%, #986d37 30% 48%, transparent 54%) 96% 95% / 10px 10px no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-board {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  width: auto;
+  height: auto;
+  grid-template-columns: repeat(var(--venture-grid-size), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--venture-grid-rows), minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  background: #3d5c6a;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: auto;
+  overflow: hidden;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #567584;
+  border-radius: 2px;
+  background-color: #a7ccda;
+  background-image: linear-gradient(145deg, #c4e0e7 0%, #9fc8d7 48%, #6f9bb1 100%);
+  box-shadow: inset 1px 1px #e8f3f3aa, inset -1px -1px #34566d99;
+  color: #18354b;
+  transition: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell:hover:not(:disabled),
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid:not(.is-keyboard-navigation) .venture-grid-cell.is-open:hover {
+  border-color: #567584;
+  background-color: #a7ccda;
+  background-image: linear-gradient(145deg, #c4e0e7 0%, #9fc8d7 48%, #6f9bb1 100%);
+  filter: none;
+  transform: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell .venture-back {
+  display: block;
+  width: 88%;
+  height: 88%;
+  margin: auto;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-cell-coordinate,
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-cell-owner {
+  display: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell.is-claimed {
+  border-color: color-mix(in srgb, var(--venture-owner-color) 80%, #263f55 20%);
+  background: color-mix(in srgb, var(--venture-owner-color) 65%, #a9cbd7 35%);
+  box-shadow: inset 1px 1px #ffffff73, inset -1px -1px #273e5573;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell.is-claimed .venture-back {
+  opacity: .48;
+  filter: saturate(.55);
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell.is-selected {
+  z-index: 2;
+  border: 3px solid #090b0d;
+  outline: 1px solid #f13c43;
+  outline-offset: -4px;
+  background: #b96b70;
+  box-shadow: inset 0 0 0 1px #f13c43;
+  transform: none;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell.is-open.is-selected {
+  background: #b96b70;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell.is-selected:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-cell.is-line-preview {
+  border-color: #f5d778;
+  box-shadow: inset 0 0 0 2px #f5d778b3;
+}
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-sidebar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-aspect-ratio: 4/3) {
+  .app-shell.theme-tabletop.layout-immersive[data-native-ui="true"] .venture-grid-overlay.is-native-venture-grid .venture-grid-shell {
+    width: min(76vw, 44vh);
+    height: min(76vw, 44vh);
+  }
+}
+
 .original-card-art { display: grid; place-items: center; overflow: hidden; }
 .original-card-art img { display: block; height: 100%; width: 100%; object-fit: contain; }
 .original-card-art.wild-suit-art img { height: 132%; object-fit: cover; object-position: top; align-self: start; }

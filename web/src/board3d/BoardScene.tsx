@@ -11,6 +11,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { PLAYER_COLORS } from "../boardColors";
 import { adjacentStepAnimationDuration } from "../cameraTiming";
 import { PresentationMotionContext } from "../usePresentationDirector";
+import { NATIVE_TRODAIN_STEP_MS } from "../presentationTiming";
 import type { GameState, InputRequest, SquareInfo } from "../protocol";
 import { boardExtent, boardPoint, canPickSquare, focusPoint, piecePositions, pieceStepPosition, TILE_SIZE, TILE_SURFACE_SIZE, TILE_TOP, type Point3, type BoardProjector } from "./geometry";
 import { ShopModel, ShopRentPlaque, ShopSign } from "./ShopModels";
@@ -18,6 +19,7 @@ import { TextureReadinessContext, useTileTexture } from "./textures";
 import { makeTileRim } from "./tileGeometry";
 import { PlayerFigure } from "./PlayerFigure";
 import { FortuneStreetCharacter, fortuneStreetCharacterAssetsAvailable } from "./FortuneStreetCharacter";
+import { characterStepHopOffset } from "./characterAnimation";
 import { SkyBackdrop } from "./SkyBackdrop";
 import { Courtyard } from "./Courtyard";
 import { CivicBuilding } from "./CivicBuilding";
@@ -174,7 +176,7 @@ export default function BoardScene(props: SceneProps) {
           activeOccupant={pieces.some((piece) => piece.active && piece.player.position === square.id)
             && pieces.filter((piece) => piece.player.position === square.id).length <= 4}
           reduced={reduced} anchors={anchors.current} onSelect={select} />)}
-        {pieces.map((piece) => <PlayerPiece key={piece.player.player_id} {...piece} native={nativeCharacters}
+        {pieces.map((piece) => <PlayerPiece key={piece.player.player_id} {...piece} native={nativeCharacters} nativeTiming={nativeBoard}
           assignedPlayerId={props.assignedPlayerId} reduced={reduced} anchors={anchors.current} />)}
         <SquareAnchors squares={props.state.board.squares} artwork={props.artwork} anchors={anchors.current} />
         {props.selection && <SelectionCursor squares={props.state.board.squares} selection={props.selection}
@@ -184,7 +186,7 @@ export default function BoardScene(props: SceneProps) {
           guides={guides} buttons={movementButtons.current} projectorRef={props.projectorRef} reduced={reduced} />}
         </TextureReadinessContext.Provider>
       </Canvas>
-      <MovementGuideButtons guides={contextLost ? [] : guides} buttons={movementButtons.current} onChoose={props.onMovementChoice} />
+      <MovementGuideButtons native={nativeBoard} guides={contextLost ? [] : guides} buttons={movementButtons.current} onChoose={props.onMovementChoice} />
     </RendererBoundary>
     {props.selection && <div ref={selectionCursor} className={`square-picker-cursor ${props.selectedSquareId === null ? "is-free" : props.selection.eligibleSquareIds.has(props.selectedSquareId) ? "" : "is-unavailable"}`}
       style={{ color: PLAYER_COLORS[(props.assignedPlayerId ?? 0) % PLAYER_COLORS.length] }} aria-hidden="true">
@@ -267,7 +269,7 @@ function CameraRig({ nativeBoard, stockOpen, state, free, focusDistrictId, comma
     if (beatType === "dice_spinning") awaitingRoll.current = activePlayer;
     else if (beatType || awaitingRoll.current !== activePlayer) awaitingRoll.current = null;
   }, [beatType, activePlayer]);
-  const showingRoll = beatType === "dice_spinning" || beatType === "dice_rolled"
+  const showingRoll = beatType === "dice_spinning" || (!nativeBoard && beatType === "dice_rolled")
     || (!beatType && awaitingRoll.current === activePlayer);
   const cameraMode: FortuneStreetGameCameraMode = showingRoll ? "dice" : "avatar";
   const layoutExtent = boardExtent(state.board.squares);
@@ -335,9 +337,11 @@ function CameraRig({ nativeBoard, stockOpen, state, free, focusDistrictId, comma
   }, [camera, gl, reduced]);
   useLayoutEffect(() => {
     stepCamera.current = { from: controlsRef.current?.target.clone() ?? targetRef.current.clone(),
-      start: playbackNow(), duration: reduced ? 0 : adjacentStepAnimationDuration(-1, null) };
+      start: playbackNow(), duration: reduced ? 0
+        : nativeBoard && presentation.beat?.type === "piece_moved"
+          ? NATIVE_TRODAIN_STEP_MS : adjacentStepAnimationDuration(-1, null) };
     targetRef.current.set(...target);
-  }, [target[0], target[1], target[2]]);
+  }, [target[0], target[1], target[2], reduced, nativeBoard, presentation.beat?.type]);
   useLayoutEffect(() => {
     const orbit = controlsRef.current;
     if (!orbit) return;
@@ -685,8 +689,8 @@ function PreRollDirections({ state, reduced }: { state: GameState; reduced: bool
   })}</>;
 }
 
-function PlayerPiece({ player, active, position, scale, native, baseRadius, assignedPlayerId, reduced, anchors }: ReturnType<typeof piecePositions>[number] & {
-  native: boolean; assignedPlayerId: number | null; reduced: boolean; anchors: Map<string, HTMLSpanElement>;
+function PlayerPiece({ player, active, position, scale, native, nativeTiming, baseRadius, assignedPlayerId, reduced, anchors }: ReturnType<typeof piecePositions>[number] & {
+  native: boolean; nativeTiming: boolean; assignedPlayerId: number | null; reduced: boolean; anchors: Map<string, HTMLSpanElement>;
 }) {
   const presentation = useContext(PresentationMotionContext);
   const group = useRef<Group>(null);
@@ -701,14 +705,17 @@ function PlayerPiece({ player, active, position, scale, native, baseRadius, assi
   const color = PLAYER_COLORS[player.player_id % PLAYER_COLORS.length];
   useLayoutEffect(() => {
     if (group.current) transition.current = { from: group.current.position.toArray() as Point3, start: playbackNow(),
-      duration: reduced ? 0 : presentation.beat?.type === "board_layout_changed" ? 1200 : adjacentStepAnimationDuration(player.player_id, assignedPlayerId),
+      duration: reduced ? 0 : presentation.beat?.type === "board_layout_changed" ? 1200
+        : nativeTiming && presentation.beat?.type === "piece_moved" ? NATIVE_TRODAIN_STEP_MS
+          : adjacentStepAnimationDuration(player.player_id, assignedPlayerId),
       layout: presentation.beat?.type === "board_layout_changed" };
     const from = transition.current.from;
     if (Math.hypot(position[0] - from[0], position[2] - from[2]) > 0.1) {
       heading.current = Math.atan2(position[0] - from[0], position[2] - from[2]);
     }
     destination.current = position;
-  }, [position[0], position[1], position[2], reduced, assignedPlayerId, player.player_id, player.position, baseRadius]);
+  }, [position[0], position[1], position[2], reduced, nativeTiming, presentation.beat?.type,
+    assignedPlayerId, player.player_id, player.position, baseRadius]);
   useFrame((_, delta) => {
     if (!group.current) return;
     const motion = transition.current;
@@ -724,8 +731,9 @@ function PlayerPiece({ player, active, position, scale, native, baseRadius, assi
       if (presentation.beat?.type === "turn_started") heading.current = 0;
       const turn = Math.atan2(Math.sin(heading.current - figure.current.rotation.y), Math.cos(heading.current - figure.current.rotation.y));
       figure.current.rotation.y += reduced ? turn : turn * (1 - Math.exp(-delta * playbackSpeed() * 24));
-      const arc = !native && !reduced && traveling ? Math.sin(progress * Math.PI) : 0;
-      figure.current.position.y = arc * 0.7;
+      const hop = traveling ? characterStepHopOffset(progress, reduced) : 0;
+      figure.current.position.y = hop;
+      const arc = hop / 0.7;
       const landing = !native && !reduced && traveling && progress >= 1
         ? Math.max(0, 1 - (playbackNow() - motion.start - motion.duration) / 150) : 0;
       figure.current.scale.set(1 + landing * 0.1, 1 - landing * 0.12 + arc * 0.035, 1 + landing * 0.1);

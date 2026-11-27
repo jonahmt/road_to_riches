@@ -35,9 +35,10 @@ export function MovementGuideMeshes({ request, guides, buttons, projectorRef, re
       const group = groups.current.get(guide.value);
       const button = buttons.get(guide.value);
       if (!group || !button) continue;
-      group.position.y = guide.position[1] + (reduced ? 0 : Math.sin(clock.elapsedTime * 4) * 0.07);
+      // The native arrow has its own CHR0 bob and sits at the actor's feet.
+      group.position.y = native ? guide.position[1] - 1.82 : guide.position[1] + (reduced ? 0 : Math.sin(clock.elapsedTime * 4) * 0.07);
       // Keep the hit target and caption still while the decorative mesh floats.
-      projected.set(...guide.position).project(camera);
+      projected.set(guide.position[0], native ? group.position.y : guide.position[1], guide.position[2]).project(camera);
       button.style.visibility = projected.z >= -1 && projected.z <= 1 &&
         Math.abs(projected.x) < 1.1 && Math.abs(projected.y) < 1.1 ? "visible" : "hidden";
       button.style.transform = `translate(${(projected.x + 1) * size.width / 2}px, ${(1 - projected.y) * size.height / 2}px) translate(-50%, -50%)`;
@@ -53,6 +54,7 @@ export function MovementGuideMeshes({ request, guides, buttons, projectorRef, re
     }
   });
   return <>{guides.map((guide) => {
+    if (native && guide.value === "undo") return null;
     const fallback = <group rotation={[-Math.PI / 2, 0, 0]}>
       <mesh geometry={geometry} renderOrder={1000}>
         <meshBasicMaterial attach="material-0" color="#f4fff2" depthTest={false} depthWrite={false} toneMapped={false} />
@@ -70,13 +72,16 @@ export function MovementGuideMeshes({ request, guides, buttons, projectorRef, re
   </group>; })}</>;
 }
 
-export function MovementGuideButtons({ guides, buttons, onChoose }: {
-  guides: MovementGuide[]; buttons: MovementButtons; onChoose: (value: number | "undo") => void;
+export function MovementGuideButtons({ native, guides, buttons, onChoose }: {
+  native: boolean; guides: MovementGuide[]; buttons: MovementButtons; onChoose: (value: number | "undo") => void;
 }) {
   const down = useRef<{ x: number; y: number } | null>(null);
   if (!guides.length) return null;
   return <div className="board3d-movement-guides" role="group" aria-label="Movement choices">
-    {guides.map((guide) => <button key={guide.value} type="button" className="board3d-route-button"
+    {guides.map((guide) => native && guide.value === "undo"
+      ? <button key="undo" className="native-route-back" type="button" data-movement-value="undo"
+          aria-label="Undo the last step" onClick={() => onChoose("undo")}>↶ Back</button>
+      : <button key={guide.value} type="button" className="board3d-route-button"
       aria-label={guide.label} data-movement-value={guide.value}
       ref={(node) => { if (node) buttons.set(guide.value, node); else buttons.delete(guide.value); }}
       onPointerDown={(event) => { down.current = { x: event.clientX, y: event.clientY }; }}

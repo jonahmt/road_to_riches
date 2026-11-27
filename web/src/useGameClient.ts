@@ -92,7 +92,7 @@ function closeSocket(socket: WebSocket | null): Promise<void> {
   });
 }
 
-export function useGameClient(defaultUri: string, rendererReady = true) {
+export function useGameClient(defaultUri: string, rendererReady = true, nativeBoard = false) {
   const [playback, setPlayback] = useState({ speed: 1, local: false, canClaimAll: false });
   const controlledPlayers = useRef<number[]>([]);
   const pendingPlayer = useRef<number | null>(null);
@@ -626,7 +626,7 @@ export function useGameClient(defaultUri: string, rendererReady = true) {
   const acting = clientState.presentations[0]?.playerId ?? clientState.pendingRequest?.player_id;
   const effectivePlayer = acting !== undefined && controlledPlayers.current.includes(acting) ? acting : clientState.playerId;
   const director = usePresentationDirector(clientState.presentations[0] ?? null,
-    effectivePlayer, finishPresentation, acknowledgePresentation, rendererReady);
+    effectivePlayer, finishPresentation, acknowledgePresentation, rendererReady, nativeBoard);
   activePresentationRef.current = director.beat;
   const confirmPresentation = useCallback((requestId: string) => {
     const active = activePresentationRef.current;
