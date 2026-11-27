@@ -6,3 +6,5 @@
 .arcade-winnings{height:106px;display:flex;flex-direction:column;justify-content:center;gap:4px}.arcade-winnings strong{font-size:48px;color:#ffe08a;text-shadow:0 3px #51320b}.arcade-winnings small{font-size:18px}.arcade-footer{min-height:48px;color:white;text-shadow:0 1px 3px #000}
 @media(max-height:760px){.arcade-overlay{gap:12px}.arcade-instructions{padding:12px}.arcade-reels>span{height:110px;font-size:82px}.arcade-marquee{font-size:25px}}
 @media(prefers-reduced-motion:reduce){.arcade-reels .is-spinning{filter:none}}
+
+.arcade-suit-art { width: 70%; height: 72%; object-fit: contain; }

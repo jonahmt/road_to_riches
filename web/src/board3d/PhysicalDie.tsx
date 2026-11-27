@@ -1,10 +1,13 @@
+import "./fortuneStreetDice.css";
 import { playbackNow } from "../playback";
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Group, NeutralToneMapping } from "three";
+import { Group, Mesh, NeutralToneMapping } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { DIE_PIPS, DICE_ROLL_DURATION_MS } from "../dicePresentation";
 import { DIE_FACES, physicalDieFaceValue, physicalDieRotation, physicalDieSpin } from "./dieGeometry";
+
+import { hasNativeBoardObjects, nativeBoardModel } from "./FortuneStreetBoardObjects";
 
 interface DieProps {
   value: number;
@@ -56,7 +59,33 @@ export default function PhysicalDie(props: DieProps) {
 function DieMesh({ value, rolling, startedAt, spinning }: Omit<DieProps, "fallback">) {
   const group = useRef<Group>(null);
   const geometry = useMemo(() => new RoundedBoxGeometry(2, 2, 2, 5, 0.10), []);
-  const rotation = physicalDieRotation(value);
+  const [source, setSource] = useState<Group>();
+  useEffect(() => {
+    if (!hasNativeBoardObjects || !document.querySelector('[data-native-board="trodain"]')) return;
+    let active = true;
+    nativeBoardModel("obj_dice01").then(model => { if (active) setSource(model); })
+      .catch(error => console.warn("Native die unavailable", error));
+    return () => { active = false; };
+  }, []);
+  const die = useMemo(() => {
+    if (!source || value < 1 || value > 9) return;
+    const model = source.clone(true);
+    const geometries = [];
+    if (value > 6) {
+      for (const object of model.getObjectsByProperty("type", "Mesh")) {
+        const mesh = object as Mesh;
+        mesh.geometry = mesh.geometry.clone();
+        geometries.push(mesh.geometry);
+        const uv = mesh.geometry.getAttribute("uv");
+        for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) + 0.5);
+      }
+    }
+    return { model, geometries };
+  }, [source, value]);
+  useEffect(() => () => die?.geometries.forEach(g => g.dispose()), [die]);
+  // Wii atlas order on the exported cube is +Y, -X, +Z, -Z, +X, -Y.
+  const facing = die ? [2, 4, 1, 6, 3, 5][(value - 1) % 6] : value;
+  const rotation = physicalDieRotation(facing);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useFrame(() => {
     if (!group.current) return;
@@ -66,8 +95,11 @@ function DieMesh({ value, rolling, startedAt, spinning }: Omit<DieProps, "fallba
       return;
     }
     const progress = rolling ? Math.min(1, Math.max(0, (playbackNow() - startedAt) / DICE_ROLL_DURATION_MS)) : 1;
-    group.current.rotation.set(...physicalDieSpin(value, progress));
+    group.current.rotation.set(...physicalDieSpin(facing, progress));
   });
+  if (die) return <group rotation={[-0.17, -0.23, 0]}>
+    <group ref={group} rotation={rotation}><primitive object={die.model} scale={1 / 6.94} /></group>
+  </group>;
   return <group ref={group} rotation={rotation}>
     <mesh geometry={geometry}>
       <meshStandardMaterial color="#ffffff" roughness={0.35} metalness={0} />

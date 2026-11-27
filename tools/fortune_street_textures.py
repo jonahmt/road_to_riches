@@ -2,16 +2,17 @@
 
 ``decode_texture`` accepts the full BRRES byte string and the absolute offset of
 one TEX0 record. The returned PNG contains the base image level; mip levels are
-not included. Supported GX formats are CMPR, I8, IA8, and RGBA8.
+not included. Supported GX formats are CMPR, I8, IA8, RGB565, RGB5A3 and RGBA8.
 """
 
 from __future__ import annotations
 
 import struct
 import zlib
+from functools import partial
 
 _TEX0_HEADER_SIZE = 0x40
-_GX_FORMATS = {1: "I8", 3: "IA8", 6: "RGBA8", 14: "CMPR"}
+_GX_FORMATS = {1: "I8", 3: "IA8", 4: "RGB565", 5: "RGB5A3", 6: "RGBA8", 14: "CMPR"}
 
 
 def _rgb565(value: int) -> tuple[int, int, int, int]:
@@ -146,7 +147,7 @@ def decode_texture(archive: bytes, offset: int) -> bytes:
 
     Raises:
         ValueError: if the record is truncated, has invalid dimensions or
-            offsets, or uses a GX format outside CMPR, I8, IA8, and RGBA8.
+            offsets, or uses a GX format outside CMPR, I8, IA8, RGB565, RGB5A3 and RGBA8.
     """
     if offset < 0 or offset + _TEX0_HEADER_SIZE > len(archive):
         raise ValueError("TEX0 header is outside the archive")
@@ -175,6 +176,8 @@ def decode_texture(archive: bytes, offset: int) -> bytes:
         "CMPR": (8, 8, 32),
         "I8": (8, 4, 32),
         "IA8": (4, 4, 32),
+        "RGB5A3": (4, 4, 32),
+        "RGB565": (4, 4, 32),
         "RGBA8": (4, 4, 64),
     }[format_name]
     columns = (width + tile_width - 1) // tile_width
@@ -187,6 +190,8 @@ def decode_texture(archive: bytes, offset: int) -> bytes:
         "CMPR": _decode_cmpr,
         "I8": _decode_i8,
         "IA8": _decode_ia8,
+        "RGB5A3": partial(_decode_color16, expand=_decode_rgb5a3),
+        "RGB565": partial(_decode_color16, expand=_rgb565),
         "RGBA8": _decode_rgba8,
     }[format_name]
     try:
@@ -249,15 +254,23 @@ def decode_tpl(data: bytes) -> bytes:
     if image_size > len(data) - image_offset:
         raise ValueError("TPL RGB5A3 image data is truncated")
 
+    return _encode_png(
+        width, height, _decode_color16(data[image_offset:], width, height, expand=_decode_rgb5a3)
+    )
+
+
+def _decode_color16(
+    data: bytes, width: int, height: int, *, expand
+) -> list[tuple[int, int, int, int]]:
     pixels = [(0, 0, 0, 0)] * (width * height)
-    cursor = image_offset
-    for tile_y in range(0, rows * tile_height, tile_height):
-        for tile_x in range(0, columns * tile_width, tile_width):
-            for row in range(tile_height):
-                for column in range(tile_width):
+    cursor = 0
+    for tile_y in range(0, height, 4):
+        for tile_x in range(0, width, 4):
+            for row in range(4):
+                for column in range(4):
                     value = struct.unpack_from(">H", data, cursor)[0]
                     cursor += 2
                     x, y = tile_x + column, tile_y + row
                     if x < width and y < height:
-                        pixels[y * width + x] = _decode_rgb5a3(value)
-    return _encode_png(width, height, pixels)
+                        pixels[y * width + x] = expand(value)
+    return pixels

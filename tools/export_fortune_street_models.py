@@ -1,4 +1,4 @@
-"""Export the three verified static Wii board objects from an imported English BRRES."""
+"""Export textured Wii board objects from an imported English BRRES."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +20,24 @@ from import_fortune_street_graphics import (
 )
 
 MODELS = ("obj_mark_heart01", "obj_mass_heart01", "obj_build01_01")
+TRODAIN_MODELS = (
+    "obj_mass_normal01",
+    "obj_sign01_ja",
+    "obj_price01",
+    "obj_board01",
+    "obj_dice01",
+    "obj_mass_bank01",
+    "obj_bld_bank01",
+    "obj_mass_casino01",
+    "obj_bld_casino01_ja",
+    "obj_mass_lucky01",
+    "obj_mass_holiday01",
+    "obj_mass_chance01",
+    "obj_mark_card01",
+    *(f"obj_mass_{suit}01" for suit in ("spade", "clover", "diamond", "heart")),
+    *(f"obj_mark_{suit}01" for suit in ("spade", "clover", "diamond", "heart")),
+    *(f"obj_build01_{tier:02}" for tier in range(1, 8)),
+)
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / ".runtime/fortune-street-models"
 COORDINATE_TYPES = ("B", "b", "H", "h", "f")
 WRAP_MODES = (33071, 10497, 33648)
@@ -28,7 +47,7 @@ FILTER_MODES = (9728, 9729, 9984, 9985, 9986, 9987)
 @dataclass(frozen=True)
 class Material:
     name: str
-    texture: str
+    texture: str | None
     wrap_s: int
     wrap_t: int
     min_filter: int
@@ -82,9 +101,12 @@ class ModelData:
             )
             if index != array_id:
                 continue
-            if stored_dimension != dimension or encoding >= len(COORDINATE_TYPES):
+            flat_position = slot == 2 and dimension == 1 and stored_dimension == 0
+            if (stored_dimension != dimension and not flat_position) or encoding >= len(
+                COORDINATE_TYPES
+            ):
                 raise ImportFormatError("unsupported coordinate encoding")
-            fmt = COORDINATE_TYPES[encoding] * components
+            fmt = COORDINATE_TYPES[encoding] * (2 if flat_position else components)
             if stride < struct.calcsize(">" + fmt):
                 raise ImportFormatError("coordinate stride is too small")
             scale = 2**shift if encoding != 4 else 1
@@ -94,7 +116,7 @@ class ModelData:
             ]
             if not all(math.isfinite(value) for item in values for value in item):
                 raise ImportFormatError("non-finite position or texture coordinate")
-            return values
+            return [(*v, 0.0) for v in values] if flat_position else values
         raise ImportFormatError(f"missing MDL0 coordinate array {array_id}")
 
     def colors(self, array_id: int) -> list[bytes]:
@@ -106,13 +128,17 @@ class ModelData:
                 continue
             if (channels, encoding) == (0, 0):
                 width = 2
+            elif (channels, encoding) == (1, 4):
+                width = 3
             elif (channels, encoding) == (1, 5):
                 width = 4
             else:
-                raise ImportFormatError("only indexed RGB565 and RGBA8 colors are supported")
+                raise ImportFormatError("unsupported indexed vertex-color format")
             if stride < width:
                 raise ImportFormatError("color stride is too small")
             values = [self.take(array + data_offset + i * stride, width) for i in range(count)]
+            if width == 3:
+                return [rgba6_to_rgba8(value) for value in values]
             return values if width == 4 else [rgb565_to_rgba(value) for value in values]
         raise ImportFormatError(f"missing MDL0 color array {array_id}")
 
@@ -121,6 +147,12 @@ def rgb565_to_rgba(data: bytes) -> bytes:
     pixel = int.from_bytes(data, "big")
     r, g, b = pixel >> 11, (pixel >> 5) & 0x3F, pixel & 0x1F
     return bytes((r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2, 255))
+
+
+def rgba6_to_rgba8(data: bytes) -> bytes:
+    packed = int.from_bytes(data, "big")
+    channels = [(packed >> shift) & 63 for shift in (18, 12, 6, 0)]
+    return bytes((value << 2) | (value >> 4) for value in channels)
 
 
 def gx_index_widths(commands: bytes) -> list[int]:
@@ -148,10 +180,10 @@ def gx_index_widths(commands: bytes) -> list[int]:
     if vcd_low & 0x1FF or vcd_high & ~3:
         raise ImportFormatError("weighted matrices and additional UV channels are unsupported")
     modes = [(vcd_low >> bit) & 3 for bit in (9, 11, 13, 15)] + [vcd_high & 3]
-    if 1 in modes or not all(modes[i] for i in (0, 1, 4)):
+    if 1 in modes or not all(modes[i] for i in (0, 1)):
         raise ImportFormatError("only indexed positions, normals and TEX0 are supported")
-    if not vat & 1 or not vat & (1 << 21):
-        raise ImportFormatError("only XYZ positions and ST coordinates are supported")
+    if modes[4] and not vat & (1 << 21):
+        raise ImportFormatError("only ST texture coordinates are supported")
     if vat & (1 << 9):
         raise ImportFormatError("normal/binormal/tangent streams are unsupported")
     return [max(0, mode - 1) for mode in modes]
@@ -171,11 +203,17 @@ def triangulate(opcode: int, first: int, count: int) -> list[int]:
 
 
 def read_shape(
-    model: ModelData, shape: int, matrix: tuple[float, ...], name: str, material: Material
+    model: ModelData,
+    shape: int,
+    matrix: tuple[float, ...],
+    name: str,
+    material: Material,
+    *,
+    widths_reader=gx_index_widths,
 ) -> Mesh:
     _, command_size, command_offset = model.read("3I", shape + 0x18)
     setup = model.take(shape + 0x18 + command_offset, command_size)
-    widths = gx_index_widths(setup)
+    widths = widths_reader(setup)
     width = sum(widths)
     _, display_size, display_offset = model.read("3I", shape + 0x24)
     display = model.take(shape + 0x24 + display_offset, display_size)
@@ -184,7 +222,7 @@ def read_shape(
     )
     positions = model.coordinates(2, pos_id, 1, 3)
     normals = model.coordinates(3, normal_id, 0, 3)
-    uv = model.coordinates(5, uv_id, 1, 2)
+    uv = model.coordinates(5, uv_id, 1, 2) if widths[4] else [(0.0, 0.0)]
     colors = model.colors(color_id) if widths[2] else None
     normal_matrix = normal_transform(matrix)
     vertices = []
@@ -214,7 +252,8 @@ def read_shape(
                 if color_index >= len(colors):
                     raise ImportFormatError("GX color index exceeds its array")
                 vertex_colors.append(colors[color_index])
-            uv_index = int.from_bytes(display[end - widths[-1] : end], "big")
+            uv_start = cursor + sum(widths[:4])
+            uv_index = int.from_bytes(display[uv_start : uv_start + widths[4]], "big")
             if pos_index >= len(positions) or normal_index >= len(normals) or uv_index >= len(uv):
                 raise ImportFormatError("GX coordinate index exceeds its array")
             x, y, z = positions[pos_index]
@@ -262,8 +301,12 @@ def normal_transform(matrix: tuple[float, ...]) -> tuple[float, ...]:
 
 def get_material(model: ModelData, name: str, base: int, translucent: bool) -> Material:
     count, relative = model.read("2I", base + 0x2C)
-    if not count or not relative:
-        raise ImportFormatError("material has no texture samplers")
+    if not count:
+        return Material(
+            name, None, WRAP_MODES[0], WRAP_MODES[0], FILTER_MODES[1], FILTER_MODES[1], translucent
+        )
+    if not relative:
+        raise ImportFormatError("missing material sampler table")
     sampler = base + relative
     name_offset, palette_offset, _, _, texture_map, _, wrap_s, wrap_t, min_f, mag_f = model.read(
         "ii8I", sampler
@@ -289,7 +332,13 @@ def get_material(model: ModelData, name: str, base: int, translucent: bool) -> M
     )
 
 
-def read_model(archive: bytes, start: int, size: int) -> list[Mesh]:
+def read_model(
+    archive: bytes,
+    start: int,
+    size: int,
+    *,
+    shape_reader: Callable[[ModelData, int, tuple[float, ...], str, Material], Mesh] = read_shape,
+) -> list[Mesh]:
     model = ModelData(archive, start, start + size)
     if model.read("I", start + 8)[0] != 11:
         raise ImportFormatError("only MDL0 version 11 is supported")
@@ -323,7 +372,7 @@ def read_model(archive: bytes, start: int, size: int) -> list[Mesh]:
             matrix = model.read("12f", bone + 0x70)
             if not all(math.isfinite(value) for value in matrix):
                 raise ImportFormatError("non-finite MDL0 bind matrix")
-            meshes.append(read_shape(model, shape, matrix, name, material))
+            meshes.append(shape_reader(model, shape, matrix, name, material))
             drawn.add(shape_id)
     if not drawn or drawn != shapes.keys():
         raise ImportFormatError("MDL0 draw lists do not cover all shapes")
@@ -363,31 +412,36 @@ def write_glb(name: str, meshes: list[Mesh], pngs: dict[str, bytes]) -> bytes:
 
     for mesh in meshes:
         material = mesh.material
-        if material.texture not in image_indices:
-            image_indices[material.texture] = len(images)
-            images.append(
+        base_color = {}
+        if material.texture is not None:
+            if material.texture not in image_indices:
+                image_indices[material.texture] = len(images)
+                images.append(
+                    {
+                        "name": material.texture,
+                        "bufferView": add_view(pngs[material.texture]),
+                        "mimeType": "image/png",
+                    }
+                )
+            samplers.append(
                 {
-                    "name": material.texture,
-                    "bufferView": add_view(pngs[material.texture]),
-                    "mimeType": "image/png",
+                    "wrapS": material.wrap_s,
+                    "wrapT": material.wrap_t,
+                    "minFilter": material.min_filter,
+                    "magFilter": material.mag_filter,
                 }
             )
-        samplers.append(
-            {
-                "wrapS": material.wrap_s,
-                "wrapT": material.wrap_t,
-                "minFilter": material.min_filter,
-                "magFilter": material.mag_filter,
-            }
-        )
-        textures.append({"source": image_indices[material.texture], "sampler": len(samplers) - 1})
+            textures.append(
+                {"source": image_indices[material.texture], "sampler": len(samplers) - 1}
+            )
+            base_color = {"baseColorTexture": {"index": len(textures) - 1}}
         materials.append(
             {
                 "name": material.name,
                 "alphaMode": "BLEND" if material.translucent else "OPAQUE",
                 "doubleSided": True,
                 "pbrMetallicRoughness": {
-                    "baseColorTexture": {"index": len(textures) - 1},
+                    **base_color,
                     "metallicFactor": 0,
                     "roughnessFactor": 1,
                 },
@@ -433,9 +487,7 @@ def write_glb(name: str, meshes: list[Mesh], pngs: dict[str, bytes]) -> bytes:
         "nodes": [{"name": name, "mesh": 0}],
         "meshes": [{"name": name, "primitives": primitives}],
         "materials": materials,
-        "textures": textures,
-        "images": images,
-        "samplers": samplers,
+        **({"textures": textures, "images": images, "samplers": samplers} if textures else {}),
         "buffers": [{"byteLength": len(binary)}],
         "bufferViews": views,
         "accessors": accessors,
@@ -451,7 +503,14 @@ def write_glb(name: str, meshes: list[Mesh], pngs: dict[str, bytes]) -> bytes:
     )
 
 
-def export_models(archive_path: Path, output: Path) -> None:
+def export_models(
+    archive_path: Path,
+    output: Path,
+    names=MODELS,
+    *,
+    scene: Path | None = None,
+    animation_node: Path | None = None,
+) -> None:
     archive_path = archive_path.resolve()
     output = output.resolve()
     validate_output(archive_path, output)
@@ -468,13 +527,13 @@ def export_models(archive_path: Path, output: Path) -> None:
     }
     models = {}
     pngs = {}
-    for name in MODELS:
+    for name in names:
         try:
             record = by_type["MDL0"][name]
             meshes = read_model(archive, record["offset"], record["size"])
             for mesh in meshes:
                 texture = mesh.material.texture
-                if texture not in pngs:
+                if texture is not None and texture not in pngs:
                     pngs[texture] = decode_texture(archive, by_type["TEX0"][texture]["offset"])
             models[name] = write_glb(name, meshes, pngs)
         except KeyError as exc:
@@ -483,13 +542,32 @@ def export_models(archive_path: Path, output: Path) -> None:
             raise ImportFormatError(f"{name}: {exc}") from exc
 
     with staged_output(output) as publish:
+        if scene is not None:
+            from fortune_street_materials import decode_archive
+
+            manifest = decode_archive(archive_path, scene, model_names=names, board_objects=True)
+            (publish / "materials.json").write_text(
+                json.dumps(manifest, separators=(",", ":")), encoding="utf-8"
+            )
+        if animation_node is not None:
+            from export_fortune_street_scene import convert_animated_scene_model
+
+            arrow = "obj_ui_game_039"
+            convert_animated_scene_model(
+                animation_node, archive_path, arrow, [arrow], publish / f"{arrow}.glb"
+            )
+            for palette in (1, 2, 3, 4, 8):
+                name = f"obj_ui_cursor_{palette:02}"
+                (publish / f"{name}.png").write_bytes(
+                    decode_texture(archive, by_type["TEX0"][name]["offset"])
+                )
         for name, data in models.items():
             (publish / f"{name}.glb").write_bytes(data)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Export three textured static board objects to local glTF binary (GLB) files.",
+        description="Export textured Fortune Street board objects to local GLB files.",
         epilog=(
             "Supports version 11 MDL0 rigid geometry with indexed positions, normals, and UVs. "
             "Exports the primary texture as unlit base color, native primary vertex colors, and "
@@ -501,15 +579,26 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=DEFAULT_OUTPUT,
-        help="new destination directory (default: checkout/.runtime/fortune-street-models)",
+        help="output directory (default under .runtime, selected by export mode)",
+    )
+    parser.add_argument(
+        "--trodain", action="store_true", help="export all common models used on Castle Trodain"
+    )
+    parser.add_argument(
+        "--animation-node",
+        type=Path,
+        help="also export the Wii movement arrow and its player palettes",
     )
     args = parser.parse_args()
+    names = TRODAIN_MODELS if args.trodain else MODELS
+    default = DEFAULT_OUTPUT.with_name("fortune-street-trodain") if args.trodain else DEFAULT_OUTPUT
+    output = args.output or default
     try:
-        export_models(args.archive, args.output)
+        scene = args.archive.resolve().parents[2] / "scene/bg101.scene" if args.trodain else None
+        export_models(args.archive, output, names, scene=scene, animation_node=args.animation_node)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(f"Exported {len(MODELS)} GLB files to {args.output.resolve()}")
+    print(f"Exported {len(names)} GLB files to {output.resolve()}")
 
 
 if __name__ == "__main__":

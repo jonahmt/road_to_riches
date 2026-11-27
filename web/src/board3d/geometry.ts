@@ -60,7 +60,7 @@ export function pieceStepPosition(from: Point3, to: Point3, progress: number): P
     from[2] + (to[2] - from[2]) * progress];
 }
 
-export function piecePositions(state: GameState) {
+export function piecePositions(state: GameState, native = false) {
   const activeId = state.players[state.current_player_index]?.player_id;
   const squares = new Map(state.board.squares.map((square) => [square.id, square]));
   return state.players.filter((player) => !player.bankrupt).flatMap((player) => {
@@ -72,6 +72,15 @@ export function piecePositions(state: GameState) {
     const index = others.findIndex((other) => other.player_id === player.player_id);
     const sharedWithActive = others.length > 0 && state.players.some((other) =>
       !other.bankrupt && other.player_id === activeId && other.position === player.position);
+    if (native) {
+      // At the bank the other occupants stand in a row behind the active player.
+      const offsets = [1.12, -1.12, 0];
+      const x = active ? 0 : offsets[index] ?? 0;
+      const standbyZ = (index === 2 ? -0.8 : -0.6) - (player.player_id === 3 ? 0.08 : 0);
+      const z = active ? 0.4 : standbyZ;
+      return [{ player, active, position: boardPoint([square.position[0] + x, square.position[1] + z]),
+        scale: active ? 1 : 0.4, baseRadius: 0 }];
+    }
     // A side row keeps the smaller figures clear of the active figure's base.
     let offsetX = sharedWithActive ? (active ? 0 : 1.58)
       : active ? 0 : (index - (others.length - 1) / 2) * 0.85;

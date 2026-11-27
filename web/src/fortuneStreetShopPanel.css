@@ -1,0 +1,20 @@
+.app-shell.theme-tabletop.layout-immersive .square-panel.shop-context.original-shop {
+  position: fixed;
+  top: 17.4%; bottom: auto; right: 6.2%; left: auto;
+  width: 25.4%; min-width: 0; height: auto; padding: 0;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+  text-align: right; color: #fff; font-weight: 500; line-height: 1.06;
+  font-family: "Avenir Next Condensed","Arial Narrow",sans-serif;
+  text-shadow: 1px 1px 2px #111;
+}
+.original-shop-district { background: linear-gradient(#b9b9b9, #767676); border-radius: 0 1.5vh 1.5vh 0; padding: .25vh 1.2vw; font-size: 3.8vh; }
+.original-shop-information { display: grid; grid-template-columns: 44% 56%; background: linear-gradient(90deg, #05050411, #050504d0 80%); padding: .7vh .8vw 1vh .3vw; }
+.original-shop-values { font-size: 2.65vh; }
+.app-shell.theme-tabletop.layout-immersive .original-shop-values dl { display: block; margin: .7vh 0 0; }
+.app-shell.theme-tabletop.layout-immersive .square-panel.shop-context.original-shop dt { font-size: 2.8vh; color: white; }
+.app-shell.theme-tabletop.layout-immersive .square-panel.shop-context.original-shop dd { font-size: 3.45vh; margin: .25vh 0 .45vh; font-weight: 600; background: #0505089c; }
+.original-shop-values small { color: #ffe931; font-size: .7em; padding-left: .2em; }
+.original-shop-model { display: flex; flex-direction: column; align-items: center; align-self: end; }
+.original-shop-model img { height: 15.5vh; max-width: 100%; object-fit: contain; }
+.original-shop-rank { width: 100%; height: 4.5vh; display: grid; place-items: center; background-size: 100% 100%; color: white; font: bold 2.8vh sans-serif; -webkit-text-stroke: .15vh #423419; }
+.original-shop-owner { display: inline-block; padding: .35vh .65vw; font-size: 2vh; background: #070707bf; }

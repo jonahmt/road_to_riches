@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { ExtrudeGeometry, Group, Shape, Vector3 } from "three";
+import { FortuneStreetMoveArrow } from "./FortuneStreetMoveArrow";
 import { getPathKeyActions } from "../controls";
 import type { InputRequest } from "../protocol";
 import { projectMovementRequest, type BoardProjector } from "./geometry";
@@ -8,7 +9,8 @@ import type { MovementGuide } from "./movementPresentation";
 
 export type MovementButtons = Map<MovementGuide["value"], HTMLButtonElement>;
 
-export function MovementGuideMeshes({ request, guides, buttons, projectorRef, reduced }: {
+export function MovementGuideMeshes({ request, guides, buttons, projectorRef, reduced, native }: {
+  native: boolean;
   request: InputRequest;
   guides: MovementGuide[];
   buttons: MovementButtons;
@@ -50,9 +52,8 @@ export function MovementGuideMeshes({ request, guides, buttons, projectorRef, re
       }
     }
   });
-  return <>{guides.map((guide) => <group key={guide.value} position={guide.position} rotation={[0, guide.rotation, 0]}
-    ref={(node) => { if (node) groups.current.set(guide.value, node); else groups.current.delete(guide.value); }}>
-    <group rotation={[-Math.PI / 2, 0, 0]}>
+  return <>{guides.map((guide) => {
+    const fallback = <group rotation={[-Math.PI / 2, 0, 0]}>
       <mesh geometry={geometry} renderOrder={1000}>
         <meshBasicMaterial attach="material-0" color="#f4fff2" depthTest={false} depthWrite={false} toneMapped={false} />
         <meshBasicMaterial attach="material-1" color={guide.value === "undo" ? "#78552a" : "#206143"} depthTest={false} depthWrite={false} toneMapped={false} />
@@ -60,8 +61,13 @@ export function MovementGuideMeshes({ request, guides, buttons, projectorRef, re
       <mesh geometry={geometry} position={[0, 0, 0.16]} scale={[0.83, 0.81, 0.35]} renderOrder={1001}>
         <meshBasicMaterial color={guide.value === "undo" ? "#ffd369" : "#42de70"} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
-    </group>
-  </group>)}</>;
+    </group>;
+    return <group key={guide.value} position={guide.position} rotation={[0, guide.rotation, 0]}
+    ref={(node) => { if (node) groups.current.set(guide.value, node); else groups.current.delete(guide.value); }}>
+    {native && guide.value !== "undo"
+      ? <FortuneStreetMoveArrow playerId={request.player_id} reduced={reduced} fallback={fallback} />
+      : fallback}
+  </group>; })}</>;
 }
 
 export function MovementGuideButtons({ guides, buttons, onChoose }: {

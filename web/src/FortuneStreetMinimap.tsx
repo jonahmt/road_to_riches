@@ -1,0 +1,48 @@
+import { useId } from "react";
+import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
+import type { GameState, SquareInfo } from "./protocol";
+import "./fortuneStreetMinimap.css";
+
+const images = import.meta.glob<string>("../../.runtime/fortune-street-game-art/minimap.png", {
+  eager: true, import: "default", query: "?url",
+});
+const atlas = Object.values(images).at(0);
+export const hasFortuneStreetMinimap = !!atlas;
+
+type Cell = [column: number, row: number];
+const suits: Record<string, Cell> = { HEART: [0, 0], SPADE: [1, 0], DIAMOND: [2, 0], CLUB: [3, 0] };
+const special: Record<string, Cell> = {
+  BOON: [4, 0], TAKE_A_BREAK: [0, 1], VENTURE: [3, 1], ARCADE: [2, 1], BANK: [0, 6],
+};
+const shops: Cell[] = [[2, 2], [1, 2], [3, 3], [3, 2]];
+
+function cell(square: SquareInfo): Cell {
+  if (square.type === "SUIT") return suits[square.suit ?? ""] ?? [4, 1];
+  if (square.type === "SHOP") return shops[square.property_owner ?? -1] ?? [0, 2];
+  return special[square.type] ?? [4, 1];
+}
+
+export function FortuneStreetMinimap({ state, viewBox }: { state: GameState; viewBox: string }) {
+  const imageId = useId();
+  const active = state.players[state.current_player_index]?.player_id;
+  // A shared square displays the current player's marker above its other occupants.
+  const players = [...state.players].sort((a, b) => Number(a.player_id === active) - Number(b.player_id === active));
+  return <aside className="board-minimap original-minimap" aria-label="Board minimap">
+    <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Miniature board and player locations">
+      <defs><image id={imageId} href={atlas} width={96} height={132} /></defs>
+      {state.board.squares.map(square => {
+        const [c, r] = cell(square);
+        return <svg key={square.id} x={square.position[0] - 2} y={square.position[1] - 2}
+          width={4} height={4} viewBox={`${c * 12} ${r * 12} 12 12`} data-square-id={square.id}>
+          <use href={`#${imageId}`} />
+        </svg>;
+      })}
+      {players.filter(player => !player.bankrupt).map(player => {
+        const square = state.board.squares.find(s => s.id === player.position);
+        return square && <circle key={player.player_id} cx={square.position[0]} cy={square.position[1]}
+          r={player.player_id === active ? 1.75 : 1.25} fill={TRODAIN_PLAYER_COLORS[player.player_id]}
+          stroke="#f2f5f8" strokeWidth={0.2}><title>{`Player ${player.player_id + 1}`}</title></circle>;
+      })}
+    </svg>
+  </aside>;
+}

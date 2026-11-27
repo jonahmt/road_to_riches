@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles.css";
 import "./polish.css";
+import "./NativeGameUi.css";
 
 const root = document.getElementById("root");
 

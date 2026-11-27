@@ -86,6 +86,7 @@ def png_rgba(png: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]:
         (tex0(8, 4, 1, bytes([127]) * 32), (127, 127, 127, 127)),
         # IA8 stores alpha first, then intensity.
         (tex0(4, 4, 3, bytes([64, 160]) * 16), (160, 160, 160, 64)),
+        (tex0(4, 4, 4, bytes([0x07, 0xE0]) * 16), (0, 255, 0, 255)),
         # RGBA8 stores 16 AR pairs followed by 16 GB pairs.
         (tex0(4, 4, 6, bytes([128, 255]) * 16 + bytes([64, 32]) * 16), (255, 64, 32, 128)),
     ],

@@ -20,3 +20,11 @@
 .app-shell.theme-tabletop.layout-immersive .venture-grid-overlay .venture-grid-sidebar{position:absolute;top:calc(100% + 10px);left:0;right:0;padding:8px 12px;display:flex;justify-content:space-between}
 .app-shell.theme-tabletop.layout-immersive .venture-grid-overlay .venture-grid-instructions{display:none}
 .app-shell.theme-tabletop.layout-immersive .venture-explanation{background:#fffef8;color:#253444;border:4px solid #b7bab5;border-radius:12px;font-size:24px;font-weight:500;box-shadow:0 5px 0 #27374688}
+
+.original-card-art { display: grid; place-items: center; overflow: hidden; }
+.original-card-art img { display: block; height: 100%; width: 100%; object-fit: contain; }
+.original-card-art.wild-suit-art img { height: 132%; object-fit: cover; object-position: top; align-self: start; }
+
+.native-venture-back { display: none; }
+.app-shell:has([data-native-board="trodain"]) .native-venture-back { display: block; }
+.app-shell:has([data-native-board="trodain"]) .venture-back:has(.native-venture-back) > :not(.native-venture-back) { visibility: hidden; }

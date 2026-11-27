@@ -874,7 +874,13 @@ def _material_entry_map(data: bytes) -> tuple[dict[str, dict[str, Any]], dict[st
     return by_type["MDL0"], by_type["TEX0"]
 
 
-def decode_archive(archive_path: Path, scene_path: Path | None = None) -> dict[str, Any]:
+def decode_archive(
+    archive_path: Path,
+    scene_path: Path | None = None,
+    *,
+    model_names=SAMPLE_MODELS,
+    board_objects=False,
+) -> dict[str, Any]:
     archive_path = archive_path.resolve()
     data = archive_path.read_bytes()
     models, texture_records = _material_entry_map(data)
@@ -890,37 +896,44 @@ def decode_archive(archive_path: Path, scene_path: Path | None = None) -> dict[s
         }
 
     materials = {}
-    for model_name in SAMPLE_MODELS:
+    for model_name in model_names:
         if model_name not in models:
             raise ImportFormatError(f"missing sample MDL0 {model_name}")
         for material in _read_model_materials(
             data, models[model_name], texture_entries, archive_path.as_posix()
         ):
-            if material["name"] in materials:
+            key = model_name + "/" + material["name"] if board_objects else material["name"]
+            if key in materials:
                 raise ImportFormatError(f"duplicate target material name: {material['name']}")
-            materials[material["name"]] = material
-    if len(materials) != 6:
-        raise ImportFormatError(
-            f"expected six materials across proof models, found {len(materials)}"
-        )
-
-    for material in materials.values():
-        for sampler in material["samplers"]:
-            name = sampler["textureName"]
-            if name not in texture_pngs:
-                entry = texture_records[name]
-                png = decode_texture(data, entry["offset"])
-                texture_pngs[name] = {
-                    "textureName": name,
-                    "texturePng": name,
-                    "sourceOffset": entry["offset"],
-                    "sourceSize": entry["size"],
-                    "width": texture_entries[name]["width"],
-                    "height": texture_entries[name]["height"],
-                    "gxFormat": _u32(data, entry["offset"] + 0x20),
-                    "pngBytes": len(png),
-                    "pngDataUrl": "data:image/png;base64," + base64.b64encode(png).decode("ascii"),
-                }
+            materials[key] = material
+    wanted = {
+        sampler["textureName"]
+        for material in materials.values()
+        for sampler in material["samplers"]
+    }
+    if board_objects:
+        # The shop, district and building PAT0 tracks select numbered native palettes.
+        for name in tuple(wanted):
+            if name.endswith(".00"):
+                wanted.update(
+                    key
+                    for key in texture_records
+                    if key.startswith(name[:-2]) and key[-2:].isdigit()
+                )
+    for name in sorted(wanted):
+        entry = texture_records[name]
+        png = decode_texture(data, entry["offset"])
+        texture_pngs[name] = {
+            "textureName": name,
+            "texturePng": name,
+            "sourceOffset": entry["offset"],
+            "sourceSize": entry["size"],
+            "width": texture_entries[name]["width"],
+            "height": texture_entries[name]["height"],
+            "gxFormat": _u32(data, entry["offset"] + 0x20),
+            "pngBytes": len(png),
+            "pngDataUrl": "data:image/png;base64," + base64.b64encode(png).decode("ascii"),
+        }
 
     lighting = None
     if scene_path is not None:
@@ -936,7 +949,7 @@ def decode_archive(archive_path: Path, scene_path: Path | None = None) -> dict[s
         "schemaVersion": 1,
         "source": {
             "archive": archive_path.as_posix(),
-            "models": list(SAMPLE_MODELS),
+            "models": list(model_names),
             "materialCount": len(materials),
             "coordinateSystem": "GX/NW4R source; no scene binding implied",
         },

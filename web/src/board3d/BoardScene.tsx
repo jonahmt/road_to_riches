@@ -1,3 +1,5 @@
+import { FortuneStreetMoveArrow } from "./FortuneStreetMoveArrow";
+import { isCastleTrodain } from "../fortuneStreetBoard";
 import { playbackNow, playbackSpeed } from "../playback";
 import { Component, type ErrorInfo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
@@ -15,6 +17,7 @@ import { ShopModel, ShopRentPlaque, ShopSign } from "./ShopModels";
 import { TextureReadinessContext, useTileTexture } from "./textures";
 import { makeTileRim } from "./tileGeometry";
 import { PlayerFigure } from "./PlayerFigure";
+import { FortuneStreetCharacter, fortuneStreetCharacterAssetsAvailable } from "./FortuneStreetCharacter";
 import { SkyBackdrop } from "./SkyBackdrop";
 import { Courtyard } from "./Courtyard";
 import { CivicBuilding } from "./CivicBuilding";
@@ -27,11 +30,14 @@ import {
   fortuneStreetGameCameraBlend, fortuneStreetGameCameraPose, type FortuneStreetGameCameraMode,
 } from "./fortuneStreetGameCamera";
 import { FortuneStreetHeart, hasLocalFortuneStreetHeartAssets } from "./FortuneStreetHeart";
+import { NativeBoardTile, hasNativeBoardObjects } from "./FortuneStreetBoardObjects";
+import { FortuneStreetBoardEnvironment, hasFortuneStreetBoardEnvironment } from "./FortuneStreetBoardEnvironment";
 import "./board3d.css";
 
 const FOLLOW_CAMERA_OFFSET: Point3 = [0, 24, 24];
 
 export interface TileArtwork {
+  price: number;
   object: MechanicalObjectKind | null;
   uprightSuit: string | null;
   surface: string;
@@ -59,6 +65,8 @@ interface SceneProps {
   onSelectSquare: (id: number) => void;
   onFallback: () => void;
   projectorRef: { current: BoardProjector | null };
+  onNativeBoardChange: (active: boolean) => void;
+  previewDirections: boolean;
   movementRequest: InputRequest | null;
   onMovementChoice: (value: number | "undo") => void;
 }
@@ -99,7 +107,13 @@ export default function BoardScene(props: SceneProps) {
   const guides = useMemo(() => movementGuides(props.movementRequest, props.assignedPlayerId),
     [props.movementRequest, props.assignedPlayerId]);
   const controls = useRef<OrbitControls | null>(null);
-  const pieces = useMemo(() => piecePositions(props.state), [props.state]);
+  const nativeBoard = useMemo(() => hasNativeBoardObjects && isCastleTrodain(props.state.board), [props.state.board]);
+  useEffect(() => {
+    props.onNativeBoardChange(nativeBoard);
+    return () => props.onNativeBoardChange(false);
+  }, [nativeBoard, props.onNativeBoardChange]);
+  const nativeCharacters = nativeBoard && fortuneStreetCharacterAssetsAvailable();
+  const pieces = useMemo(() => piecePositions(props.state, nativeCharacters), [props.state, nativeCharacters]);
   const extent = useMemo(() => boardExtent(props.state.board.squares), [props.state.board.squares]);
   const lightTarget = useMemo(() => {
     const target = new Object3D();
@@ -131,7 +145,7 @@ export default function BoardScene(props: SceneProps) {
     canvas.addEventListener("webglcontextrestored", restored);
     return () => { canvas.removeEventListener("webglcontextlost", lost); canvas.removeEventListener("webglcontextrestored", restored); };
   }, []);
-  return <div className="board3d-root" ref={root} data-camera-mode={props.selection ? "selection" : isFree ? "free" : "follow"}>
+  return <div className="board3d-root" ref={root} data-native-board={nativeBoard ? "trodain" : undefined} data-camera-mode={props.selection ? "selection" : isFree ? "free" : "follow"}>
     <RendererBoundary onFallback={props.onFallback}>
       <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.1, far: 1500, position: FOLLOW_CAMERA_OFFSET }}
         gl={{ antialias: true, powerPreference: "high-performance", toneMapping: NeutralToneMapping, toneMappingExposure: 1.08 }}
@@ -148,11 +162,11 @@ export default function BoardScene(props: SceneProps) {
           shadow-camera-left={-shadowRadius} shadow-camera-right={shadowRadius}
           shadow-camera-top={shadowRadius} shadow-camera-bottom={-shadowRadius}
           shadow-camera-far={180} />
-        <Courtyard squares={props.state.board.squares} />
-        <CameraRig stockOpen={props.stockOpen} state={props.state} free={isFree} focusDistrictId={props.focusDistrictId}
+        {nativeBoard && hasFortuneStreetBoardEnvironment ? <FortuneStreetBoardEnvironment fallback={<Courtyard squares={props.state.board.squares} />} /> : <Courtyard squares={props.state.board.squares} />}
+        <CameraRig nativeBoard={nativeBoard} stockOpen={props.stockOpen} state={props.state} free={isFree} focusDistrictId={props.focusDistrictId}
           command={command} controlsRef={controls} reduced={reduced} projectorRef={props.projectorRef}
           selection={props.selection} cursor={props.squareCursor} />
-        {props.state.board.squares.map((square) => <BoardTile key={square.id} square={square}
+        {props.state.board.squares.map((square) => <BoardTile key={square.id} nativeBoard={nativeBoard} square={square}
           artwork={props.artwork.get(square.id)!} selected={!props.selection && props.selectedSquareId === square.id}
           chosen={props.selection?.chosenSquareIds?.has(square.id) ?? false}
           eligible={true}
@@ -160,12 +174,13 @@ export default function BoardScene(props: SceneProps) {
           activeOccupant={pieces.some((piece) => piece.active && piece.player.position === square.id)
             && pieces.filter((piece) => piece.player.position === square.id).length <= 4}
           reduced={reduced} anchors={anchors.current} onSelect={select} />)}
-        {pieces.map((piece) => <PlayerPiece key={piece.player.player_id} {...piece}
+        {pieces.map((piece) => <PlayerPiece key={piece.player.player_id} {...piece} native={nativeCharacters}
           assignedPlayerId={props.assignedPlayerId} reduced={reduced} anchors={anchors.current} />)}
         <SquareAnchors squares={props.state.board.squares} artwork={props.artwork} anchors={anchors.current} />
         {props.selection && <SelectionCursor squares={props.state.board.squares} selection={props.selection}
           cursor={props.squareCursor} onSnap={props.onCursorSquareChange} reduced={reduced} element={selectionCursor} controlsRef={controls} />}
-        {props.movementRequest && guides.length > 0 && <MovementGuideMeshes request={props.movementRequest}
+        {nativeBoard && props.previewDirections && !props.selection && <PreRollDirections state={props.state} reduced={reduced} />}
+        {props.movementRequest && guides.length > 0 && <MovementGuideMeshes native={nativeBoard} request={props.movementRequest}
           guides={guides} buttons={movementButtons.current} projectorRef={props.projectorRef} reduced={reduced} />}
         </TextureReadinessContext.Provider>
       </Canvas>
@@ -230,8 +245,8 @@ function SceneReady({ pending, onReady }: { pending: Set<object>; onReady: () =>
   return null;
 }
 
-function CameraRig({ stockOpen, state, free, focusDistrictId, command, controlsRef, reduced, projectorRef, selection, cursor }: {
-  stockOpen: boolean; state: GameState; free: boolean; focusDistrictId: number | null;
+function CameraRig({ nativeBoard, stockOpen, state, free, focusDistrictId, command, controlsRef, reduced, projectorRef, selection, cursor }: {
+  nativeBoard: boolean; stockOpen: boolean; state: GameState; free: boolean; focusDistrictId: number | null;
   command: { id: number; action: string }; controlsRef: { current: OrbitControls | null }; reduced: boolean;
   projectorRef: { current: BoardProjector | null };
   selection: BoardSelection | null;
@@ -242,7 +257,7 @@ function CameraRig({ stockOpen, state, free, focusDistrictId, command, controlsR
   const picking = selection !== null;
   const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const pickerMotion = useRef<{ from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; start: number; duration: number } | null>(null);
-  const intro = presentation.beat?.type === "turn_started";
+  const intro = !nativeBoard && presentation.beat?.type === "turn_started";
   const shiftingLayout = presentation.beat?.type === "board_layout_changed";
   const beatType = presentation.beat?.type;
   const awaitingRoll = useRef<number | null>(null);
@@ -530,8 +545,8 @@ function SelectionCursor({ squares, selection, cursor, onSnap, reduced, element,
   return null;
 }
 
-function BoardTile({ square, artwork, selected, chosen, eligible, focused, activeOccupant, reduced, anchors, onSelect }: {
-  square: SquareInfo; artwork: TileArtwork; selected: boolean; chosen: boolean;
+function BoardTile({ square, nativeBoard, artwork, selected, chosen, eligible, focused, activeOccupant, reduced, anchors, onSelect }: {
+  square: SquareInfo; nativeBoard: boolean; artwork: TileArtwork; selected: boolean; chosen: boolean;
   eligible: boolean; focused: boolean; activeOccupant: boolean; reduced: boolean; onSelect: (id: number, confirm: boolean) => void;
   anchors: Map<string, HTMLSpanElement>;
 }) {
@@ -568,10 +583,7 @@ function BoardTile({ square, artwork, selected, chosen, eligible, focused, activ
   });
   const shop = square.type === "SHOP";
   const bank = ["BANK", "STOCKBROKER"].includes(square.type);
-  return <group ref={tile} position={initial.current}
-    onPointerDown={(event) => { event.stopPropagation(); down.current = { x: event.clientX, y: event.clientY }; }}
-    onClick={(event) => click(event, false)} onDoubleClick={(event) => click(event, true)}
-    onPointerOver={(event) => { event.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
+  const legacyArtwork = <>
     <mesh position={[0, 0.17, 0]} geometry={base} castShadow receiveShadow>
       <meshStandardMaterial color={eligible ? artwork.border : "#28303a"} roughness={0.42} />
     </mesh>
@@ -586,13 +598,6 @@ function BoardTile({ square, artwork, selected, chosen, eligible, focused, activ
     </mesh>}
     {isNativeHeartTile && eligible && <group position={[0, TILE_TOP + 0.02, 0]}>
       <FortuneStreetHeart asset="tile" onReady={markNativeHeartTileReady} />
-    </group>}
-    {eligible && (selected || chosen) && <group position={[0, 0.46, 0]}>
-      {[[-1.84, 0, 0], [1.84, 0, 0], [0, 0, -1.84], [0, 0, 1.84]].map((position, index) =>
-        <mesh key={index} position={position as Point3}>
-          <boxGeometry args={index < 2 ? [0.09, 0.08, 3.7] : [3.7, 0.08, 0.09]} />
-          <meshBasicMaterial color={chosen ? "#ffd166" : "#ffffff"} />
-        </mesh>)}
     </group>}
     {shop && artwork.sign && <ShopSign markup={artwork.sign} dimmed={!eligible} />}
     {shop && artwork.rentPlaque && <ShopRentPlaque markup={artwork.rentPlaque} dimmed={!eligible} activeOccupant={activeOccupant} />}
@@ -611,6 +616,20 @@ function BoardTile({ square, artwork, selected, chosen, eligible, focused, activ
       squareId={square.id} anchors={anchors} activeOccupant={activeOccupant}
       nativeHeart={square.type === "SUIT" && square.suit === "HEART" && hasLocalFortuneStreetHeartAssets} />}
     {!shop && !bank && !artwork.object && artwork.symbol && <SymbolRelief markup={artwork.symbol} dimmed={!eligible} />}
+  </>;
+  return <group ref={tile} position={initial.current}
+    onPointerDown={(event) => { event.stopPropagation(); down.current = { x: event.clientX, y: event.clientY }; }}
+    onClick={(event) => click(event, false)} onDoubleClick={(event) => click(event, true)}
+    onPointerOver={(event) => { event.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
+    {nativeBoard ? <NativeBoardTile square={square} price={artwork.price} reduced={reduced} occupied={activeOccupant}
+      anchor={() => anchors.get(`square:${square.id}`)} fallback={legacyArtwork} /> : legacyArtwork}
+    {eligible && (selected || chosen || (nativeBoard && focused)) && <group position={[0, 0.46, 0]}>
+      {[[-1.84, 0, 0], [1.84, 0, 0], [0, 0, -1.84], [0, 0, 1.84]].map((position, index) =>
+        <mesh key={index} position={position as Point3}>
+          <boxGeometry args={index < 2 ? [0.09, 0.08, 3.7] : [3.7, 0.08, 0.09]} />
+          <meshBasicMaterial color={chosen ? "#ffd166" : "#ffffff"} />
+        </mesh>)}
+    </group>}
   </group>;
 }
 
@@ -649,8 +668,25 @@ function SuitToken({ markup, dimmed, reduced, squareId, anchors, activeOccupant,
   </group>;
 }
 
-function PlayerPiece({ player, active, position, scale, baseRadius, assignedPlayerId, reduced, anchors }: ReturnType<typeof piecePositions>[number] & {
-  assignedPlayerId: number | null; reduced: boolean; anchors: Map<string, HTMLSpanElement>;
+/** Read-only direction indicators at the player's feet before the roll. */
+function PreRollDirections({ state, reduced }: { state: GameState; reduced: boolean }) {
+  const player = state.players[state.current_player_index];
+  const square = state.board.squares.find(item => item.id === player?.position);
+  if (!square || !player) return null;
+  const outgoing = new Set(square.waypoints.filter(route =>
+    player.from_square === null || route.from_id === null || route.from_id === player.from_square,
+  ).flatMap(route => route.to_ids));
+  return <>{state.board.squares.filter(next => outgoing.has(next.id)).map(next => {
+    const dx = next.position[0] - square.position[0], dz = next.position[1] - square.position[1];
+    const angle = Math.atan2(dz, dx);
+    return <group key={next.id} rotation={[0, -angle, 0]} position={[
+      square.position[0] + Math.cos(angle) * 1.8, TILE_TOP + 0.38, square.position[1] + Math.sin(angle) * 1.8,
+    ]}><FortuneStreetMoveArrow playerId={player.player_id} reduced={reduced} fallback={null} /></group>;
+  })}</>;
+}
+
+function PlayerPiece({ player, active, position, scale, native, baseRadius, assignedPlayerId, reduced, anchors }: ReturnType<typeof piecePositions>[number] & {
+  native: boolean; assignedPlayerId: number | null; reduced: boolean; anchors: Map<string, HTMLSpanElement>;
 }) {
   const presentation = useContext(PresentationMotionContext);
   const group = useRef<Group>(null);
@@ -688,9 +724,9 @@ function PlayerPiece({ player, active, position, scale, baseRadius, assignedPlay
       if (presentation.beat?.type === "turn_started") heading.current = 0;
       const turn = Math.atan2(Math.sin(heading.current - figure.current.rotation.y), Math.cos(heading.current - figure.current.rotation.y));
       figure.current.rotation.y += reduced ? turn : turn * (1 - Math.exp(-delta * playbackSpeed() * 24));
-      const arc = !reduced && traveling ? Math.sin(progress * Math.PI) : 0;
+      const arc = !native && !reduced && traveling ? Math.sin(progress * Math.PI) : 0;
       figure.current.position.y = arc * 0.7;
-      const landing = !reduced && traveling && progress >= 1
+      const landing = !native && !reduced && traveling && progress >= 1
         ? Math.max(0, 1 - (playbackNow() - motion.start - motion.duration) / 150) : 0;
       figure.current.scale.set(1 + landing * 0.1, 1 - landing * 0.12 + arc * 0.035, 1 + landing * 0.1);
     }
@@ -700,11 +736,18 @@ function PlayerPiece({ player, active, position, scale, baseRadius, assignedPlay
     projectAnchor(anchors.get(`player:${player.player_id}`), group.current.position.clone().add(
       new Vector3(0, (1.2 + (figure.current?.position.y ?? 0)) * group.current.scale.y, 0)), camera, size);
   });
+  const fallback = <PlayerFigure playerId={player.player_id} color={color} reduced={reduced} stride={stride} />;
+  const nativeAction = (presentation.beat?.type === "dice_spinning" || presentation.beat?.type === "dice_rolled")
+    && presentation.beat.playerId === player.player_id
+    ? presentation.beat.type
+    : !active ? "waiting" : undefined;
   return <group ref={group} position={initialPosition.current} scale={initialScale.current}>
-    <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
+    {!native && <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
       <cylinderGeometry args={[baseRadius * 0.9, baseRadius, 0.22, 24]} /><meshStandardMaterial color={active ? "#fff4ce" : color} metalness={0.25} roughness={0.4} />
-    </mesh>
-    <group ref={figure}><PlayerFigure playerId={player.player_id} color={color} reduced={reduced} stride={stride} /></group>
+    </mesh>}
+    <group ref={figure}>{native
+      ? <FortuneStreetCharacter playerId={player.player_id} stride={stride} action={nativeAction} reduced={reduced} fallback={fallback} />
+      : fallback}</group>
   </group>;
 }
 

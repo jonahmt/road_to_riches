@@ -4,11 +4,25 @@ import type { PresentationState } from "./presentationQueue";
 import { PLAYER_COLORS } from "./boardColors";
 import "./venturePresentation.css";
 
+const originalCards = import.meta.glob<string>("../../.runtime/fortune-street-game-art/card-*.png", {
+  query: "?url", eager: true, import: "default",
+});
+const cardUrl = new Map(Object.entries(originalCards).map(([path, url]) =>
+  [Number(path.match(/card-(\d+)\.png$/)?.[1]), url]));
+
+const nativeBack = Object.values(import.meta.glob<string>("../../.runtime/fortune-street-game-art/venture-back.png", {
+  query: "?url", eager: true, import: "default",
+}))[0];
+
 function gridCells(state?: GameState): (number | null)[][] {
   return (state?.venture_grid as {cells?: (number | null)[][]} | undefined)?.cells ?? [];
 }
 export function VentureBack({small=false}:{small?:boolean}) {
-  return <svg className={small ? "venture-back small" : "venture-back"} viewBox="0 0 80 80" aria-hidden="true"><path d="M14 68Q12 40 40 35Q68 40 66 68Z" fill="#7aa5bb" stroke="#31506a" strokeWidth="3"/><ellipse cx="40" cy="35" rx="21" ry="23" fill="#a2cfdd" stroke="#31506a" strokeWidth="3"/><path d="M16 20Q15 3 40 4Q65 3 64 20L68 25Q40 33 12 25Z" fill="#44738e" stroke="#31506a" strokeWidth="3"/><ellipse cx="32" cy="37" rx="4" ry="6" fill="white"/><ellipse cx="49" cy="37" rx="4" ry="6" fill="white"/><circle cx="33" cy="38" r="2" fill="#18354a"/><circle cx="48" cy="38" r="2" fill="#18354a"/><path d="M33 50Q40 55 47 50" fill="none" stroke="#31506a" strokeWidth="3"/></svg>;
+  return <svg className={small ? "venture-back small" : "venture-back"} viewBox="0 0 80 80" aria-hidden="true"><path d="M14 68Q12 40 40 35Q68 40 66 68Z" fill="#7aa5bb" stroke="#31506a" strokeWidth="3"/><ellipse cx="40" cy="35" rx="21" ry="23" fill="#a2cfdd" stroke="#31506a" strokeWidth="3"/><path d="M16 20Q15 3 40 4Q65 3 64 20L68 25Q40 33 12 25Z" fill="#44738e" stroke="#31506a" strokeWidth="3"/><ellipse cx="32" cy="37" rx="4" ry="6" fill="white"/><ellipse cx="49" cy="37" rx="4" ry="6" fill="white"/><circle cx="33" cy="38" r="2" fill="#18354a"/><circle cx="48" cy="38" r="2" fill="#18354a"/><path d="M33 50Q40 55 47 50" fill="none" stroke="#31506a" strokeWidth="3"/>
+    {nativeBack && <svg className="native-venture-back" viewBox="0 0 32 32" width="80" height="80" overflow="hidden">
+      <image href={nativeBack} width="64" height="32" />
+    </svg>}
+  </svg>;
 }
 function BackdropGrid({presentation, reveal=false}:{presentation:PresentationState;reveal?:boolean}) {
   const cells = gridCells(presentation.after);
@@ -35,7 +49,7 @@ function CardArt({id}:{id:number}) {
     : <g transform="translate(36 36) rotate(-7 64 67)"><rect width="128" height="140" rx="10" fill="#fffef4" stroke="#35516c" strokeWidth="4"/>{["♠","♥","♦","♣"].map((s,i)=><text key={s} x={i%2?92:35} y={i<2?64:120} fontSize="53" textAnchor="middle" fill={["#37a6da","#e45591","#e4b31f","#56a94b"][i]}>{s}</text>)}</g>}
   </svg>;
 }
-export function VentureCardReveal({presentation,assignedPlayerId,onContinue}:{presentation:PresentationState;assignedPlayerId:number|null;onContinue:()=>void}) {
+export function VentureCardReveal({presentation,assignedPlayerId,onContinue,native}:{presentation:PresentationState;assignedPlayerId:number|null;onContinue:()=>void;native?:boolean}) {
   const id=Number(presentation.data.card_id);
   const owner=!presentation.requiresAcknowledgment||presentation.playerId===assignedPlayerId;
   const enabled=owner&&!presentation.acknowledgmentPending&&presentation.canContinue!==false;
@@ -43,7 +57,10 @@ export function VentureCardReveal({presentation,assignedPlayerId,onContinue}:{pr
     <BackdropGrid presentation={presentation} reveal/>
     <article className="venture-tall-card" style={{"--card-player":PLAYER_COLORS[presentation.playerId%PLAYER_COLORS.length]} as CSSProperties}>
       <div className="venture-number-ribbon">Card No. <strong>{Number.isFinite(id)?id:"?"}</strong></div>
-      <CardArt id={id}/><strong id="venture-card-title">{String(presentation.data.name??"Venture Card")}</strong>
+      {native && cardUrl.has(id)
+        ? <div className={`venture-card-art original-card-art ${id === 5 ? "wild-suit-art" : ""}`}>
+          <img src={cardUrl.get(id)} alt="" /></div>
+        : <CardArt id={id}/>}<strong id="venture-card-title">{String(presentation.data.name??"Venture Card")}</strong>
       <span className="venture-card-recipient">Player {presentation.playerId}</span>
     </article>
     <button className="venture-explanation" disabled={!enabled} onClick={onContinue}

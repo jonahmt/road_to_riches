@@ -92,3 +92,25 @@ def test_binary_gltf_embeds_texture_native_colors_normals_and_uvs(exporter):
     assert struct.unpack_from("<3I", binary, offset) == (0, 1, 2)
     image = index["bufferViews"][index["images"][0]["bufferView"]]
     assert binary[image["byteOffset"] : image["byteOffset"] + image["byteLength"]] == payload
+
+
+def test_untextured_die_geometry_needs_no_gltf_image_or_sampler(exporter):
+    assert exporter.gx_index_widths(gx_setup(0x1600, 0, 0x41360C09)) == [2, 1, 0, 0, 0]
+    material = exporter.Material("white", None, 0, 0, 0, 0, False)
+    vertices = [(x, y, 0, 0, 0, 1, 0, 0) for x, y in ((0, 0), (1, 0), (0, 1))]
+    glb = exporter.write_glb(
+        "untextured", [exporter.Mesh("face", material, vertices, [0, 1, 2])], {}
+    )
+    length = struct.unpack_from("<I", glb, 12)[0]
+    model = json.loads(glb[20 : 20 + length])
+    assert not {"textures", "images", "samplers"}.intersection(model)
+    assert "baseColorTexture" not in model["materials"][0]["pbrMetallicRoughness"]
+
+
+def test_xy_position_stream_is_padded_to_three_components(exporter, monkeypatch):
+    archive = bytearray(72)
+    struct.pack_into(">5IBBH", archive, 8, 48, 0, 7, 0, 3, 2, 4, 2)
+    struct.pack_into(">4h", archive, 48, -4, 12, 2, 0)
+    monkeypatch.setattr(exporter.ModelData, "group", lambda self, slot: [("position", 0)])
+    data = exporter.ModelData(bytes(archive), 0, len(archive))
+    assert data.coordinates(2, 7, 1, 3) == [(-1, 3, 0), (0.5, 0, 0)]

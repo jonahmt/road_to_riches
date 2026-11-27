@@ -1,0 +1,757 @@
+/* Native layout art is optional. Every rule has a CSS-only fallback when the
+   local VANILLA-FILES extractor has not been run. */
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] {
+  position: fixed;
+  z-index: 11;
+  right: 16px;
+  bottom: 16px;
+  left: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  width: min(430px, calc(100vw - 32px));
+  margin: 0;
+  pointer-events: none;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] .hud-match-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  border: 1px solid #d7bd79;
+  border-radius: 5px;
+  padding: 4px 9px;
+  background: #101d32ed;
+  color: #fff4d0;
+  font-size: 10px;
+  box-shadow: 0 3px 12px #0008;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] .hud-match-goal strong {
+  margin-left: auto;
+  color: #ffdf76;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] .hud-match-goal small {
+  display: none;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row {
+  position: relative;
+  grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  border: 1px solid color-mix(in srgb, var(--player-color), #f7e5b1 44%);
+  border-left: 4px solid var(--player-color);
+  border-radius: 5px;
+  padding: 6px 9px;
+  background-color: #101d32ed;
+  background-image: linear-gradient(90deg, #101d32ee 0%, #101d32bd 100%), var(--native-player-strip-end), var(--native-player-strip);
+  background-size: 100% 100%, 28px 100%, 100% 100%;
+  background-position: center, right center, center;
+  background-repeat: no-repeat;
+  box-shadow: 0 3px 12px #0008;
+  backdrop-filter: none;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  pointer-events: auto;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row.current {
+  transform: translateX(-5px);
+  border-color: #ffe792;
+  box-shadow: 0 0 0 1px #ffe792, 0 4px 16px #000a;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row.assigned::after {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+  color: #ffe792;
+  content: "YOU";
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title {
+  min-width: 0;
+  gap: 6px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title strong {
+  color: #fff1c5;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title > div > span:last-child {
+  color: #d5cda9;
+  font-size: 9px;
+  line-height: 1.15;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .player-token.large {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #fff1c5;
+  box-shadow: 0 1px 4px #0008;
+  font-size: 11px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl {
+  grid-template-columns: minmax(78px, 1.12fr) minmax(70px, 1fr) 24px 1.3fr;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl > div {
+  min-width: 0;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dt {
+  color: #d5cda9;
+  font-size: 8px;
+  line-height: 1.2;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dd {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 1px;
+  color: #fff5d5;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .native-cash-icon {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 13px;
+  background: var(--native-coin-icon) center / contain no-repeat;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slots {
+  grid-template-columns: repeat(4, 15px);
+  gap: 3px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slot {
+  width: 15px;
+  height: 15px;
+  overflow: hidden;
+  border: 1px solid #f3dfad66;
+  border-radius: 2px;
+  background: #172b46;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slot svg {
+  width: 10px;
+  height: 10px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .turn-panel {
+  border: 1px solid #cfb86f;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #101d32f2, #152644e8);
+  box-shadow: 0 4px 18px #0009;
+  text-align: center;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .turn-panel .panel-header h2 {
+  color: #fff0bd;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .turn-panel .event-ticker p {
+  color: #e7dfc6;
+  font-size: 11px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel {
+  border: 2px solid #cbb66e;
+  border-radius: 7px;
+  padding: 12px;
+  background: linear-gradient(145deg, #13243ceF, #0c1728f5);
+  box-shadow: 0 8px 24px #000a, inset 0 0 0 1px #fff2;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .panel-header {
+  border-bottom: 1px solid #d6c17a66;
+  padding-bottom: 8px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .eyebrow,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .panel-header p:last-child {
+  color: #d8c993;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .panel-header h2 {
+  color: #fff0bd;
+  font-size: 16px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu {
+  border: 1px solid #d3bd79;
+  border-radius: 5px;
+  padding: 8px;
+  background: linear-gradient(#12213bf2, #0b1629f2), var(--native-turn-texture);
+  background-position: center;
+  background-size: cover;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .action-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action {
+  position: relative;
+  min-height: 42px;
+  overflow: hidden;
+  border: 1px solid #d3bd79;
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #385278 0%, #1b3152 54%, #142541 100%);
+  box-shadow: inset 0 1px #fff3, inset 0 -2px #0713288c, 0 2px 3px #0008;
+  color: #fff3d0;
+  font-size: 13px;
+  font-weight: 850;
+  letter-spacing: 0.025em;
+  text-shadow: 0 1px 2px #000;
+  text-align: left;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: #e9c65e;
+  content: "";
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action:hover:not(:disabled),
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action:focus-visible,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action[data-ui-selected="true"] {
+  border-color: #fff0a6;
+  background: linear-gradient(180deg, #917a3a 0%, #64522a 100%);
+  color: #fffbe6;
+  outline: 2px solid #fff0a6;
+  outline-offset: 1px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .turn-menu-help {
+  margin: 8px 2px 0;
+  color: #d9d2bd;
+  font-size: 11px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .choice-table,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .action-list,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel .key-action-list {
+  gap: 7px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .action-panel button:not(:disabled) {
+  border-color: #d3bd79;
+  border-radius: 4px;
+}
+
+@media (max-width: 900px) {
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] {
+    right: 8px;
+    bottom: 8px;
+    width: min(350px, calc(100vw - 16px));
+  }
+
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 5px;
+    min-height: 52px;
+    padding: 4px 6px;
+  }
+
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl {
+    grid-template-columns: minmax(65px, 1.1fr) minmax(56px, 1fr) 19px 1.3fr;
+    gap: 3px;
+  }
+
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dd {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row {
+    transition: none;
+  }
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-suit-slot.has-native-icon {
+  border: 0;
+  background: transparent;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-suit-slot.has-native-icon .hud-native-suit-icon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: var(--hud-suit-icon) center / contain no-repeat;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-suit-slot.has-native-icon.missing .hud-native-suit-icon {
+  opacity: 0.2;
+  filter: grayscale(1);
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .player-portrait {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 42px;
+  height: 46px;
+  flex: 0 0 42px;
+  transform: translateY(-50%);
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title > div {
+  min-width: 0;
+  margin-left: 46px;
+  display: grid;
+  justify-content: start;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-name-row {
+  min-width: 0;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-name-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title > div {
+    margin-left: 42px;
+  }
+}
+
+/* The reference HUD is a compact four-row stack; keep target info accessible
+   without placing a non-native target banner over the board. */
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] {
+  right: 6.1vw;
+  bottom: 12.3vh;
+  width: min(29.5vw, 420px);
+  gap: 2px;
+  pointer-events: none;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-match-goal {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row {
+  grid-template-columns: minmax(112px, 0.8fr) minmax(0, 1.8fr);
+  gap: 4px;
+  min-height: 56px;
+  border: 2px solid var(--player-color);
+  border-left-width: 5px;
+  border-radius: 4px;
+  padding: 3px 7px 3px 58px;
+  background-color: #071a34;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--player-color) 95%, #fff 5%), color-mix(in srgb, var(--player-color) 72%, #12274a)), var(--native-player-strip-end), var(--native-player-strip);
+  background-size: 100% 100%, 28px 100%, 100% 100%;
+  box-shadow: inset 0 1px #ffffff9c, inset 0 -2px #06162acc, 0 2px 3px #0009;
+  backdrop-filter: none;
+  pointer-events: auto;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row::before {
+  inset: 0;
+  height: auto;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ffffff25, transparent 35%, #06172a25);
+  clip-path: none;
+  box-shadow: inset 0 1px #ffffff88, inset 0 -1px #06172a;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row.assigned::after {
+  content: none;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .player-portrait,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .native-player-portrait {
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  transform: translateY(-50%);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px #071e3766);
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title > div {
+  margin-left: 0;
+  display: grid;
+  justify-content: start;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title strong {
+  color: #fffdf1;
+  font-size: 13px;
+  text-shadow: 0 1px 2px #10213c;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title > div > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 0 minmax(67px, 0.95fr);
+  align-items: center;
+  gap: 2px;
+  padding-top: 15px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl > div:nth-child(3) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dd {
+  margin-top: 0;
+  color: #fffdf4;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px #10213c;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl > div:not(:nth-child(3)) dd {
+  min-height: 20px;
+  border: 1px solid #c9d6e55e;
+  border-radius: 3px;
+  padding: 2px 4px;
+  background: #071a32d9;
+  box-shadow: inset 0 1px #ffffff25, 0 1px 2px #07122675;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slots {
+  grid-template-columns: repeat(4, 14px);
+  gap: 1px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slot.has-native-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slot.has-native-icon .hud-native-suit-icon {
+  width: 13px;
+  height: 13px;
+}
+
+@media (max-width: 900px) {
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud[data-native-player-hud] {
+    right: 4vw;
+    bottom: 10vh;
+    width: min(38vw, 360px);
+  }
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row {
+    grid-template-columns: minmax(82px, 0.8fr) minmax(0, 1.8fr);
+    min-height: 50px;
+    padding-left: 52px;
+  }
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .player-portrait,
+  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .native-player-portrait {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu {
+  position: relative;
+  width: min(28.5vw, 370px);
+  border: 2px solid #d8c37f;
+  border-radius: 5px;
+  padding: 7px 9px;
+  background: linear-gradient(145deg, #081323d9, #050d19e8);
+  box-shadow: inset 0 1px #fff4, inset 0 -2px #020914, 0 5px 14px #0009;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .action-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action {
+  min-height: 25px;
+  padding: 4px 9px 4px 12px;
+  border-color: transparent;
+  border-radius: 2px;
+  background: #0a101a9c;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action::before {
+  width: 3px;
+  background: transparent;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action:hover:not(:disabled),
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action:focus-visible,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action[data-ui-selected="true"] {
+  border-color: #f2d66b;
+  background: #edc948;
+  color: #182033;
+  outline: 1px solid #fff1ad;
+  outline-offset: 0;
+  text-shadow: none;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action:hover:not(:disabled)::before,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action:focus-visible::before,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action[data-ui-selected="true"]::before {
+  background: #fff1ad;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .turn-menu-help {
+  margin: 4px 2px 0;
+  font-size: 9px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-menu-frame {
+  position: absolute;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+.native-menu-frame-a { top: -2px; left: -2px; background-image: var(--menu-frame-a); }
+.native-menu-frame-b { top: -2px; right: -2px; background-image: var(--menu-frame-b); }
+.native-menu-frame-c { bottom: -2px; left: -2px; background-image: var(--menu-frame-c); }
+.native-menu-frame-d { bottom: -2px; right: -2px; background-image: var(--menu-frame-d); }
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .hud-player-card.native-player-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-height: 56px;
+  padding-left: 58px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title {
+  min-height: 23px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title > div {
+  min-height: 22px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-player-title strong {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl {
+  grid-template-columns: minmax(0, 1fr) minmax(60px, .85fr) minmax(58px, .85fr);
+  gap: 5px;
+  padding-top: 0;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl > div:nth-child(1) { grid-column: 1; }
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl > div:nth-child(4) { grid-column: 2; }
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dl > div:nth-child(2) { grid-column: 3; }
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row dd {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .native-cash-icon {
+  flex-basis: 16px;
+  width: 16px;
+  height: 17px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slots {
+  grid-template-columns: repeat(4, 18px);
+  gap: 1px;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slot.has-native-icon,
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-player-row .hud-suit-slot.has-native-icon .hud-native-suit-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* BRFNT atlas inspection found a 29×32px Alps UI face with narrow glyph
+   advances. Until its GX sheet is converted into a browser font, use a local
+   condensed sans fallback and tighter tracking for the same compact rhythm. */
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .native-player-row,
+  .native-turn-menu,
+  .turn-panel,
+  .action-panel,
+  .stock-overlay,
+  .venture-grid-overlay,
+  .payment-overlay,
+  .promotion-overlay,
+  .arcade-overlay
+) {
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  font-stretch: condensed;
+  letter-spacing: -0.025em;
+}
+
+.native-bitmap-run {
+  display: inline;
+  white-space: inherit;
+  line-height: 1;
+  filter: drop-shadow(0 1px #07182c);
+}
+
+.native-bitmap-run > span {
+  background-color: currentColor;
+}
+
+.native-bitmap-run > span[style*="mask-image"] {
+  flex: none;
+}
+
+.native-bitmap-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-turn-menu .native-turn-action {
+  text-transform: none;
+  letter-spacing: -0.035em;
+}
+
+/* Shared Wii dialog treatment for the gameplay panels. The content and all
+   input handlers remain in their existing React components; this only gives
+   their frames the same dark enamel, gold bevel and readable selected state. */
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .stock-overlay-shell,
+  .venture-grid-panel,
+  .payment-card,
+  .payment-dividends,
+  .promotion-ceremony,
+  .promotion-level-card,
+  .promotion-salary-card,
+  .venture-card,
+  .stock-price-impact-grid,
+  .arcade-machine,
+  .arcade-instructions,
+  .arcade-paytable,
+  .arcade-winnings
+) {
+  border: 2px solid #d3bd79;
+  border-radius: 6px;
+  background-color: #10213af5;
+  background-image: linear-gradient(145deg, #1b3151f5, #0b1729f5);
+  box-shadow: inset 0 1px #ffffff40, inset 0 -2px #030a14a8, 0 7px 22px #0009;
+  color: #fff2cc;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .stock-overlay-header,
+  .venture-grid-header,
+  .promotion-header
+) {
+  color: #fff0bd;
+  text-shadow: 0 1px 2px #061326;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .stock-overlay-header h2,
+  .venture-grid-header h2,
+  .promotion-header h2,
+  .payment-amount,
+  .arcade-instructions strong
+) {
+  color: #fff0bd;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .stock-overlay-header p,
+  .venture-grid-header p,
+  .payment-context,
+  .arcade-instructions span
+) {
+  color: #d8cda9;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .stock-overlay button,
+  .venture-grid-overlay button,
+  .payment-overlay button,
+  .promotion-overlay button,
+  .arcade-overlay button
+):not(:disabled) {
+  border-color: #d3bd79;
+  border-radius: 4px;
+  background-image: linear-gradient(180deg, #385278, #1b3152 54%, #142541);
+  box-shadow: inset 0 1px #fff3, inset 0 -2px #0713288c, 0 2px 3px #0008;
+  color: #fff3d0;
+  text-shadow: 0 1px 2px #000;
+}
+
+.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
+  .stock-overlay button,
+  .venture-grid-overlay button,
+  .payment-overlay button,
+  .promotion-overlay button,
+  .arcade-overlay button
+):not(:disabled):is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: #fff0a6;
+  background-image: linear-gradient(180deg, #917a3a, #64522a);
+  color: #fffbe6;
+  outline: 2px solid #fff0a6;
+  outline-offset: 1px;
+}

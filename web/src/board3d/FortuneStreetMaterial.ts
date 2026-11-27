@@ -1,9 +1,19 @@
 import {
   ClampToEdgeWrapping,
+  AddEquation,
+  CustomBlending,
+  SrcAlphaFactor,
+  OneFactor,
+  BackSide,
+  NeverDepth, LessDepth, EqualDepth, LessEqualDepth, GreaterDepth,
+  NotEqualDepth, GreaterEqualDepth, AlwaysDepth,
   FrontSide,
+  DoubleSide,
   GLSL3,
   LinearFilter,
   Mesh,
+  Matrix3,
+  Vector4,
   MirroredRepeatWrapping,
   NearestFilter,
   NoColorSpace,
@@ -40,7 +50,7 @@ interface Stage {
   color: Combiner;
   alpha: Combiner;
   channelId: number;
-  texMap: number;
+  texMap: number | null;
   texCoordId: number;
   konstColorSel: number;
   konstAlphaSel: number;
@@ -65,6 +75,7 @@ interface MaterialDefinition {
     source: string;
     mapMode: number;
     refLight: number;
+    refCamera?: number;
     srtMatrix: number[][];
     effectMatrix: number[][];
   }[];
@@ -88,9 +99,12 @@ interface MaterialDefinition {
     depthWrite: boolean;
     cullMode: number;
   };
+  declaredCounts?: { indirectStages: number };
   alphaTest: {
     compareA: number;
     compareB: number;
+    referenceARaw: number;
+    referenceBRaw: number;
     op: number;
   };
 }
@@ -154,13 +168,13 @@ function konst(id: number, palette: { raw: RGBA }[], rgb: boolean): number[] {
 
 function stageCode(stage: Stage, material: MaterialDefinition): string {
   for (const unit of [stage.color, stage.alpha]) {
-    requireState(unit.op === 0 && unit.bias === 0 && unit.clamp && unit.scale < 3, "TEV operation");
+    requireState((unit.op === 0 || unit.op === 1) && unit.bias === 0 && unit.clamp && unit.scale < 3, "TEV operation");
   }
   requireState(stage.textureSwapTable === 0 && stage.rasterSwapTable === 0, "channel swizzle");
-  requireState(stage.channelId === 0 || stage.channelId === 7, "raster channel");
+  requireState(stage.channelId === 7 || (stage.channelId >= 0 && stage.channelId < material.lighting.channels.length), "raster channel");
   requireState(
-    material.samplers.some((s) => s.texMap === stage.texMap) &&
-      material.texgens.some((g) => g.index === stage.texCoordId),
+    stage.texMap === null || (material.samplers.some((s) => s.texMap === stage.texMap) &&
+      material.texgens.some((g) => g.index === stage.texCoordId)),
     "texture binding",
   );
   const k = [
@@ -171,22 +185,24 @@ function stageCode(stage: Stage, material: MaterialDefinition): string {
     `ivec4(${colorInput(selector)}, ${alphaInput(stage.alpha.inputs[i])})`,
   );
   const scale = [1 << stage.color.scale, 1 << stage.alpha.scale];
+  const sign = [stage.color.op === 1 ? -1 : 1, stage.alpha.op === 1 ? -1 : 1];
+  const projective = material.texgens.some((g) => g.index === stage.texCoordId && g.mapMode === 2);
   // The GX interpolation coefficient spans 0..256. Scaling takes place before the rounding step.
   return `{
-    ivec4 tex = ivec4(round(texture(map${stage.texMap}, coord${stage.texCoordId}) * 255.0));
-    ivec4 ras = ${stage.channelId === 7 ? "ivec4(0)" : "ivec4(round(raster * 255.0))"};
+    ivec4 tex = ${stage.texMap === null ? "ivec4(255)" : `ivec4(round(texture(map${stage.texMap}, coord${stage.texCoordId}${projective ? ".xy / coord" + stage.texCoordId + ".z" : ""}) * 255.0))`};
+    ivec4 ras = ${stage.channelId === 7 ? "ivec4(0)" : `ivec4(round(raster${stage.channelId} * 255.0))`};
     ivec4 k = ivec4(${k.join(",")});
     ivec4 a = ${inputs[0]}, b = ${inputs[1]}, c = ${inputs[2]}, d = ${inputs[3]};
     ivec4 scale = ivec4(${scale[0]}, ${scale[0]}, ${scale[0]}, ${scale[1]});
     ivec4 interpolated = (a * 256 + (b - a) * (c + c / 128)) * scale;
-    ivec4 value = clamp(d * scale + (interpolated + 128) / 256, 0, 255);
+    ivec4 value = clamp(d * scale + ivec4(${sign[0]},${sign[0]},${sign[0]},${sign[1]}) * ((interpolated + 128) >> 8), 0, 255);
     reg${stage.color.outputReg}.rgb = value.rgb;
     reg${stage.alpha.outputReg}.a = value.a;
   }`;
 }
 
-function rasterComponent(channel: Channel, component: "rgb" | "a"): string {
-  const material = channel.matColorSource === 1 ? "color" : vec(channel.matColor);
+function rasterComponent(channel: Channel, component: "rgb" | "a", animated?: string): string {
+  const material = channel.matColorSource === 1 ? "color" : animated ?? vec(channel.matColor);
   if (!channel.lightingEnabled) return material + "." + component;
   // These archived channels specify no diffuse lights. Runtime overrides are a separate game state.
   requireState(channel.litMask === 0, "diffuse light mask");
@@ -194,27 +210,53 @@ function rasterComponent(channel: Channel, component: "rgb" | "a"): string {
   return material + "." + component + " * " + ambient + "." + component;
 }
 
-function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: FortuneStreetMaterialManifest) {
+function alphaCompare(mode: number, reference: number) {
+  const operators = [null, "<", "==", "<=", ">", "!=", ">="];
+  if (mode === 0) return "false";
+  if (mode === 7) return "true";
+  requireState(mode > 0 && mode < 7 && Number.isInteger(reference), "alpha compare");
+  return `(reg0.a ${operators[mode]} ${reference})`;
+}
+
+function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: FortuneStreetMaterialManifest,
+  animation?: { srt: boolean; color: boolean },
+) {
   const rop = def.rop;
   const translucent = rop.blendMode === 1;
+  const additive = translucent && rop.srcFactor === 4 && rop.dstFactor === 1;
+  requireState((def.declaredCounts?.indirectStages ?? 0) === 0, "indirect texture coordinates");
   requireState(
-    rop.blendMode === 0 || (translucent && rop.srcFactor === 4 && rop.dstFactor === 5),
+    rop.blendMode === 0 || additive || (translucent && rop.srcFactor === 4 && rop.dstFactor === 5),
     "blending",
   );
-  requireState(rop.depthFunc === 3 && rop.cullMode === 2, "depth or culling");
-  requireState(
-    def.alphaTest.compareA === 7 && def.alphaTest.compareB === 7 && def.alphaTest.op === 0,
-    "alpha test",
-  );
-  const channels = def.lighting.channels[0];
+  const depth = [NeverDepth, LessDepth, EqualDepth, LessEqualDepth, GreaterDepth,
+    NotEqualDepth, GreaterEqualDepth, AlwaysDepth][rop.depthFunc];
+  requireState(depth !== undefined && rop.cullMode < 3, "depth or culling");
+  const { compareA, compareB, referenceARaw, referenceBRaw, op } = def.alphaTest;
+  requireState(op >= 0 && op <= 3, "alpha test");
+  const join = ["&&", "||", "!=", "=="][op];
+  const alphaTest = `${alphaCompare(compareA, referenceARaw)} ${join} ${alphaCompare(compareB, referenceBRaw)}`;
+  const channels = def.lighting.channels;
+  const rasterVaryings = channels.map((_, i) => "vec4 raster" + i + ";");
+
   const uniforms: Record<string, IUniform> = {};
-  const varying = def.texgens.map((g) => "vec2 coord" + g.index + ";");
+  const varying = def.texgens.map((g) => (g.mapMode === 2 ? "vec3" : "vec2") + " coord" + g.index + ";");
   const specularLights: string[] = [];
+  const animationUniforms: string[] = [];
+  if (animation?.color && channels[0]) {
+    uniforms.gxMat0 = { value: new Vector4(
+      channels[0].color.matColor[0], channels[0].color.matColor[1],
+      channels[0].color.matColor[2], channels[0].alpha.matColor[3],
+    ) };
+    animationUniforms.push("uniform vec4 gxMat0;");
+  }
   const coordinates = def.texgens.map((g) => {
     let input: string;
     if (g.mapMode === 0 && g.source === "TEX0") input = "uv";
     else if (g.mapMode === 1 && g.source === "NORMAL") {
       input = "vec2(0.5) + vec2(0.5,-0.5)*viewNormal.xy";
+    } else if (g.mapMode === 2 && g.source === "POSITION" && g.refCamera === 0) {
+      input = "vec3(0.5 * (gl_Position.x + gl_Position.w), 0.5 * (gl_Position.w - gl_Position.y), gl_Position.w)";
     } else {
       requireState(g.mapMode === 4 && g.source === "NORMAL", "texture coordinate generation");
       const light = manifest.lighting.lights.find((l) => l.id === g.refLight && l.enabled);
@@ -230,6 +272,16 @@ function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: Fo
       "texture effect matrix",
     );
     const [s, t] = g.srtMatrix;
+    if (g.mapMode === 2) {
+      return `{ vec3 stq = ${input}; coord${g.index} = vec3(dot(stq, ${vec(s)}), dot(stq, ${vec(t)}), stq.z); }`;
+    }
+    if (animation?.srt && g.index === 0) {
+      uniforms.gxTex0 = { value: new Matrix3().set(
+        s[0], s[1], s[2], t[0], t[1], t[2], 0, 0, 1,
+      ) };
+      animationUniforms.push("uniform mat3 gxTex0;");
+      return `coord0 = (gxTex0 * vec3(${input}, 1.0)).xy;`;
+    }
     return `{ vec3 st = vec3(${input}, 1.0); coord${g.index} = vec2(dot(st, ${vec(s)}), dot(st, ${vec(t)})); }`;
   });
   def.samplers.forEach((sampler, i) => {
@@ -242,9 +294,10 @@ function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: Fo
     in vec3 position, normal;
     in vec4 color;
     in vec2 uv;
-    out vec4 raster;
+    ${rasterVaryings.map(s => "out " + s).join("\n")}
     ${varying.map((s) => "out " + s).join("\n")}
     ${specularLights.join("\n")}
+    ${animationUniforms.join("\n")}
     vec2 specularUV(vec3 normalWorld, vec3 look) {
       vec3 up = (abs(look.x) + abs(look.z) < 0.000001) ? vec3(0,0,sign(look.y)) : vec3(0,1,0);
       vec3 right = normalize(cross(up, look));
@@ -256,20 +309,21 @@ function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: Fo
       mat3 inverseView = transpose(mat3(viewMatrix));
       vec3 worldNormal = inverseView * viewNormal;
       vec3 eyeAxis = inverseView[2];
-      ${coordinates.join("\n")}
-      raster = vec4(${rasterComponent(channels.color, "rgb")}, ${rasterComponent(channels.alpha, "a")});
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      ${coordinates.join("\n")}
+      ${channels.map((c, i) => `raster${i} = vec4(${rasterComponent(c.color, "rgb", i === 0 && uniforms.gxMat0 ? "gxMat0" : undefined)}, ${rasterComponent(c.alpha, "a", i === 0 && uniforms.gxMat0 ? "gxMat0" : undefined)});`).join("\n")}
     }`;
   const fragmentShader = `
     precision highp float;
     precision highp int;
-    in vec4 raster;
+    ${rasterVaryings.map(s => "in " + s).join("\n")}
     out vec4 result;
     ${varying.map((s) => "in " + s).join("\n")}
     ${def.samplers.map((sampler) => `uniform sampler2D map${sampler.texMap};`).join("\n")}
     void main() {
       ${def.tev.registers.map((register, i) => `ivec4 reg${i} = ivec4(${register.raw.join(",")});`).join("\n")}
       ${def.tev.stages.map((stage) => stageCode(stage, def)).join("\n")}
+      if (!(${alphaTest})) discard;
       result = vec4(vec3(reg0.rgb) / 255.0, ${translucent ? "float(reg0.a) / 255.0" : "1.0"});
     }`;
   return new RawShaderMaterial({
@@ -278,9 +332,12 @@ function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: Fo
     uniforms,
     vertexShader,
     fragmentShader,
-    side: FrontSide,
+    side: [DoubleSide, BackSide, FrontSide][rop.cullMode],
+    ...(additive ? { blending: CustomBlending, blendEquation: AddEquation,
+      blendSrc: SrcAlphaFactor, blendDst: OneFactor } : {}),
     transparent: translucent,
     depthTest: rop.depthTest,
+    depthFunc: depth,
     depthWrite: rop.depthWrite,
   });
 }
@@ -288,6 +345,9 @@ function createGxMaterial(def: MaterialDefinition, maps: Texture[], manifest: Fo
 export async function applyFortuneStreetMaterials(
   root: Object3D,
   manifest: FortuneStreetMaterialManifest,
+  modelName?: string,
+  textureOverrides: Record<string, string> = {},
+  sceneryFallback?: { srtMaterials: ReadonlySet<string>; colorMaterials: ReadonlySet<string>; onFallback?: (error: unknown) => void },
 ) {
   requireState(manifest.schemaVersion === 1, "material manifest version");
   const loader = new TextureLoader();
@@ -298,7 +358,7 @@ export async function applyFortuneStreetMaterials(
     const key = [s.textureName, s.wrapS, s.wrapT, s.minFilter, s.magFilter].join("/");
     const existing = textures.get(key);
     if (existing) return existing;
-    const record = manifest.texturesByName[s.textureName];
+    const record = manifest.texturesByName[textureOverrides[s.textureName] ?? s.textureName];
     requireState(
       !!record?.pngDataUrl &&
         s.minFilter <= 1 &&
@@ -323,10 +383,13 @@ export async function applyFortuneStreetMaterials(
   function replacement(material: Material): Promise<Material> {
     let newMaterial = replacements.get(material.name);
     if (newMaterial) return newMaterial;
-    const def = manifest.materialsByName[material.name];
+    const def = manifest.materialsByName[modelName ? modelName + "/" + material.name : material.name];
     requireState(!!def, "material " + material.name);
     newMaterial = Promise.all(def.samplers.map(loadSampler)).then((maps) =>
-      createGxMaterial(def, maps, manifest),
+      createGxMaterial(def, maps, manifest, sceneryFallback && {
+        srt: sceneryFallback.srtMaterials.has(material.name),
+        color: sceneryFallback.colorMaterials.has(material.name),
+      }),
     );
     replacements.set(material.name,newMaterial);
     return newMaterial;
@@ -335,11 +398,21 @@ export async function applyFortuneStreetMaterials(
   root.traverse((node) => {
     if (node instanceof Mesh) meshes.push(node);
   });
+  async function replace(material: Material) {
+    try {
+      return await replacement(material);
+    } catch (error) {
+      if (!sceneryFallback) throw error;
+      sceneryFallback.onFallback?.(error);
+      return material;
+    }
+  }
   await Promise.all(
     meshes.map(async (mesh) => {
+      if (sceneryFallback && (mesh as Mesh & { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
       mesh.material = Array.isArray(mesh.material)
-        ? await Promise.all(mesh.material.map(replacement))
-        : await replacement(mesh.material);
+        ? await Promise.all(mesh.material.map(replace))
+        : await replace(mesh.material);
     }),
   );
 }

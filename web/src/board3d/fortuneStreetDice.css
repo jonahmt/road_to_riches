@@ -1,0 +1,39 @@
+.app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .dice-spin-cube {
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  width: 30vh;
+  height: 30vh;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 0.65vh #ffe266);
+}
+.app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .dice-spin-overlay button,
+.app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .dice-spin-overlay p {
+  position: absolute;
+  left: 6.4%;
+  top: 7%;
+  width: 36%;
+  min-height: 0;
+  min-width: 0;
+  padding: 0.55vh 1.3vw;
+  border: solid #bebbb1;
+  border-width: 0.55vh 0;
+  border-radius: 0;
+  background: #080907bd;
+  color: white;
+  text-align: left;
+  font-size: clamp(14px, 3.5vh, 32px);
+  font-weight: 500;
+  text-shadow: 1px 1px 2px black;
+  box-shadow: none;
+}
+.app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .board-dice.has-solid-die.is-settled,
+.app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .board-dice.has-solid-die.is-settling {
+  --die-size: 24vh;
+  top: 14.5%;
+  left: 14.2%;
+  transform: translate(-50%, -50%);
+}
+.app-shell.theme-tabletop.layout-immersive:has([data-native-board="trodain"]) .board-die-roll {
+  display: none;
+}

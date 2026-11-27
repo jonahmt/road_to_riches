@@ -134,6 +134,73 @@ lighting, camera, or animation playback differs. An isolated mesh comparison
 tests the exporter. A matching frame followed by a matching turn sequence in
 Dolphin tests the assembled presentation.
 
+### Playable Castle Trodain
+
+The 3D renderer identifies Castle Trodain by the 29 square IDs, positions,
+types and suits in the converted board. The supplied `torodeen.frb` matches
+the conversion fixture byte for byte. Its grid aligns the town scene
+(`bg101`) at web coordinates (16, 0, 16). The scene carries its own root
+translation of (0, −60, −110) in Wii units. The English background archive
+provides 33 models for 56 placements. The importer reads the scene timeline,
+including prop animation, texture scrolling and material color animation.
+
+The square objects, signs, shop prices and die use the shared English board
+archive. Prices select digits from the Wii texture atlas. Shops use the seven
+native building ranks, with rent thresholds of 50, 100, 300, 1000, 3000 and
+5000 from the US executable. The district and owner select the corresponding
+Wii texture patterns. Input, shop ownership, rent, movement and dice results
+still come from the Road to Riches game server.
+
+Guest B, Diddy Kong, Birdo and Donkey Kong use their original weighted models and
+character animations. The Mii uses Guest B’s face profile from the US executable
+and the Wii face-resource archive. The client attaches the head to the animated
+body and uses the native costume, skin tone and standing positions at the bank.
+The native scene renderer translates supported GX material stages into shaders.
+The current town has 360 textured meshes, of which 208 use the translated GX
+material and 152 use the primary texture as a fallback.
+
+The English board layout supplies the four-player HUD and the shop inspector.
+The map, dice, route arrows, shop-rank art and venture illustrations use original
+resources. Input menus retain the actions provided by our server. For example,
+our fifth venture card grants a Suit Yourself card, so its illustration comes
+from Wii card 89. Our arcade, financial choices and victory conditions follow
+the existing server rules.
+
+From the worktree root, install the web dependencies and the pinned, MIT-licensed
+weighted-model converter once. The importer uses Python 3 and Node.js. It reads
+the unmodified US disc extract and writes generated bundles under the ignored
+`.runtime` directory.
+
+```sh
+pnpm --dir web install --frozen-lockfile
+mkdir -p .runtime
+git clone https://github.com/WiiListZ/mkwii-advanced-editor.git .runtime/char-export-reference
+git -C .runtime/char-export-reference checkout --detach 66211a5d3a61178f9f3a674474040b08a1b41636
+ln -s ../../web/node_modules .runtime/char-export-reference/node_modules
+python3 tools/prepare_fortune_street_trodain.py "/path/to/VANILLA-FILES"
+```
+
+Start the server and browser using the Local preview commands below. A fresh
+checkout without local game files uses the existing graphics with the same
+server inputs.
+
+For the turn comparison, a local server with seed 49 and one human reproduced
+the turn played from Dolphin's Castle Trodain save slot 05. Guest B rolled five
+at the bank, passed the arcade, and bought the District D Lens shop on square 5.
+Both games showed 570G for the shop, 630G cash, 112G rent and 1200G net worth,
+then handed control to Diddy Kong. A separate four-AI match reached the
+10,000G target in 215 turns. Its server trace recorded landings on all 29 squares
+and exercised rent, purchases, investment, shares, ventures and the arcade.
+In browser checks, six recorded events displayed their expected values and their
+buttons sent an acknowledgement for a venture reveal, arcade intro and result,
+stock price change, rent payment and promotion. Those checks used fresh board
+state and the recorded event payloads. Frame comparisons are made separately at
+the equivalent pre-roll, die, route, landing, purchase and handoff phases.
+At 780×448, normalized grayscale template matching put the 190G and 470G shop
+signs respectively 3 and 5 pixels to the right and both 8 pixels lower in
+the browser pre-roll frame. A patch on the fountain was 4 pixels lower with
+no horizontal offset. These measurements describe those three image details.
+
 ## Coordinated turn pacing
 
 The browser now presents one foreground action at a time. Supporting movement
