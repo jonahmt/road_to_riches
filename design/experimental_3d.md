@@ -22,6 +22,36 @@ The approved first playable version is preserved by the pushed annotated tag
 `codex/3d-first-pass` at `69aa138`. Detail refinement continues on the same
 experimental branch, so the tag remains a stable comparison and recovery point.
 
+## Original Wii graphics import
+
+The `codex/fortune-street-graphics` branch starts from the 3D experiment at
+`ed8e1e8`. Its target is a playable board using the original models, textures,
+materials, animation, camera work, effects, and interface. The first stage
+recovers resources locally from an extracted Fortune Street disc. Keeping the
+original BRRES containers intact preserves data a browser exporter might omit,
+including skeletal, visibility, material, and camera animation.
+
+Run the importer from this worktree with the path to the extracted disc root:
+
+```sh
+python3 tools/import_fortune_street_graphics.py "/path/to/VANILLA-FILES"
+```
+
+The importer writes a local resource index and decoded files under `.runtime/`.
+The source assets and generated graphics stay on the machine that ran it.
+For the 18 standard English-language boards, the scene files provide model
+placement and animation references. All 440 distinct board/model-name pairs
+referenced by those scenes resolve in the corresponding English background
+archives. The English board-object archive also holds the square meshes,
+upright suit markers, buildings, and die. Character archives include action
+clips that the presentation layer will need to select from game events.
+
+Visual validation needs to cover the full composition. A mesh can have the
+correct vertices and still look different if the texture combiner, transparency,
+lighting, camera, or animation playback differs. An isolated mesh comparison
+tests the exporter. A matching frame followed by a matching turn sequence in
+Dolphin tests the assembled presentation.
+
 ## Coordinated turn pacing
 
 The browser now presents one foreground action at a time. Supporting movement
