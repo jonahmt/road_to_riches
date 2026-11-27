@@ -5,9 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import struct
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,7 +14,7 @@ from import_fortune_street_graphics import (
     ImportFormatError,
     index_brres,
     read_dictionary,
-    validate_git_location,
+    staged_output,
     validate_output,
 )
 
@@ -44,6 +42,7 @@ class Mesh:
     material: Material
     vertices: list[tuple[float, ...]]
     indices: list[int]
+    colors: list[bytes] | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +96,31 @@ class ModelData:
                 raise ImportFormatError("non-finite position or texture coordinate")
             return values
         raise ImportFormatError(f"missing MDL0 coordinate array {array_id}")
+
+    def colors(self, array_id: int) -> list[bytes]:
+        for _, array in self.group(4):
+            data_offset, _, index, channels, encoding, stride, _, count = self.read(
+                "5IBBH", array + 8
+            )
+            if index != array_id:
+                continue
+            if (channels, encoding) == (0, 0):
+                width = 2
+            elif (channels, encoding) == (1, 5):
+                width = 4
+            else:
+                raise ImportFormatError("only indexed RGB565 and RGBA8 colors are supported")
+            if stride < width:
+                raise ImportFormatError("color stride is too small")
+            values = [self.take(array + data_offset + i * stride, width) for i in range(count)]
+            return values if width == 4 else [rgb565_to_rgba(value) for value in values]
+        raise ImportFormatError(f"missing MDL0 color array {array_id}")
+
+
+def rgb565_to_rgba(data: bytes) -> bytes:
+    pixel = int.from_bytes(data, "big")
+    r, g, b = pixel >> 11, (pixel >> 5) & 0x3F, pixel & 0x1F
+    return bytes((r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2, 255))
 
 
 def gx_index_widths(commands: bytes) -> list[int]:
@@ -155,12 +179,16 @@ def read_shape(
     width = sum(widths)
     _, display_size, display_offset = model.read("3I", shape + 0x24)
     display = model.take(shape + 0x24 + display_offset, display_size)
-    vertex_count, triangle_count, pos_id, normal_id, _, _, uv_id = model.read("II5h", shape + 0x40)
+    vertex_count, triangle_count, pos_id, normal_id, color_id, _, uv_id = model.read(
+        "II5h", shape + 0x40
+    )
     positions = model.coordinates(2, pos_id, 1, 3)
     normals = model.coordinates(3, normal_id, 0, 3)
     uv = model.coordinates(5, uv_id, 1, 2)
+    colors = model.colors(color_id) if widths[2] else None
     normal_matrix = normal_transform(matrix)
     vertices = []
+    vertex_colors = [] if colors is not None else None
     indices = []
     cursor = 0
     while cursor < len(display):
@@ -179,7 +207,13 @@ def read_shape(
             end = cursor + width
             normal_start = cursor + widths[0]
             pos_index = int.from_bytes(display[cursor:normal_start], "big")
-            normal_index = int.from_bytes(display[normal_start : normal_start + widths[1]], "big")
+            color_start = normal_start + widths[1]
+            normal_index = int.from_bytes(display[normal_start:color_start], "big")
+            if vertex_colors is not None and colors is not None:
+                color_index = int.from_bytes(display[color_start : color_start + widths[2]], "big")
+                if color_index >= len(colors):
+                    raise ImportFormatError("GX color index exceeds its array")
+                vertex_colors.append(colors[color_index])
             uv_index = int.from_bytes(display[end - widths[-1] : end], "big")
             if pos_index >= len(positions) or normal_index >= len(normals) or uv_index >= len(uv):
                 raise ImportFormatError("GX coordinate index exceeds its array")
@@ -193,7 +227,7 @@ def read_shape(
             cursor = end
     if not indices or len(vertices) != vertex_count or len(indices) != triangle_count * 3:
         raise ImportFormatError("GX display list disagrees with MDL0 shape counts")
-    return Mesh(name, material, vertices, indices)
+    return Mesh(name, material, vertices, indices, vertex_colors)
 
 
 def transform_xyz(
@@ -378,9 +412,13 @@ def write_glb(name: str, meshes: list[Mesh], pngs: dict[str, bytes]) -> bytes:
         texcoord = add_accessor(view, count, "VEC2", 5126, byteOffset=24)
         index_view = add_view(struct.pack(f"<{len(mesh.indices)}I", *mesh.indices), target=34963)
         indices = add_accessor(index_view, len(mesh.indices), "SCALAR", 5125)
+        attributes = {"POSITION": position, "NORMAL": normals, "TEXCOORD_0": texcoord}
+        if mesh.colors is not None:
+            color_view = add_view(b"".join(mesh.colors), target=34962)
+            attributes["COLOR_0"] = add_accessor(color_view, count, "VEC4", 5121, normalized=True)
         primitives.append(
             {
-                "attributes": {"POSITION": position, "NORMAL": normals, "TEXCOORD_0": texcoord},
+                "attributes": attributes,
                 "indices": indices,
                 "material": len(materials) - 1,
                 "extras": {"name": mesh.name},
@@ -444,22 +482,9 @@ def export_models(archive_path: Path, output: Path) -> None:
         except ValueError as exc:
             raise ImportFormatError(f"{name}: {exc}") from exc
 
-    output.parent.mkdir(parents=True, exist_ok=True)
-    staging_parent = output.parent
-    try:
-        validate_git_location(staging_parent / ".fortune-street-staging")
-    except ValueError:
-        staging_parent = Path(tempfile.gettempdir()).resolve()
-    with tempfile.TemporaryDirectory(prefix=".fortune-street-", dir=staging_parent) as staging:
-        staging_path = Path(staging)
-        validate_git_location(staging_path)
-        if staging_path.stat().st_dev != output.parent.stat().st_dev:
-            raise ValueError("output and private staging must be on the same filesystem")
-        publish = staging_path / "export"
-        publish.mkdir()
+    with staged_output(output) as publish:
         for name, data in models.items():
             (publish / f"{name}.glb").write_bytes(data)
-        os.rename(publish, output)
 
 
 def main() -> None:
@@ -467,9 +492,9 @@ def main() -> None:
         description="Export three textured static board objects to local glTF binary (GLB) files.",
         epilog=(
             "Supports version 11 MDL0 rigid geometry with indexed positions, normals, and UVs. "
-            "Exports the primary texture as unlit base color and retains translucent draw-list "
-            "classification. The original renderer's additional texture stages, vertex colors, "
-            "lighting, culling, and animations are outside this export."
+            "Exports the primary texture as unlit base color, native primary vertex colors, and "
+            "translucent draw classification. Additional texture stages, lighting, culling, "
+            "and animations are outside this export."
         ),
     )
     parser.add_argument("archive", type=Path, help="imported game/langEN/game_board_EN.brres")

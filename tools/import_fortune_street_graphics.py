@@ -9,6 +9,8 @@ import os
 import struct
 import subprocess
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / ".runtime/fortune-street-graphics"
@@ -19,6 +21,11 @@ SHARED_ARCHIVES = (
     "chara/ch_nt_mro.brres",
 )
 MAX_ARCHIVE_SIZE = 256 * 1024 * 1024
+
+# File offsets for the supplied US release, verified against its GameBcamera symbols.
+US_DOL_SIZE = 4_919_008
+US_DOL_SHA256 = "278da1f603163eaff49e8b59b312af5e4b8b14e265c0d92fa1bf473f0ca1e3c2"
+US_PLANAR_CAMERA_TABLE = 0x44F5E8
 
 
 class ImportFormatError(ValueError):
@@ -190,6 +197,27 @@ def validate_git_location(output: Path) -> None:
             raise ValueError(f"output directory must be Git-ignored inside {checkout}: {output}")
 
 
+@contextmanager
+def staged_output(output: Path) -> Iterator[Path]:
+    """Publish a generated asset directory only after all of its files are ready."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    staging_parent = output.parent
+    try:
+        validate_git_location(staging_parent / ".fortune-street-staging")
+    except ValueError:
+        # A custom destination may have an ignore rule that excludes only its own name.
+        staging_parent = Path(tempfile.gettempdir()).resolve()
+    with tempfile.TemporaryDirectory(prefix=".fortune-street-", dir=staging_parent) as staging:
+        staging_path = Path(staging)
+        validate_git_location(staging_path)
+        if staging_path.stat().st_dev != output.parent.stat().st_dev:
+            raise ValueError("output and private staging must be on the same filesystem")
+        publish = staging_path / "assets"
+        publish.mkdir()
+        yield publish
+        os.rename(publish, output)
+
+
 def export_asset(source: Path, destination: Path, relative: str) -> dict:
     path = Path(relative)
     if path.is_absolute() or ".." in path.parts:
@@ -229,6 +257,36 @@ def export_asset(source: Path, destination: Path, relative: str) -> dict:
     return entry
 
 
+def read_game_camera(dump: Path) -> dict | None:
+    """Read the normal gameplay camera from the identified US executable."""
+    path = (dump / "sys/main.dol").resolve()
+    if not path.is_relative_to(dump) or not path.is_file() or path.stat().st_size != US_DOL_SIZE:
+        return None
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != US_DOL_SHA256:
+        return None
+
+    fields = ("eye_distance", "elevation_degrees", "image_up_offset", "retention_per_30hz_frame")
+    modes = {}
+    for name, mode_id in (("avatar", 1), ("dice", 5)):
+        values = struct.unpack_from(">4f", data, US_PLANAR_CAMERA_TABLE + mode_id * 16)
+        modes[name] = {"mode_id": mode_id, **dict(zip(fields, values, strict=True))}
+    return {
+        "source": "sys/main.dol",
+        "sha256": US_DOL_SHA256,
+        "board_geometry": "planar",
+        "modes": modes,
+        "projection": {
+            key: struct.unpack_from(">f", data, offset)[0]
+            for key, offset in (
+                ("vertical_fov_degrees", 0x4AB7D4),
+                ("near", 0x4AB7A8),
+                ("far", 0x4AB7D8),
+            )
+        },
+    }
+
+
 def import_graphics(dump: Path, output: Path, assets: list[str]) -> dict:
     dump = dump.resolve()
     source = (dump / "files").resolve()
@@ -245,20 +303,7 @@ def import_graphics(dump: Path, output: Path, assets: list[str]) -> dict:
     if len(set(map(output_name, selection))) != len(selection):
         raise ValueError("selected assets would create the same output path")
 
-    output.parent.mkdir(parents=True, exist_ok=True)
-    staging_parent = output.parent
-    try:
-        validate_git_location(staging_parent / ".fortune-street-staging")
-    except ValueError:
-        # A custom destination may have an ignore rule that excludes only its own name.
-        staging_parent = Path(tempfile.gettempdir()).resolve()
-    with tempfile.TemporaryDirectory(prefix=".fortune-street-", dir=staging_parent) as staging:
-        staging_path = Path(staging)
-        validate_git_location(staging_path)
-        if staging_path.stat().st_dev != output.parent.stat().st_dev:
-            raise ValueError("output and private staging must be on the same filesystem")
-        publish = staging_path / "import"
-        publish.mkdir()
+    with staged_output(output) as publish:
         manifest = {
             "schema_version": 1,
             "asset_count": len(selection),
@@ -269,8 +314,10 @@ def import_graphics(dump: Path, output: Path, assets: list[str]) -> dict:
                 if all(path in selection for path in board.values())
             },
         }
+        camera = read_game_camera(dump)
+        if camera is not None:
+            manifest["game_camera"] = camera
         (publish / "index.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        os.rename(publish, output)
     return manifest
 
 

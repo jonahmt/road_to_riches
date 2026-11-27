@@ -28,6 +28,26 @@ def tex0(width: int, height: int, gx_format: int, image: bytes) -> bytes:
     return bytes(record)
 
 
+def tpl(width: int, height: int, color_for_pixel) -> bytes:
+    table_offset = 12
+    header_offset = table_offset + 8
+    image_offset = header_offset + 0x24
+    padded_width = (width + 3) // 4 * 4
+    padded_height = (height + 3) // 4 * 4
+    pixels = bytearray()
+    for tile_y in range(0, padded_height, 4):
+        for tile_x in range(0, padded_width, 4):
+            for row in range(4):
+                for column in range(4):
+                    pixels.extend(struct.pack(">H", color_for_pixel(tile_x + column, tile_y + row)))
+    record = bytearray(image_offset + len(pixels))
+    struct.pack_into(">III", record, 0, 0x0020AF30, 1, table_offset)
+    struct.pack_into(">II", record, table_offset, header_offset, 0)
+    struct.pack_into(">HHII", record, header_offset, height, width, 5, image_offset)
+    record[image_offset:] = pixels
+    return bytes(record)
+
+
 def png_rgba(png: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]:
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
     position = 8
@@ -80,3 +100,43 @@ def test_decodes_gx_texture_formats(record: bytes, expected: tuple[int, int, int
 def test_rejects_unknown_texture_format():
     with pytest.raises(ValueError, match="unsupported GX texture format"):
         textures.decode_texture(tex0(4, 4, 9, bytes(32)), 0)
+
+
+def test_checks_padded_tile_extent_before_expanding_pixels():
+    with pytest.raises(ValueError, match="base image is truncated"):
+        textures.decode_texture(tex0(1024, 1024, 14, bytes(32)), 0)
+
+
+def test_decodes_tpl_rgb5a3_both_alpha_encodings_and_crops_18x18():
+    # Opaque RGB555 red; the 18x18 HUD icon is stored in padded 4x4 tiles.
+    png = textures.decode_tpl(tpl(18, 18, lambda _x, _y: 0xFC00))
+    width, height, pixels = png_rgba(png)
+    assert (width, height) == (18, 18)
+    assert set(pixels) == {(255, 0, 0, 255)}
+
+    # A3RGB4: alpha 3/7, red 15/15, green and blue zero.
+    png = textures.decode_tpl(tpl(4, 4, lambda _x, _y: 0x3F00))
+    assert set(png_rgba(png)[2]) == {(255, 0, 0, (3 * 255 + 3) // 7)}
+
+
+def test_tpl_rgb5a3_tile_order_is_left_to_right():
+    def pixel(x: int, _y: int) -> int:
+        return 0xFC00 if x < 4 else 0x801F
+
+    _, _, pixels = png_rgba(textures.decode_tpl(tpl(8, 4, pixel)))
+    for row in range(4):
+        assert set(pixels[row * 8 : row * 8 + 4]) == {(255, 0, 0, 255)}
+        assert set(pixels[row * 8 + 4 : row * 8 + 8]) == {(0, 0, 255, 255)}
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        (b"bad", "invalid TPL header"),
+        (tpl(4, 4, lambda _x, _y: 0)[:30], "outside the file"),
+        (tpl(4, 4, lambda _x, _y: 0)[:-1], "image data is truncated"),
+    ],
+)
+def test_rejects_malformed_tpl_records(record: bytes, message: str):
+    with pytest.raises(ValueError, match=message):
+        textures.decode_tpl(record)

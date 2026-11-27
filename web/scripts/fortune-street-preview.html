@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fortune Street · Heart square and shop</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 Inter, system-ui, sans-serif; color: #edece7; background: #1c252a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; height: 100svh; display: grid; grid-template-rows: auto minmax(220px, 1fr) auto; }
+    header, footer { padding: 1rem clamp(1rem, 4vw, 3.6rem); }
+    header { border-bottom: 1px solid #526267; }
+    h1 { font: 500 clamp(1.5rem, 3.6vw, 2.5rem)/1.2 Georgia, serif; margin: 0; letter-spacing: -.025em; }
+    p { margin: .3rem 0 0; color: #bcc9cc; }
+    main { min-height: 0; position: relative; background: radial-gradient(ellipse at center, #435358, #2a373c 75%); }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    footer { border-top: 1px solid #536266; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; justify-content: space-between; }
+    footer div, label { display: flex; align-items: center; gap: .5rem; }
+    select { font: inherit; background: #2a373c; color: #edece7; border: 1px solid #64747b; border-radius: 4px; padding: .2rem; }
+    input { accent-color: #e59cbe; }
+    button { background: #e8e8e0; color: #203033; font: inherit; border: 0; border-radius: 4px; padding: .3rem .75rem; cursor: pointer; }
+    small { color: #c4d2d5; }
+  </style>
+</head>
+<body>
+  <header><h1>Heart square and shop</h1><p>Fortune Street for Wii · Original board models</p></header>
+  <main><canvas aria-label="3D view of the original heart square, its floating marker, and a first-tier shop"></canvas></main>
+  <footer>
+    <small id="status" role="status">Loading models…</small>
+    <div><label>Camera <select id="camera-mode"><option value="inspect">Inspect</option><option value="avatar">Player follow</option><option value="dice">Dice roll</option></select></label>
+    <label><input id="shading" type="checkbox" checked disabled> Wii material shading</label><button type="button">Reset view</button></div>
+  </footer>
+  <!-- preview data -->
+  <!-- preview script -->
+</body>
+</html>

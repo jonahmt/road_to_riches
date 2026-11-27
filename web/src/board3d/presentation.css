@@ -279,6 +279,16 @@
 .app-shell.theme-tabletop.layout-immersive .hud-suit-slot.missing { opacity: .72; }
 .app-shell.theme-tabletop.layout-immersive .hud-suit-slot.missing svg { opacity: .35; }
 .app-shell.theme-tabletop.layout-immersive .hud-suit-slot.owned { opacity: 1; background: #09142f; }
+.hud-native-suit-icon { display: none; width: 17px; height: 15px; background-image: none; }
+.app-shell.theme-tabletop.layout-immersive:has(.board-panel canvas) .hud-suit-slots {
+  grid-template-columns: repeat(4,18px); grid-auto-columns: 18px; gap: 0;
+}
+.app-shell.theme-tabletop.layout-immersive:has(.board-panel canvas) .hud-suit-slot:has(> .hud-native-suit-icon) .hud-native-suit-icon {
+  display: block; background-image: var(--hud-suit-icon); background-size: 100% 100%; background-repeat: no-repeat;
+}
+.app-shell.theme-tabletop.layout-immersive:has(.board-panel canvas) .hud-suit-slot:has(> .hud-native-suit-icon) svg { display: none; }
+.app-shell.theme-tabletop.layout-immersive:has(.board-panel canvas) .hud-suit-slot { width: 17px; height: 15px; }
+.app-shell.theme-tabletop.layout-immersive:has(.board-panel canvas) .hud-suit-slot.missing .hud-native-suit-icon { opacity: .35; }
 .app-shell.theme-tabletop .square-picker-help { background: #09192cdd; padding: 5px 9px; border-radius: 4px; }
 .app-shell.theme-tabletop:has(.board3d-error) .board-loading { display: none; }
 

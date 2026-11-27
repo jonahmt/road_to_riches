@@ -171,7 +171,18 @@ def decode_texture(archive: bytes, offset: int) -> bytes:
     if image_offset < offset + _TEX0_HEADER_SIZE or image_offset > offset + record_size:
         raise ValueError("TEX0 image data offset is outside its record")
 
-    image_data = archive[image_offset : offset + record_size]
+    tile_width, tile_height, tile_bytes = {
+        "CMPR": (8, 8, 32),
+        "I8": (8, 4, 32),
+        "IA8": (4, 4, 32),
+        "RGBA8": (4, 4, 64),
+    }[format_name]
+    columns = (width + tile_width - 1) // tile_width
+    rows = (height + tile_height - 1) // tile_height
+    base_size = columns * rows * tile_bytes
+    if base_size > record_size - image_relative:
+        raise ValueError("TEX0 base image is truncated")
+    image_data = archive[image_offset : image_offset + base_size]
     decoder = {
         "CMPR": _decode_cmpr,
         "I8": _decode_i8,
@@ -182,4 +193,71 @@ def decode_texture(archive: bytes, offset: int) -> bytes:
         pixels = decoder(image_data, width, height)
     except (IndexError, struct.error) as exc:
         raise ValueError("TEX0 image data is truncated") from exc
+    return _encode_png(width, height, pixels)
+
+
+def _decode_rgb5a3(value: int) -> tuple[int, int, int, int]:
+    """Expand one big-endian GX RGB5A3 value to 8-bit RGBA."""
+    if value & 0x8000:
+        red = (value >> 10) & 0x1F
+        green = (value >> 5) & 0x1F
+        blue = value & 0x1F
+        return (
+            (red << 3) | (red >> 2),
+            (green << 3) | (green >> 2),
+            (blue << 3) | (blue >> 2),
+            255,
+        )
+    alpha = (value >> 12) & 0x07
+    red = (value >> 8) & 0x0F
+    green = (value >> 4) & 0x0F
+    blue = value & 0x0F
+    return (red * 17, green * 17, blue * 17, (alpha * 255 + 3) // 7)
+
+
+def decode_tpl(data: bytes) -> bytes:
+    """Decode a single-image Nintendo TPL RGB5A3 texture into an RGBA PNG.
+
+    TPL stores its 4x4 RGB5A3 blocks in GX tiled order. ``decode_tpl`` is
+    intentionally scoped to the single-image format used by the board HUD.
+    """
+    if len(data) < 12 or struct.unpack_from(">I", data, 0)[0] != 0x0020AF30:
+        raise ValueError("invalid TPL header")
+    image_count, table_offset = struct.unpack_from(">II", data, 4)
+    if image_count != 1:
+        raise ValueError("TPL must contain exactly one image")
+    if table_offset < 12 or table_offset + 8 > len(data):
+        raise ValueError("TPL image table is outside the file")
+    image_header_offset, palette_header_offset = struct.unpack_from(">II", data, table_offset)
+    if palette_header_offset != 0:
+        raise ValueError("paletted TPL images are unsupported")
+    if image_header_offset < table_offset + 8 or image_header_offset + 0x24 > len(data):
+        raise ValueError("TPL image header is outside the file")
+    height, width, gx_format, image_offset = struct.unpack_from(">HHII", data, image_header_offset)
+    if gx_format != 5:
+        raise ValueError(f"unsupported TPL GX format: {gx_format}")
+    if not width or not height:
+        raise ValueError("TPL dimensions must be nonzero")
+    if image_offset < image_header_offset + 0x24 or image_offset > len(data):
+        raise ValueError("TPL image data offset is outside the file")
+
+    tile_width = tile_height = 4
+    tile_bytes = 32
+    columns = (width + tile_width - 1) // tile_width
+    rows = (height + tile_height - 1) // tile_height
+    image_size = columns * rows * tile_bytes
+    if image_size > len(data) - image_offset:
+        raise ValueError("TPL RGB5A3 image data is truncated")
+
+    pixels = [(0, 0, 0, 0)] * (width * height)
+    cursor = image_offset
+    for tile_y in range(0, rows * tile_height, tile_height):
+        for tile_x in range(0, columns * tile_width, tile_width):
+            for row in range(tile_height):
+                for column in range(tile_width):
+                    value = struct.unpack_from(">H", data, cursor)[0]
+                    cursor += 2
+                    x, y = tile_x + column, tile_y + row
+                    if x < width and y < height:
+                        pixels[y * width + x] = _decode_rgb5a3(value)
     return _encode_png(width, height, pixels)

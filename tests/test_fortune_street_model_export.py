@@ -49,13 +49,20 @@ def test_bind_pose_and_normal_transform(exporter):
     assert exporter.transform_xyz(inverse_transpose, 0, 1, 0) == (-0.5, 0, 0)
 
 
-def test_binary_gltf_embeds_texture_normals_uvs_and_indices(exporter):
+def test_native_rgb565_is_expanded_to_opaque_rgba(exporter):
+    assert exporter.rgb565_to_rgba(b"\xff\xff") == b"\xff\xff\xff\xff"
+    assert exporter.rgb565_to_rgba(b"\xf8\x00") == b"\xff\x00\x00\xff"
+    assert exporter.rgb565_to_rgba(b"\x08\x41") == b"\x08\x08\x08\xff"
+
+
+def test_binary_gltf_embeds_texture_native_colors_normals_and_uvs(exporter):
     material = exporter.Material("shadow", "sample", 10497, 10497, 9729, 9729, True)
     mesh = exporter.Mesh(
         "polygon0",
         material,
         [(1, 1, 1, 0, 1, 0, 0, 0), (2, 1, 1, 0, 1, 0, 1, 0), (1, 1, 3, 0, 1, 0, 0, 1)],
         [0, 1, 2],
+        [bytes([255, 128, 0, 64]), bytes([255] * 4), bytes([0, 0, 0, 255])],
     )
     payload = b"\x89PNG\r\n\x1a\n"
     glb = exporter.write_glb("example", [mesh], {"sample": payload})
@@ -73,6 +80,10 @@ def test_binary_gltf_embeds_texture_normals_uvs_and_indices(exporter):
         index["accessors"][attributes[key]] for key in ("POSITION", "NORMAL", "TEXCOORD_0")
     )
     assert (position["min"], position["max"]) == ([1, 1, 1], [2, 1, 3])
+    colors = index["accessors"][attributes["COLOR_0"]]
+    assert colors["componentType"] == 5121 and colors["normalized"] and colors["type"] == "VEC4"
+    color_offset = index["bufferViews"][colors["bufferView"]]["byteOffset"]
+    assert binary[color_offset : color_offset + 12] == b"".join(mesh.colors)
     view = index["bufferViews"][normal["bufferView"]]
     assert struct.unpack_from("<3f", binary, view["byteOffset"] + normal["byteOffset"]) == (0, 1, 0)
     assert struct.unpack_from("<2f", binary, view["byteOffset"] + uv["byteOffset"]) == (0, 0)

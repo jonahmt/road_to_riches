@@ -1,8 +1,8 @@
 import { playbackNow, playbackSpeed } from "../playback";
-import { Component, type ErrorInfo, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, type ErrorInfo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import {
-  type Camera, Group, MeshStandardMaterial, NeutralToneMapping, Object3D, Plane, Raycaster, Vector2, Vector3,
+  type Camera, Group, MeshStandardMaterial, NeutralToneMapping, Object3D, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -23,6 +23,10 @@ import { movementGuides } from "./movementPresentation";
 import { MechanicalObject, type MechanicalObjectKind } from "./MechanicalObject";
 import { SvgReliefParts } from "./SvgReliefParts";
 import { nearbySquare, type BoardSquareSelection, type SquareCursorControl } from "../squarePickerNavigation";
+import {
+  fortuneStreetGameCameraBlend, fortuneStreetGameCameraPose, type FortuneStreetGameCameraMode,
+} from "./fortuneStreetGameCamera";
+import { FortuneStreetHeart, hasLocalFortuneStreetHeartAssets } from "./FortuneStreetHeart";
 import "./board3d.css";
 
 const FOLLOW_CAMERA_OFFSET: Point3 = [0, 24, 24];
@@ -240,19 +244,54 @@ function CameraRig({ stockOpen, state, free, focusDistrictId, command, controlsR
   const pickerMotion = useRef<{ from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; start: number; duration: number } | null>(null);
   const intro = presentation.beat?.type === "turn_started";
   const shiftingLayout = presentation.beat?.type === "board_layout_changed";
+  const beatType = presentation.beat?.type;
+  const awaitingRoll = useRef<number | null>(null);
+  const activePlayer = state.current_player_index;
+  useLayoutEffect(() => {
+    // The server can deliver the result one or more frames after the throw acknowledgement.
+    if (beatType === "dice_spinning") awaitingRoll.current = activePlayer;
+    else if (beatType || awaitingRoll.current !== activePlayer) awaitingRoll.current = null;
+  }, [beatType, activePlayer]);
+  const showingRoll = beatType === "dice_spinning" || beatType === "dice_rolled"
+    || (!beatType && awaitingRoll.current === activePlayer);
+  const cameraMode: FortuneStreetGameCameraMode = showingRoll ? "dice" : "avatar";
   const layoutExtent = boardExtent(state.board.squares);
-  const pitch = (stockOpen ? 72 : intro ? 32 : 52) * Math.PI / 180;
-  const distance = (shiftingLayout || stockOpen) ? Math.max(35, layoutExtent.depth * 1.4, layoutExtent.width * size.height / size.width * 1.6) : intro ? 25 : 28;
+  const nativeGameCamera = !stockOpen && !intro && !shiftingLayout && focusDistrictId === null;
+  const gameplayFocus = focusPoint(state, null);
+  const gamePose = fortuneStreetGameCameraPose(cameraMode, gameplayFocus, 0);
+  const legacyPitch = (stockOpen ? 72 : intro ? 32 : 52) * Math.PI / 180;
+  const distance = (shiftingLayout || stockOpen)
+    ? Math.max(35, layoutExtent.depth * 1.4, layoutExtent.width * size.height / size.width * 1.6)
+    : intro ? 25 : nativeGameCamera ? Math.hypot(
+      gamePose.eye[0] - gamePose.target[0], gamePose.eye[1] - gamePose.target[1],
+      gamePose.eye[2] - gamePose.target[2],
+    ) : 28;
   const followZoom = useRef(1);
-  const offset = new Vector3(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
+  const offset = nativeGameCamera
+    ? new Vector3(gamePose.eye[0] - gamePose.target[0], gamePose.eye[1] - gamePose.target[1],
+      gamePose.eye[2] - gamePose.target[2])
+    : new Vector3(0, Math.sin(legacyPitch) * distance, Math.cos(legacyPitch) * distance);
   const profile = useRef({ from: offset.clone(), to: offset.clone(), start: 0 });
-  const target = (shiftingLayout || stockOpen) ? layoutExtent.center : focusPoint(state, focusDistrictId);
-  target[1] += intro ? 2.5 : 0.6;
+  const target: Point3 = (shiftingLayout || stockOpen) ? layoutExtent.center
+    : nativeGameCamera ? gamePose.target : focusPoint(state, focusDistrictId);
+  if (!nativeGameCamera) target[1] += intro ? 2.5 : 0.6;
   useLayoutEffect(() => {
     const orbit = controlsRef.current;
     profile.current = { from: orbit ? camera.position.clone().sub(orbit.target) : offset.clone(),
       to: offset.clone().multiplyScalar(followZoom.current), start: playbackNow() };
-  }, [intro, shiftingLayout, stockOpen]);
+  }, [cameraMode, focusDistrictId, intro, nativeGameCamera, shiftingLayout, stockOpen]);
+  useLayoutEffect(() => {
+    const perspective = camera as PerspectiveCamera;
+    // The close picker/free controls retain the previous wide clip range so a
+    // near-plane change does not cut into tiles when orbiting close to them.
+    const projection = nativeGameCamera && !free && !picking
+      ? gamePose.projection : { fovDegrees: 38, near: 0.1, far: 1500 };
+    perspective.fov = projection.fovDegrees;
+    perspective.near = projection.near;
+    perspective.far = projection.far;
+    perspective.updateProjectionMatrix();
+  }, [camera, cameraMode, gamePose.projection.far, gamePose.projection.fovDegrees,
+    gamePose.projection.near, nativeGameCamera, free, picking]);
   const targetRef = useRef(new Vector3(...target));
   const stepCamera = useRef({ from: new Vector3(...target), start: 0, duration: 0 });
   const previousFree = useRef(free);
@@ -328,7 +367,7 @@ function CameraRig({ stockOpen, state, free, focusDistrictId, command, controlsR
     };
     orbit.addEventListener("end", rememberZoom);
     return () => orbit.removeEventListener("end", rememberZoom);
-  }, [free, picking, intro, camera]);
+  }, [free, picking, intro, camera, cameraMode, distance]);
   useEffect(() => {
     const orbit = controlsRef.current;
     if (!orbit || command.id === 0) return;
@@ -376,15 +415,25 @@ function CameraRig({ stockOpen, state, free, focusDistrictId, command, controlsR
       if (progress >= 1) pickerMotion.current = null;
     } else if (!free && !picking) {
       const step = stepCamera.current;
-      const next = presentation.beat?.type === "piece_moved"
+      const movingTarget = presentation.beat?.type === "piece_moved"
         ? step.from.clone().lerp(targetRef.current, step.duration ? Math.min(1, (playbackNow() - step.start) / step.duration) : 1)
-        : orbit.target.clone().lerp(targetRef.current, reduced ? 1 : 1 - Math.exp(-delta * playbackSpeed() * 14));
+        : targetRef.current;
+      const followBlend = nativeGameCamera
+        ? fortuneStreetGameCameraBlend(cameraMode, delta * playbackSpeed(), reduced)
+        : reduced ? 1 : 1 - Math.exp(-delta * playbackSpeed() * 14);
+      const next = orbit.target.clone().lerp(movingTarget, followBlend);
       camera.position.add(next.clone().sub(orbit.target));
       orbit.target.copy(next);
       const p = profile.current;
-      const elapsed = reduced ? 1 : Math.min(1, (playbackNow() - p.start) / 450);
-      const blend = elapsed * elapsed * (3 - 2 * elapsed);
-      camera.position.copy(next).add(p.from.clone().lerp(p.to, blend));
+      if (nativeGameCamera) {
+        const currentOffset = camera.position.clone().sub(orbit.target);
+        currentOffset.lerp(p.to, fortuneStreetGameCameraBlend(cameraMode, delta * playbackSpeed(), reduced));
+        camera.position.copy(next).add(currentOffset);
+      } else {
+        const elapsed = reduced ? 1 : Math.min(1, (playbackNow() - p.start) / 450);
+        const blend = elapsed * elapsed * (3 - 2 * elapsed);
+        camera.position.copy(next).add(p.from.clone().lerp(p.to, blend));
+      }
     }
     orbit.update(delta);
     if (free || (orbit.target.distanceTo(targetRef.current) < 0.025 &&
@@ -494,6 +543,10 @@ function BoardTile({ square, artwork, selected, chosen, eligible, focused, activ
     motion.current = { from: tile.current?.position.toArray() as Point3 ?? destination, start: playbackNow() };
   }, [square.position[0], square.position[1]]);
   const texture = useTileTexture(artwork.surface);
+  const isNativeHeartTile = square.type === "SUIT" && square.suit === "HEART" && hasLocalFortuneStreetHeartAssets;
+  const [nativeHeartTileReady, setNativeHeartTileReady] = useState(false);
+  const markNativeHeartTileReady = useCallback(() => setNativeHeartTileReady(true), []);
+  const showNativeHeartTile = isNativeHeartTile && eligible && nativeHeartTileReady;
   const base = useMemo(() => new RoundedBoxGeometry(4, 0.42, 4, 2, 0.1), []);
   const rim = useMemo(makeTileRim, []);
   useEffect(() => () => { base.dispose(); rim.dispose(); }, [base, rim]);
@@ -526,11 +579,14 @@ function BoardTile({ square, artwork, selected, chosen, eligible, focused, activ
       <meshStandardMaterial ref={glow} color={eligible ? artwork.border : "#28303a"}
         emissive={artwork.border} roughness={0.32} metalness={0.12} />
     </mesh>
-    <mesh position={[0, TILE_TOP, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+    {!showNativeHeartTile && <mesh position={[0, TILE_TOP, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
       <planeGeometry args={[TILE_SURFACE_SIZE, TILE_SURFACE_SIZE]} />
       <meshStandardMaterial key={texture?.uuid ?? "loading"} map={texture} color={eligible ? (hovered ? "#ffffff" : "#fafafa") : "#49515a"}
         roughness={0.85} />
-    </mesh>
+    </mesh>}
+    {isNativeHeartTile && eligible && <group position={[0, TILE_TOP + 0.02, 0]}>
+      <FortuneStreetHeart asset="tile" onReady={markNativeHeartTileReady} />
+    </group>}
     {eligible && (selected || chosen) && <group position={[0, 0.46, 0]}>
       {[[-1.84, 0, 0], [1.84, 0, 0], [0, 0, -1.84], [0, 0, 1.84]].map((position, index) =>
         <mesh key={index} position={position as Point3}>
@@ -552,7 +608,8 @@ function BoardTile({ square, artwork, selected, chosen, eligible, focused, activ
       <MechanicalObject kind={artwork.object} dimmed={!eligible} />
     </group>}
     {artwork.uprightSuit && <SuitToken markup={artwork.uprightSuit} dimmed={!eligible} reduced={reduced}
-      squareId={square.id} anchors={anchors} activeOccupant={activeOccupant} />}
+      squareId={square.id} anchors={anchors} activeOccupant={activeOccupant}
+      nativeHeart={square.type === "SUIT" && square.suit === "HEART" && hasLocalFortuneStreetHeartAssets} />}
     {!shop && !bank && !artwork.object && artwork.symbol && <SymbolRelief markup={artwork.symbol} dimmed={!eligible} />}
   </group>;
 }
@@ -564,23 +621,31 @@ function SymbolRelief({ markup, dimmed }: { markup: string; dimmed: boolean }) {
   </group>;
 }
 
-function SuitToken({ markup, dimmed, reduced, squareId, anchors, activeOccupant }: {
+function SuitToken({ markup, dimmed, reduced, squareId, anchors, activeOccupant, nativeHeart }: {
   activeOccupant: boolean;
+  nativeHeart: boolean;
   markup: string; dimmed: boolean; reduced: boolean; squareId: number; anchors: Map<string, HTMLSpanElement>;
 }) {
   const group = useRef<Group>(null);
   const point = useMemo(() => new Vector3(), []);
   const { camera, size } = useThree();
+  const [nativeMarkerReady, setNativeMarkerReady] = useState(false);
+  const markNativeMarkerReady = useCallback(() => setNativeMarkerReady(true), []);
+  const showNativeMarker = nativeHeart && !dimmed && nativeMarkerReady;
   useFrame(({ clock }) => {
     if (!group.current) return;
-    group.current.position.y = (activeOccupant ? TILE_TOP + 1.15 : TILE_TOP + 1.6) + (reduced ? 0 : Math.sin(clock.elapsedTime * 1.8 + squareId) * 0.06);
+    group.current.position.y = (activeOccupant ? TILE_TOP + 1.15 : TILE_TOP + 1.6)
+      + (reduced ? 0 : Math.sin(clock.elapsedTime * 1.8 + squareId) * 0.06);
     group.current.rotation.y = reduced ? 0.18 : clock.elapsedTime * 0.45 + squareId * 0.7;
     projectAnchor(anchors.get(`square:${squareId}`), group.current.getWorldPosition(point), camera, size);
   });
   return <group ref={group} position={activeOccupant ? [-0.95, TILE_TOP + 1.15, -1] : [0, TILE_TOP + 1.6, 0]} scale={activeOccupant ? 0.65 : 1}>
-    <group position={[0, 0, -0.14]} scale={[0.95, -0.95, 1]}>
+    {nativeHeart && !dimmed && <group position={[0, -2.05, 0]}>
+      <FortuneStreetHeart asset="marker" onReady={markNativeMarkerReady} />
+    </group>}
+    {!showNativeMarker && <group position={[0, 0, -0.14]} scale={[0.95, -0.95, 1]}>
       <SvgReliefParts markup={markup} dimmed={dimmed} depth={0.28} bevel={0.045} roughness={0.32} metalness={0.16} />
-    </group>
+    </group>}
   </group>;
 }
 

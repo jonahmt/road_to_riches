@@ -106,3 +106,28 @@ def test_disallows_imports_into_source_or_unignored_checkout(tmp_path):
 
     importer.import_graphics(source.parent, checkout / "custom", ["example.scene"])
     assert (checkout / "custom/example.scene").is_file()
+
+
+def test_game_camera_only_reads_the_identified_executable(tmp_path, monkeypatch):
+    path = tmp_path / "sys/main.dol"
+    path.parent.mkdir()
+    payload = bytearray(importer.US_DOL_SIZE)
+    for row, values in ((1, [82, 58, -0.4, 0.85]), (5, [67, 36, 10.5, 0.97])):
+        struct.pack_into(">4f", payload, 0x44F5E8 + row * 16, *values)
+    for offset, value in ((0x4AB7D4, 35), (0x4AB7A8, 10), (0x4AB7D8, 3500)):
+        struct.pack_into(">f", payload, offset, value)
+    path.write_bytes(payload)
+    assert importer.read_game_camera(tmp_path) is None
+    monkeypatch.setattr(importer, "US_DOL_SHA256", hashlib.sha256(payload).hexdigest())
+    camera = importer.read_game_camera(tmp_path)
+    assert camera["projection"] == {"vertical_fov_degrees": 35, "near": 10, "far": 3500}
+    assert camera["modes"]["avatar"]["image_up_offset"] == pytest.approx(-0.4)
+    assert camera["modes"]["dice"] == pytest.approx(
+        {
+            "mode_id": 5,
+            "eye_distance": 67,
+            "elevation_degrees": 36,
+            "image_up_offset": 10.5,
+            "retention_per_30hz_frame": 0.97,
+        }
+    )

@@ -25,8 +25,13 @@ experimental branch, so the tag remains a stable comparison and recovery point.
 ## Original Wii graphics import
 
 The `codex/fortune-street-graphics` branch starts from the 3D experiment at
-`ed8e1e8`. Its target is a playable board using the original models, textures,
-materials, animation, camera work, effects, and interface. The first stage
+`ed8e1e8`. Its target is a 1:1 recreation of the Wii presentation, including the in-game
+HUD and menus, models, textures, shading, animation, camera and effects.
+Road to Riches remains the authoritative game server. The web client reads its
+existing state and presentation events and sends its existing input responses.
+For example, the die shows the roll resolved by the server, and a Wii-styled
+turn menu submits the action attached to the current input request. Controls
+for project-specific actions retain their existing behavior. The first stage
 recovers resources locally from an extracted Fortune Street disc. Keeping the
 original BRRES containers intact preserves data a browser exporter might omit,
 including skeletal, visibility, material, and camera animation.
@@ -45,6 +50,83 @@ referenced by those scenes resolve in the corresponding English background
 archives. The English board-object archive also holds the square meshes,
 upright suit markers, buildings, and die. Character archives include action
 clips that the presentation layer will need to select from game events.
+
+The mesh exporter writes three self-contained GLBs from the English board
+archive. They contain the upright heart, its floor square, and the first shop.
+Each retains source positions, normals, texture coordinates, vertex colors, and
+rigid bind transforms. The draw records supply the material bindings. The GLBs
+carry the primary texture for use in ordinary glTF viewers.
+
+The model, material, and browser preview commands run from the worktree root
+after the import above and the usual web dependency setup:
+
+```sh
+python3 tools/export_fortune_street_models.py .runtime/fortune-street-graphics/game/langEN/game_board_EN.brres
+python3 tools/fortune_street_materials.py
+node web/scripts/build-fortune-street-preview.mjs
+```
+
+Open `.runtime/fortune-street-preview.html` to orbit the original models and
+compare their Wii material stages with their base textures. The page embeds its
+models, shader data, and textures and can be opened offline. The English shared
+archive contains 86 models. An inspection passed 58 through the current static
+geometry reader. The other 28 require support for additional mesh, material, or
+vertex formats. Animated characters require skinning and animation playback.
+
+On this branch the playable 3D board loads the original floor and raised marker
+on ordinary heart squares when the two GLBs and material manifest are present at
+web build or dev-server startup. Without those local assets it uses the existing
+board artwork. The sample shop is available in the offline viewer.
+
+The web shader replays the sampled assets' GX texture-combiner stages with
+integer rounding, native texture coordinates, and per-vertex colors. The heart
+uses two camera-normal maps and a light-dependent specular map in addition to
+its base texture. Its specular direction in the preview comes from the first
+light in the Yoshi’s Island scene. The archive records the material state;
+which lighting overrides the game applies during each turn remains unverified.
+Shop ownership tint and animated character materials need separate validation.
+
+### In-game interface
+
+The English in-game UI archive, `files/game/langEN/game_board_EN.arc`, contains
+107 BRLYT layouts, 455 BRLAN animations, 335 TPL images, and six font resources.
+Layout `ui_game_003.brlyt` references the four 18 × 18 suit images used in
+the player HUD. The layout has a 640 × 480 canvas. Its suit panes display each
+image at 17 × 15 units, with centres 18 units apart in spade, heart, diamond,
+club order. The first UI integration reads suit ownership from the
+existing `PlayerState` and preserves the suit-flight animation targets and
+accessible labels. Other status fields and turn commands still use the branch’s
+existing components. The exact placement, animation, fonts, and compositing of
+the complete HUD require a comparison against Wii frames. To generate the
+layout JSON and HUD images in `.runtime/fortune-street-ui/`, run:
+
+```sh
+python3 tools/fortune_street_ui.py --archive "/path/to/VANILLA-FILES/files/game/langEN/game_board_EN.arc"
+```
+
+### Gameplay camera
+
+For the verified US executable (`ST7E01`), the importer reads the planar camera rows and
+projection constants directly from `sys/main.dol` and writes them to
+`index.json` under `game_camera`. A graphics-only dump or a different executable
+can still supply graphics. In the verified build `GameBcamera::GetCameraParam`
+reads a table selected through the pointer array at Wii address `0x80453928`.
+The planar table starts at `0x80453508`.
+In the supplied US build, `ModeAvatar` selects row 1 and `ModeDice` selects
+row 5. For a standard planar board, their records give the following values:
+
+| Camera mode | Eye distance (Wii units) | Elevation | Image-up offset (Wii units) | Retention per 1/30 second |
+| --- | ---: | ---: | ---: | ---: |
+| Avatar follow | 82 | 58° | −0.4 | 0.85 |
+| Dice | 67 | 36° | 10.5 | 0.97 |
+
+Both use a 35° vertical field of view. The original near and far clipping
+distances are 10 and 3500. A 64-unit step in an FRB board becomes 10 native
+scene units in `GameTileMap::CalcTilePos` and four units in this web board,
+so distance and translation scale by 0.4. Elevation, field of view, and
+per-second smoothing carry over without scaling. The camera looks along
+the planar board's axes as the focus moves between squares. The offline
+viewer offers both framings at the models' native scale.
 
 Visual validation needs to cover the full composition. A mesh can have the
 correct vertices and still look different if the texture combiner, transparency,

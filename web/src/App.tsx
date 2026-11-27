@@ -123,6 +123,14 @@ const DEFAULT_URI = import.meta.env.VITE_GAME_SERVER_URL ?? "ws://localhost:8765
 const DEFAULT_BACKSTREET_COLOR = "#56cfff";
 
 const SUIT_ORDER = ["SPADE", "HEART", "DIAMOND", "CLUB"];
+const localHudSuitIconModules = import.meta.glob<string>("../../.runtime/fortune-street-ui/{ui_heart2,ui_spade2,ui_diamond2,ui_club2}.png", {
+  query: "?url", import: "default", eager: true,
+});
+const localHudSuitIconUrls: Record<string, string> = {};
+for (const [path, url] of Object.entries(localHudSuitIconModules)) {
+  const suit = path.match(/ui_(heart|spade|diamond|club)2\.png$/)?.[1];
+  if (suit) localHudSuitIconUrls[suit.toUpperCase()] = url;
+}
 const RENT_MULTIPLIERS: Record<string, number> = {
   "1:1": 1,
   "1:2": 1,
@@ -3522,6 +3530,8 @@ function HudSuitSlots({ player }: { player: PlayerState }) {
             data-hud-player-id={player.player_id}
             data-hud-suit={suit}
           >
+            {localHudSuitIconUrls[suit] && <span className="hud-native-suit-icon" aria-hidden="true"
+              style={{ "--hud-suit-icon": `url("${localHudSuitIconUrls[suit]}")` } as CSSProperties} />}
             <svg viewBox="-1.5 -1.5 3 3" focusable="false">
               <SuitShape suit={suit} scale={0.92} fill={isOwned ? undefined : "#f7f7f2"} />
             </svg>
