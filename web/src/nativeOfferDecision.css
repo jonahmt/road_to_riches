@@ -1,0 +1,64 @@
+.native-offer-overlay {
+  position:fixed;
+  inset:0;
+z-index:56
+}
+
+.native-offer-window {
+  position:absolute;
+  left:144px;
+  top:102px;
+  width:352px;
+  min-height:210px;
+  padding:18px;
+border-width:12px
+}
+
+.native-offer-terms h2 {
+  margin:0 0 13px;
+  text-align:center;
+font-size:18px
+}
+
+.native-offer-terms p {
+  display:flex;
+  justify-content:space-between;
+  margin:7px 0;
+  border-bottom:1px solid #c4c9c8;
+padding-bottom:5px
+}
+
+.native-offer-window label {
+  display:grid;
+  gap:5px;
+margin-top:12px
+}
+
+.native-offer-window input {
+  border:2px solid #7a858a;
+  padding:7px;
+text-align:center
+}
+
+.native-offer-actions {
+  display:flex;
+  justify-content:center;
+  gap:6px;
+margin-top:15px
+}
+
+.native-offer-actions button {
+  min-width:88px;
+  border:2px solid #707b80;
+  border-radius:4px;
+  padding:7px;
+background:linear-gradient(#fff,
+#e6e7e3)
+}
+
+.native-offer-actions button:first-child,
+.native-offer-actions button:focus {
+  border-color:#fff0a0;
+background:linear-gradient(#fff5b1,
+#f5bd28)
+}

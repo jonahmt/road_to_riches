@@ -65,5 +65,5 @@ export function usePresentationDirector(beat: PresentationState | null, playerId
   const canContinue = f.readableAt >= 0 && f.elapsed >= f.readableAt + beatTiming(beat, nativeBoard).human && f.exitAt < 0;
   const phase = f.done ? "complete" : f.exitAt >= 0 ? "exit" : f.readableAt >= 0 ? "readable" : "enter";
   const presented: PresentationState = { ...beat, elapsed: f.elapsed, canContinue, phase };
-  return { beat: presented, displayState: presentedState(beat, f.elapsed), motion: { beat: presented, complete } };
+  return { beat: presented, displayState: presentedState(beat, f.elapsed, nativeBoard), motion: { beat: presented, complete } };
 }

@@ -1,0 +1,115 @@
+import { type CSSProperties, useEffect } from "react";
+import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
+import { PlayerPortrait } from "./board3d/PlayerPortrait";
+import { formatGold } from "./format";
+import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
+import { nativePlayerPortrait } from "./nativeGameUiAssets";
+import { NativeBitmapText } from "./NativeBitmapText";
+import { rentPaymentFacts } from "./paymentPresentation";
+import type { GameState } from "./protocol";
+import { stockPriceChangeFacts } from "./stockPricePresentation";
+import { districtLabel } from "./stockOverlay";
+import type { PresentationState } from "./useGameClient";
+import { PACING } from "./presentationTiming";
+import "./financePresentation.css";
+
+import { FinanceCanvas, FinanceArrow, FinanceConfirm, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
+
+function identity(playerId: number) {
+  const character = characterForPlayer(playerId);
+  return {
+    name: character?.displayName ?? `Player ${playerId + 1}`,
+    portrait: nativePlayerPortrait(character?.portraitKey),
+    color: TRODAIN_PLAYER_COLORS[playerId % TRODAIN_PLAYER_COLORS.length] ?? "#a7b7cb",
+  };
+}
+
+function FinancePortrait({ playerId }: { playerId: number }) {
+  const seat = identity(playerId);
+  return <span className="finance-portrait" style={{ "--finance-seat": seat.color } as CSSProperties}>
+    {seat.portrait ? <img src={seat.portrait} alt="" /> : <PlayerPortrait color={seat.color} playerId={playerId} />}
+  </span>;
+}
+
+function usePresentationKeys(canContinue: boolean, onContinue: () => void, isHotkeySuppressed: () => boolean) {
+  useEffect(() => {
+    const handle = (event: KeyboardEvent) => {
+      if (isHotkeySuppressed()) return;
+      if (!["Escape", "Enter", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (canContinue && !event.repeat && (event.key === "Enter" || event.key === " ")) onContinue();
+    };
+    window.addEventListener("keydown", handle, true);
+    return () => window.removeEventListener("keydown", handle, true);
+  }, [canContinue, isHotkeySuppressed, onContinue]);
+}
+
+type ResultProps = {
+  presentation: PresentationState;
+  state: GameState | null;
+  assignedPlayerId: number | null;
+  onContinue: () => void;
+  isHotkeySuppressed?: () => boolean;
+};
+const hotkeysAvailable = () => false;
+
+function useResultControls({ presentation, assignedPlayerId, onContinue, isHotkeySuppressed = hotkeysAvailable }: ResultProps) {
+  const owner = !presentation.requiresAcknowledgment || presentation.playerId === assignedPlayerId;
+  const ready = owner && !presentation.acknowledgmentPending && presentation.canContinue !== false;
+  usePresentationKeys(ready, onContinue, isHotkeySuppressed);
+  return { owner, ready, onClick: onContinue };
+}
+
+function GoldAmount({ amount, size }: { amount: number; size: number }) {
+  return <span className="native-gold-amount"><NativeBitmapText text={String(amount)} numeric preserveInk size={size}/>
+    <NativeBitmapText text="G" size={size * .75}/></span>;
+}
+
+export function RentPaymentOverlay(props: ResultProps) {
+  const { presentation } = props;
+  const payment = rentPaymentFacts(presentation.data, presentation.playerId);
+  const controls = useResultControls(props);
+  const showDividends = payment.dividends.length > 0 && (!presentation.coordinated || (presentation.elapsed ?? 0) >= PACING.dividends);
+  return <FinanceCanvas className="finance-payment-overlay" layout="ui_game_016.brlyt" label="Shop payment">
+    <section className="finance-receipt native-finance-frame" style={nativeFrameStyle(13)}>
+      <div className="finance-payer"><NativeBitmapText text={identity(payment.payerId).name} size={16}/></div>
+      <FinanceArrow className="finance-transfer-arrow"/>
+      <div className="finance-payee"><NativeBitmapText text={identity(payment.ownerId).name} size={16}/></div>
+      <div className="finance-payment-amount"><GoldAmount amount={payment.rentAmount} size={24}/></div>
+      <FinanceConfirm {...controls}/>
+    </section>
+    {showDividends && <section className="finance-dividends native-finance-frame" style={nativeFrameStyle(16)}>
+      <NativeBitmapText text={`Dividend payout from ${districtLabel(payment.districtId ?? -1).replace("District", "district")} stocks!`} size={14}/>
+      <div>{payment.dividends.map(({playerId,amount}) => <span key={playerId} aria-label={`${identity(playerId).name}: +${amount}G`}>
+        <FinancePortrait playerId={playerId}/><NativeBitmapText text={`+${formatGold(amount)}G`} size={14}/></span>)}</div>
+    </section>}
+  </FinanceCanvas>;
+}
+
+export function StockPriceChangeOverlay(props: ResultProps) {
+  const { presentation, state } = props;
+  const controls = useResultControls(props);
+  const change = stockPriceChangeFacts(presentation.data, presentation.playerId);
+  const impacts = new Map(change.holdings.map((holding) => [holding.playerId, holding]));
+  const ids = state?.players.map((player) => player.player_id) ?? [...impacts.keys()];
+  return <FinanceCanvas className="finance-stock-overlay" layout="ui_game_023_scene.brlyt" label="Stock price change">
+    <section className="finance-stock-window native-finance-frame" style={nativeFrameStyle(13)}>
+      <div className="finance-stock-heading"><NativeBitmapText text={`${districtLabel(change.districtId)}'s stock prices ${change.delta < 0 ? "fall..." : "rise!"}`} size={16}/></div>
+      <div className="finance-stock-prices"><GoldAmount amount={change.oldPrice} size={21}/>
+        <FinanceArrow className="finance-stock-arrow"/><GoldAmount amount={change.newPrice} size={21}/></div>
+      <FinanceConfirm {...controls}/>
+    </section>
+    {(!presentation.coordinated || (presentation.elapsed ?? 0) >= 1000) && <section className="finance-holdings" data-source-layout="ui_game_023a.brlyt" aria-label="Stock holdings">
+      <div className="finance-holding-labels"><NativeBitmapText text="Stocks owned" size={11}/><NativeBitmapText text="Profit" size={11}/></div>
+      {ids.map(id => {
+        const holding = impacts.get(id);
+        return <div className="finance-holding" key={id} style={{"--seat-color":identity(id).color} as CSSProperties}
+          aria-label={`${identity(id).name}: ${holding?.quantity ?? 0} stocks, ${holding?.valueChange ?? 0} gold`}>
+          <FinancePortrait playerId={id}/><NativeBitmapText text={formatGold(holding?.quantity ?? 0)} size={15}/>
+          <NativeBitmapText text={formatGold(holding?.valueChange ?? 0) + "G"} size={15}/>
+        </div>;
+      })}
+    </section>}
+  </FinanceCanvas>;
+}

@@ -1,7 +1,21 @@
 .purchase-assets {
   color: white; pointer-events: none; text-shadow: 0 1px 2px #000;
-  font: 3vh/1 "Avenir Next Condensed","Arial Narrow",sans-serif;
+  font: 3.25vh/1 "Avenir Next Condensed","Arial Narrow",sans-serif;
 }
+.purchase-assets-panels { transition: opacity 110ms linear; }
+.purchase-assets.is-hidden .purchase-assets-panels { opacity: 0; visibility: hidden; }
+.purchase-assets-toggle {
+  position: fixed; z-index: 34; left: 6.4%; bottom: 4.2%; pointer-events: auto;
+  min-height: 0; border: 0; padding: .18vh .45vw; background: #08090bd4; color: #fff;
+  font: 2.75vh/1.15 "Avenir Next Condensed","Arial Narrow",sans-serif;
+  text-transform: none; letter-spacing: 0; box-shadow: none;
+}
+.purchase-assets-toggle kbd {
+  display: inline-grid; place-items: center; min-width: 1.45em; margin-right: .3em;
+  border: 1px solid #aaa; border-radius: .2em; background: linear-gradient(90deg,#eee,#777);
+  color: #171717; font: 700 .82em/1.15 sans-serif; text-shadow: none;
+}
+.purchase-assets-toggle:hover,.purchase-assets-toggle:focus-visible { background: #111318ed; outline: 2px solid #fff; }
 .purchase-market,.purchase-buyer {
   position: fixed; z-index: 16; right: 6.4%; box-sizing: border-box;
 }
@@ -33,7 +47,7 @@
 }
 .purchase-buyer-name {
   display: flex; height: 30%; gap: .4vw; align-items: center;
-  color: #fff; font-size: 3.5vh; text-shadow: 1px 1px 2px #171622;
+  color: #fff; font-size: 3.8vh; text-shadow: 1px 1px 2px #171622;
 }
 .purchase-buyer-name .purchase-seat-portrait { aspect-ratio: 1; }
 .purchase-buyer dl { height: 70%; margin: 0; display: grid; grid-template-rows: repeat(3,1fr); }
@@ -43,7 +57,7 @@
   border-bottom: 1px solid var(--purchase-seat);
 }
 .purchase-buyer dt { font: inherit; text-transform: none; color: #fff; }
-.purchase-buyer dd { margin: 0; font: bold 3.25vh/1 sans-serif; }
+.purchase-buyer dd { margin: 0; font: bold 3.6vh/1 sans-serif; }
 @media (max-aspect-ratio: 1/1) {
   .purchase-market { right: 3%; width: 44%; height: 9%; }
   .purchase-buyer { right: 3%; width: 36%; height: 11.5%; }

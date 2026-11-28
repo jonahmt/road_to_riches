@@ -36,6 +36,10 @@ def export_art(dump: Path, output: Path) -> None:
             decode_tpl_ui(ui["arc/timg/ui_chancecard_slot.tpl"])
         )
         (publish / "stock-certificate.png").write_bytes(decode_tpl_ui(ui["arc/timg/ui_kabu_s.tpl"]))
+        for name in ("ui_levelup01_ja", "ui_ya_06", "ui_botan_01", "ui_botan_02"):
+            (publish / f"{name}.png").write_bytes(decode_tpl_ui(ui[f"arc/timg/{name}.tpl"]))
+        for frame in (13, 16):
+            (publish / f"finance-window-{frame}.png").write_bytes(window_frame(ui, frame))
         for rank in range(1, 8):
             key = f"ui_shop_s_{rank:02}"
             (publish / f"shop-{rank}.png").write_bytes(decode_tpl_ui(ui[f"arc/timg/{key}.tpl"]))
@@ -57,6 +61,22 @@ def export_art(dump: Path, output: Path) -> None:
             (publish / f"{filename}.png").write_bytes(effect_texture(effects, name))
         panel = files / "game/ui_game_chance_panel.cmpres"
         (publish / "venture-back.png").write_bytes(archive_texture(panel, "ui_chance_panel00b"))
+
+
+def window_frame(archive: dict[str, bytes], frame: int) -> bytes:
+    """Join the four NW4R window corners for a stretchable CSS border image."""
+    corners = []
+    for suffix in "abcd":
+        data = archive[f"arc/timg/ui_window_{frame}{suffix}.tpl"]
+        table = struct.unpack_from(">I", data, 8)[0]
+        header = struct.unpack_from(">I", data, table)[0]
+        height, width, fmt, offset = struct.unpack_from(">HHII", data, header)
+        if (width, height, fmt) != (32, 32, 3) or len(data) < offset + 2048:
+            raise ValueError(f"unexpected dimensions or format for window {frame}{suffix}")
+        corners.append(_decode_ia8(data[offset : offset + 2048], width, height))
+    pixels = [corners[(y // 32) * 2 + x // 32][(y % 32) * 32 + x % 32]
+              for y in range(64) for x in range(64)]
+    return _encode_png(64, 64, pixels)
 
 
 def effect_texture(data: bytes, texture: str) -> bytes:

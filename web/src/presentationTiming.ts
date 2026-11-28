@@ -10,14 +10,35 @@ export const PACING = {
 /** Eight 60 Hz Dolphin frames span a native adjacent-square hop. */
 export const NATIVE_TRODAIN_STEP_MS = 8 * 1000 / 60;
 
+/** An ordinary purchase transfers one previously unowned shop to the active player. */
+export function purchasedShop(beat: PresentationState | null | undefined) {
+  if (beat?.type !== "state_changed" || !beat.before || !beat.after) return null;
+  const old = beat.before.players.find(p => p.player_id === beat.playerId);
+  const buyer = beat.after.players.find(p => p.player_id === beat.playerId);
+  if (!old || !buyer || buyer.ready_cash >= old.ready_cash ||
+      buyer.owned_properties.length !== old.owned_properties.length + 1) return null;
+  const id = buyer.owned_properties.find(id => !old.owned_properties.includes(id));
+  if (id === undefined || beat.before.board.squares.find(s => s.id === id)?.property_owner !== null) return null;
+  return beat.after.board.squares.find(s => s.id === id && s.property_owner === buyer.player_id) ?? null;
+}
+
 export function beatTiming(beat: PresentationState, nativeBoard = false) {
   if (nativeBoard && beat.type === "dice_rolled" && beat.data.purpose === "movement") {
     // On Trodain the arrows return 52 Dolphin frames after the throw.
     return { reveal: 52 * 1000 / 60, human: 0, auto: 0, exit: 0, motion: ["dice"] };
   }
+  if (nativeBoard && purchasedShop(beat)) {
+    // Lens Shop purchase: the inspection panes close 89 frames after confirmation.
+    return { reveal: 46 * 1000 / 60, human: 0, auto: 43 * 1000 / 60, exit: 0, motion: [] };
+  }
   switch (beat.type) {
-    case "piece_moved": return { reveal: (nativeBoard ? NATIVE_TRODAIN_STEP_MS : PACING.step)
-      + (beat.data.remaining === 0 ? PACING.arrival : 0), human: 0, auto: 0, exit: 0, motion: ["piece", "camera"] };
+    case "piece_moved": {
+      const arrived = beat.data.remaining === 0;
+      // The follow camera keeps easing as the player heads into the next hop.
+      const motion = nativeBoard && !arrived ? ["piece"] : ["piece", "camera"];
+      return { reveal: (nativeBoard ? NATIVE_TRODAIN_STEP_MS : PACING.step) + (arrived ? PACING.arrival : 0),
+        human: 0, auto: 0, exit: 0, motion };
+    }
     case "turn_started": return { reveal: PACING.turn, human: 0, auto: 0, exit: 120, motion: ["camera"] };
     case "dice_spinning": return { reveal: nativeBoard ? 16 * 1000 / 60 : 180, human: 0, auto: 800, exit: 0, motion: [] };
     case "dice_rolled": return { reveal: PACING.dieTumble + PACING.dieRead + PACING.dieDock, human: 0, auto: 0, exit: 100, motion: ["dice"] };
@@ -44,13 +65,14 @@ function interpolate(from: number, to: number, elapsed: number, start: number, e
   return Math.round(from + (to - from) * progress);
 }
 
-export function presentedState(beat: PresentationState, elapsed: number): GameState | undefined {
+export function presentedState(beat: PresentationState, elapsed: number, nativeBoard = false): GameState | undefined {
   const { before, after } = beat;
   if (!before || !after) return after;
   if (["piece_moved", "turn_started"].includes(beat.type)) return after;
   if (beat.type === "dice_rolled" || beat.type === "dice_spinning") return before;
   if (beat.type === "suit_collected") return after;
-  const release = beat.type === "arcade_result" ? 2200 : beat.type === "promotion_completed" ? 900 : beat.type === "stock_price_changed" ? 1000 : 550;
+  const purchase = nativeBoard && Boolean(purchasedShop(beat));
+  const release = purchase ? 0 : beat.type === "arcade_result" ? 2200 : beat.type === "promotion_completed" ? 900 : beat.type === "stock_price_changed" ? 1000 : 550;
   const result = elapsed >= release ? after : before;
   const rentCash = beat.data.rent_cash as Record<string, number> | undefined;
   return { ...result, players: result.players.map((player) => {
@@ -63,7 +85,7 @@ export function presentedState(beat: PresentationState, elapsed: number): GameSt
         ? interpolate(old.ready_cash, intermediate, elapsed, PACING.rentTransfer, PACING.rentTransferEnd)
         : interpolate(intermediate, next.ready_cash, elapsed, PACING.dividends, PACING.dividendsEnd);
     } else {
-      cash = interpolate(old.ready_cash, next.ready_cash, elapsed, release, beatTiming(beat).reveal);
+      cash = interpolate(old.ready_cash, next.ready_cash, elapsed, release, beatTiming(beat, nativeBoard).reveal);
     }
     return { ...player, ready_cash: cash };
   }) };

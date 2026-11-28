@@ -1,4 +1,4 @@
-import { type GameState, type PlayerState, stockPrice } from "./protocol.ts";
+import { type GameState, type PlayerState, type SquareInfo, stockPrice } from "./protocol.ts";
 
 export function formatGold(value: number | null | undefined): string {
   if (value === null || value === undefined) {
@@ -28,4 +28,9 @@ export function readableType(type: string): string {
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+}
+
+export function squareName(square: SquareInfo): string {
+  const name = square.custom_vars.name;
+  return typeof name === "string" && name ? name : `${readableType(square.type)} #${square.id}`;
 }

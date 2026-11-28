@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { presentedState, beatTiming, NATIVE_TRODAIN_STEP_MS, PACING } from "../src/presentationTiming.ts";
+import { presentedState, purchasedShop, beatTiming, NATIVE_TRODAIN_STEP_MS, PACING } from "../src/presentationTiming.ts";
 import { completePresentation, enqueuePresentation, resolvePresentation, type PresentationState } from "../src/presentationQueue.ts";
 import type { GameState } from "../src/protocol.ts";
 
@@ -20,6 +20,38 @@ test("rent shows original balances, then actual rent, then dividend endpoints", 
   assert.deepEqual(cash(1450), [911, 1089, 1000]);
   assert.deepEqual(cash(2350), [918, 1094, 1003]);
   assert.deepEqual(before.players.map((p) => p.ready_cash), [1000, 1000, 1000]);
+});
+
+test("native shop purchases expose ownership immediately while cash counts down to the server result", () => {
+  const shop = { id: 12, property_owner: null };
+  const purchaseBefore = {
+    ...before,
+    board: { ...before.board, squares: [shop] },
+    players: before.players.map((player) => ({ ...player, owned_properties: [] })),
+  } as GameState;
+  const purchaseAfter = {
+    ...purchaseBefore,
+    board: { ...purchaseBefore.board, squares: [{ ...shop, property_owner: 0 }] },
+    players: purchaseBefore.players.map((player) => player.player_id === 0
+      ? { ...player, ready_cash: 700, owned_properties: [12] }
+      : player),
+  } as GameState;
+  const purchase = {
+    ...beat,
+    requestId: "purchase",
+    type: "state_changed",
+    before: purchaseBefore,
+    after: purchaseAfter,
+    data: {},
+  };
+  const reveal = beatTiming(purchase, true).reveal;
+
+  assert.equal(purchasedShop(purchase)?.id, 12);
+  assert.equal(presentedState(purchase, 0, true)!.board.squares[0].property_owner, 0);
+  assert.equal(presentedState(purchase, 0, true)!.players[0].ready_cash, 1000);
+  assert.equal(presentedState(purchase, reveal / 2, true)!.players[0].ready_cash, 850);
+  assert.equal(presentedState(purchase, reveal, true)!.players[0].ready_cash, 700);
+  assert.equal(presentedState(purchase, 0, false)!.board.squares[0].property_owner, null);
 });
 
 test("network resolution cannot remove a still-rendering result", () => {
@@ -52,6 +84,9 @@ test("Castle Trodain steps reveal after eight source frames and preserve the fin
   assert.equal(beatTiming(movement, true).reveal, NATIVE_TRODAIN_STEP_MS);
   assert.equal(beatTiming(lastMovement, true).reveal, NATIVE_TRODAIN_STEP_MS + PACING.arrival);
   assert.equal(beatTiming(movement, false).reveal, PACING.step);
+  assert.deepEqual(beatTiming(movement, true).motion, ["piece"]);
+  assert.deepEqual(beatTiming(lastMovement, true).motion, ["piece", "camera"]);
+  assert.deepEqual(beatTiming(movement, false).motion, ["piece", "camera"]);
 });
 
 

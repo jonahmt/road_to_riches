@@ -1,0 +1,28 @@
+.native-finance-overlay { position:fixed; inset:0; width:100%; height:100%; z-index:86; overflow:hidden; }
+.native-finance-canvas { position:relative; width:640px; height:480px; color:#32323c; font:18px/1 Arial,sans-serif; }
+.promotion-native-banner { position:absolute; left:320px; top:178px; width:538px; height:64px; text-align:center; font-size:46px; color:#ffbd28; }
+.promotion-native-banner img { width:100%; height:100%; }
+.native-finance-frame { position:absolute; isolation:isolate; box-sizing:border-box; text-align:center; }
+.native-finance-frame::before { content:""; position:absolute; inset:0; z-index:-1; border:0 solid transparent; border-image-source:inherit; border-image-slice:31 fill; border-image-width:31px; }
+.native-finance-frame:not([style])::before { background:#f6f6f3; border:3px solid #888; border-radius:8px; }
+.promotion-native-level { left:100px; top:101px; width:440px; height:154px; animation:promotion-panel-in .15s both; }
+@keyframes promotion-panel-in { from { transform:scale(.5); opacity:0; } 65% { transform:scale(1.02); } to { transform:scale(1); opacity:1; } }
+.promotion-native-suits { position:absolute; left:50%; top:-39px; transform:translateX(-50%); display:flex; gap:16px; }
+.promotion-native-suits > * { width:36px; height:42px; object-fit:contain; font-size:36px; }
+.promotion-native-message { position:absolute; top:12px; inset-inline:11px; display:grid; justify-items:center; gap:0; }
+.promotion-native-message > span,.promotion-native-levels > div > span { display:block; }
+.promotion-native-levels { position:absolute; top:58px; left:84px; right:84px; display:grid; grid-template-columns:1fr 1fr; }
+.promotion-native-number { color:white; filter:drop-shadow(1px 1px 0 black); }
+.promotion-native-arrow { position:absolute; left:197px; top:89px; width:47px; height:35px; }
+.native-finance-canvas .native-finance-confirm { position:absolute; right:13px; bottom:17px; width:26px; height:26px; min-width:0; min-height:0; border:0; padding:0; border-radius:50%; background-color:transparent; background-size:100% 200%; background-position:top; box-shadow:none; }
+.native-finance-canvas .native-finance-confirm:disabled { opacity:.55; }
+.native-finance-canvas .native-finance-confirm:active { background-position:bottom; }
+.promotion-native-salary-message { left:40px; top:36px; width:560px; height:80px; display:grid; place-content:center; padding-right:24px; }
+.promotion-native-pay { top:118px; left:110px; width:420px; padding:6px 50px 14px; animation:promotion-pay-in .2s ease-out both; }
+@keyframes promotion-pay-in { from { transform:translateX(300px); } to { transform:translateX(0); } }
+.native-finance-canvas .promotion-native-pay dl { display:block; margin:0; }
+.promotion-native-pay dl > div { display:flex; justify-content:space-between; align-items:center; height:26px; }
+.native-finance-canvas .promotion-native-pay :is(dt,dd) { font:inherit; margin:0; color:inherit; }
+.promotion-native-pay dl > .promotion-native-total { position:relative; margin-top:8px; height:34px; }
+.promotion-native-total::before { content:""; position:absolute; top:-1px; inset-inline:-40px; height:3px; background:linear-gradient(90deg,transparent,#aaa 8% 92%,transparent); }
+@media (prefers-reduced-motion:reduce) { .promotion-native-level,.promotion-native-pay { animation:none; } }

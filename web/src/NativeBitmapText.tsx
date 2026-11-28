@@ -37,12 +37,14 @@ export function NativeBitmapText({
   size = 14,
   numeric = false,
   referenceHeight,
+  preserveInk = false,
 }: {
   text: string;
   className?: string;
   size?: number;
   numeric?: boolean;
   referenceHeight?: number;
+  preserveInk?: boolean;
 }) {
   const characters = [...text];
   const numberFont = uiManifest.fonts?.["font_alps_number.brfna"];
@@ -77,6 +79,13 @@ export function NativeBitmapText({
                 marginInlineEnd: `${(entry.advance - entry.left - entry.width) * scale}${unit}`,
                 verticalAlign: `${(font!.glyphCell.height - font!.glyphCell.baseline) * scale}${unit}`,
                 backgroundColor: "currentColor",
+                ...(preserveInk ? {
+                  backgroundImage: `url("${url}")`,
+                  backgroundBlendMode: "multiply",
+                  backgroundPosition: position,
+                  backgroundRepeat: "no-repeat",
+                  backgroundSize: `${font!.sheet.width * scale}${unit} ${font!.sheet.height * scale}${unit}`,
+                } : {}),
                 WebkitMaskImage: `url("${url}")`,
                 maskImage: `url("${url}")`,
                 WebkitMaskRepeat: "no-repeat",

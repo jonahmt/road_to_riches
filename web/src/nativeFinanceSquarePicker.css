@@ -1,0 +1,63 @@
+/* ui_game_018_scene anchors the finance context on the right of a 640x480
+   canvas and keeps the board itself available for directional selection. */
+.app-shell[data-native-ui] .native-finance-picker .square-picker-prompt {
+  left: 6.4%; top: 6.7%; max-width: 36%; padding: .8vh 1.4vw;
+  border-block: .75vh solid #dedbcc; border-radius: 0;
+  background: linear-gradient(90deg,#050503d9,#080707c9 92%,#08080840);
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-prompt h1 {
+  color: #fff; font: 3.25vh/1.1 "Avenir Next Condensed","Arial Narrow",sans-serif;
+  text-shadow: 0 .2vh .35vh #000;
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-card {
+  right: 6.2%; top: 17.4%; width: 25.4%; max-height: 49vh; padding: .45vh .4vw .7vh;
+  border: 0; border-bottom: .8vh solid #d9d6c8; border-radius: 0;
+  background: linear-gradient(90deg,#080705b8,#080706dc); box-shadow: none;
+  color: #fff; font-family: "Avenir Next Condensed","Arial Narrow",sans-serif;
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-stock {
+  grid-template-columns: 1.35fr repeat(4,1fr); gap: .18vw; margin: -.45vh -.4vw .5vh;
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-stock > div {
+  min-height: 6.2vh; border-radius: .55vh; padding: .25vh .2vw; background: #050519;
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-stock small { font-size: 1.45vh; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-stock strong { font-size: 2.2vh; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-district {
+  margin: 0 -.4vw; border: 0; border-radius: 0; padding: .25vh .75vw;
+  background: linear-gradient(#b9b9b9,#767676); color: #fff; font-size: 2.8vh; text-align: right;
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-card h2 { margin: .45vh 0 0; font-size: 2.55vh; text-align: right; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-owner { margin: .15vh 0; font-size: 1.7vh; text-align: right; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-facts { gap: .35vw; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-facts dl { font-size: 1.85vh; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-facts dd { font-size: 2.25vh; }
+.app-shell[data-native-ui] .native-finance-picker .square-picker-confirm {
+  min-height: 4.6vh; border-radius: 0; border: 1px solid #fff09b;
+  background: linear-gradient(#ad5804,#ffdf27 35%,#fff452 62%,#c27d00); color: #251500;
+  font-size: 1.9vh;
+}
+.app-shell[data-native-ui] .native-finance-picker .square-picker-navigation {
+  left: 6.4%; right: 6.4%; bottom: 2.8%; min-height: 4.5vh; border-radius: 0;
+  background: #050505d9; font-size: 1.65vh;
+}
+@media (max-width: 820px) {
+  .app-shell[data-native-ui] .native-finance-picker .square-picker-card { right: 6.2%; width: 25.4%; }
+  .app-shell[data-native-ui] .native-finance-picker .square-picker-prompt { left: 6.4%; max-width: 36%; }
+}
+.app-shell[data-native-ui] .native-finance-picker.is-shop-selected .square-picker-card {
+  left: 6.4%; right: auto; top: 16.2%; width: 28%; max-height: none;
+  padding: .4vh .45vw; border-block: .7vh solid #d9d6c8; background: #050505d8;
+}
+.app-shell[data-native-ui] .native-finance-picker.is-shop-selected .square-picker-card > :not(.square-picker-confirm) {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  overflow: hidden !important; clip: rect(0 0 0 0) !important; clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+.app-shell[data-native-ui] .native-finance-picker.is-shop-selected .square-picker-confirm { width: 100%; }
+.app-shell[data-native-ui][data-native-shop-picker] .player-hud { display: none !important; }
+.app-shell[data-native-ui] .native-finance-picker.is-shop-selected .square-picker-navigation {
+  opacity: .78; transition: opacity 100ms linear;
+}
+.app-shell[data-native-ui] .native-finance-picker.is-shop-selected .square-picker-navigation:hover,
+.app-shell[data-native-ui] .native-finance-picker.is-shop-selected .square-picker-navigation:focus-within { opacity: 1; }

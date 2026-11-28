@@ -1,0 +1,22 @@
+.native-remote-overlay { position:fixed; inset:0; z-index:55; }
+.native-remote-window { position:absolute; left:120px; top:82px; width:400px; min-height:250px; padding:18px; border-width:12px; color:#20272b; }
+.native-remote-window h2 { margin:0 0 18px; text-align:center; font-size:20px; }
+.native-remote-seats { display:grid; grid-template-columns:repeat(3,82px); justify-content:center; gap:0; }
+.native-remote-seats button { width:82px; min-height:154px; display:grid; justify-items:center; align-content:start; gap:4px; border:2px solid #737e84; border-radius:5px; padding:8px 4px; background:linear-gradient(#fff,#e8e9e5); color:#20272b; }
+.native-remote-seats button:focus-visible,.native-remote-seats button:hover:not(:disabled) { border-color:#fff09b; background:linear-gradient(#fff6b0,#f6bd2a); }
+.native-remote-portrait { width:50px; height:50px; display:grid; place-items:center; overflow:hidden; }
+.native-remote-portrait img { width:100%; height:100%; object-fit:contain; }
+.native-remote-seats strong { font-size:12px; text-align:center; }
+.native-remote-seats span,.native-remote-seats small { font-size:10px; text-align:center; }
+.native-remote-summary { display:grid; gap:4px; margin-bottom:12px; border:1px solid #aab1b3; padding:8px 12px; background:#e9ece9; }
+.native-remote-summary dl { margin:0; }
+.native-remote-summary dl>div { display:flex; justify-content:space-between; gap:12px; }
+.native-remote-amount label { display:grid; gap:7px; text-align:center; font-weight:700; }
+.native-remote-stepper { display:flex; justify-content:center; align-items:center; gap:6px; }
+.native-remote-stepper>button { width:38px; height:38px; border:2px solid #727d82; border-radius:4px; background:linear-gradient(#fff,#e5e6e2); font-size:22px; }
+.native-remote-gold-input { display:flex; align-items:center; border:2px solid #727d82; background:linear-gradient(#aaa,#fff 48%,#bbb); }
+.native-remote-gold-input input { width:128px; border:0; padding:6px; background:transparent; text-align:right; font:900 25px monospace; color:#111; }
+.native-remote-gold-input b { padding:0 8px; font-size:20px; }
+.native-remote-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-top:14px; }
+.native-remote-actions button { min-width:88px; border:2px solid #707b80; border-radius:4px; padding:7px; background:linear-gradient(#fff,#e6e7e3); color:#20272b; }
+.native-remote-actions button:focus-visible,.native-remote-actions button:hover:not(:disabled) { border-color:#fff0a0; background:linear-gradient(#fff5b1,#f5bd28); }

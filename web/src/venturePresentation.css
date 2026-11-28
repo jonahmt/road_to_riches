@@ -223,3 +223,22 @@
 .native-venture-back { display: none; }
 .app-shell:has([data-native-board="trodain"]) .native-venture-back { display: block; }
 .app-shell:has([data-native-board="trodain"]) .venture-back:has(.native-venture-back) > :not(.native-venture-back) { visibility: hidden; }
+
+/* ui_game_027: 640×480 canvas, 212×275 card at n_card +49.7 and message root -122. */
+.venture-cinematic.is-native-venture-reveal{display:block;background:rgba(8,17,24,.18)}
+.venture-cinematic.is-native-venture-reveal .venture-reference-grid{display:grid;filter:brightness(.58)}
+.venture-cinematic.is-native-venture-reveal .venture-reference-grid>div.selected{border:3px solid #090b0d;outline:2px solid #f13c43;outline-offset:-5px;background:#b96b70}
+.venture-cinematic.is-native-venture-reveal .venture-reference-grid>div.selected b{font-size:26px;text-shadow:2px 2px #182f4a}
+.venture-cinematic.is-native-venture-reveal .venture-tall-card{top:12%;left:50%;width:min(23vw,300px);height:min(55vh,396px);padding:0 8px 8px;border-width:5px;border-radius:3px;background:#eef0e8;color:#25313a;box-shadow:0 4px 0 #202a30aa;overflow:hidden}
+.venture-cinematic.is-native-venture-reveal .venture-number-ribbon{height:42px;padding:8px 5px;border:0;border-bottom:2px solid #7d704f;background:#e8d8a8;font-size:14px}
+.venture-cinematic.is-native-venture-reveal .venture-number-ribbon strong{font-size:17px}
+.venture-cinematic.is-native-venture-reveal .venture-card-art{width:92%;height:auto;min-height:0;max-height:calc(100% - 70px);margin-top:2px;aspect-ratio:200/210}
+.venture-cinematic.is-native-venture-reveal .venture-tall-card>strong{position:absolute;left:8px;right:8px;bottom:20px;font-size:15px;line-height:18px}
+.venture-cinematic.is-native-venture-reveal .venture-card-recipient{position:absolute;bottom:5px;margin:0;font-size:10px}
+.app-shell .venture-cinematic.is-native-venture-reveal .venture-explanation{top:62%;width:min(67vw,858px);min-height:27vh;padding:16px 34px;border-width:3px;border-radius:5px;background:#fffef8!important;color:#253444;font-size:20px;line-height:1.25;gap:6px;animation-delay:.25s}
+.venture-cinematic.is-native-venture-reveal .venture-explanation small{font-size:9px}
+@media(max-height:640px){.venture-cinematic.is-native-venture-reveal .venture-tall-card{top:15.9%;width:190px;height:246px}.venture-cinematic.is-native-venture-reveal .venture-card-art{height:166px}.app-shell .venture-cinematic.is-native-venture-reveal .venture-explanation{top:75.4%;min-height:52px;font-size:12px}}
+
+/* ui_game_043 supplies its own pointer brackets; the global Tab hint describes
+   browser focus, not Fortune Street's local-playback Tab speed control. */
+body:has(.venture-grid-overlay.is-native-venture-grid) .ui-navigation-help{display:none}

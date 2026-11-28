@@ -33,8 +33,13 @@ export function nativeVentureGridFrame() {
 function BackdropGrid({presentation, reveal=false}:{presentation:PresentationState;reveal?:boolean}) {
   const cells = gridCells(presentation.after);
   const before = gridCells(presentation.before);
+  // Presentation snapshots from older servers may omit the unchanged grid.
+  // The original reveal keeps the full 8×8 selector visible behind the card.
+  const visibleCells = cells.length > 0 ? cells : reveal
+    ? Array.from({length: 8}, () => Array<number | null>(8).fill(null))
+    : cells;
   return <div className={`venture-reference-grid ${reveal ? "behind-card" : ""}`} aria-hidden="true">
-    {cells.flatMap((row,r)=>row.map((owner,c)=>{
+    {visibleCells.flatMap((row,r)=>row.map((owner,c)=>{
       const selected = reveal ? r===Number(presentation.data.row) && c===Number(presentation.data.col) : owner !== before[r]?.[c];
       return <div key={`${r}:${c}`} className={selected?"selected":""} style={{background:owner===null?undefined:PLAYER_COLORS[owner%PLAYER_COLORS.length]}}>
         {selected && reveal ? <b>{String(presentation.data.card_id ?? "?").replace(/^0+/,"")}</b> : <VentureBack small/>}
@@ -59,7 +64,7 @@ export function VentureCardReveal({presentation,assignedPlayerId,onContinue,nati
   const id=Number(presentation.data.card_id);
   const owner=!presentation.requiresAcknowledgment||presentation.playerId===assignedPlayerId;
   const enabled=owner&&!presentation.acknowledgmentPending&&presentation.canContinue!==false;
-  return <div className="venture-cinematic" role="dialog" aria-modal="true" aria-labelledby="venture-card-title" data-phase={presentation.phase}>
+  return <div className={`venture-cinematic ${native ? "is-native-venture-reveal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="venture-card-title" data-phase={presentation.phase} data-source-layout={native ? "ui_game_027.brlyt" : undefined}>
     <BackdropGrid presentation={presentation} reveal/>
     <article className="venture-tall-card" style={{"--card-player":PLAYER_COLORS[presentation.playerId%PLAYER_COLORS.length]} as CSSProperties}>
       <div className="venture-number-ribbon">Card No. <strong>{Number.isFinite(id)?id:"?"}</strong></div>

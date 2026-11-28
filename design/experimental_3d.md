@@ -36,6 +36,38 @@ recovers resources locally from an extracted Fortune Street disc. Keeping the
 original BRRES containers intact preserves data a browser exporter might omit,
 including skeletal, visibility, material, and camera animation.
 
+
+### Financial menus on Castle Trodain
+
+The native bank ceremony uses the three stages in `ui_game_028`. The English
+promotion banner animates over the board, followed by the old and new levels,
+then the salary breakdown. The first confirm reveals the salary. The final
+confirm acknowledges the server presentation. The numbers come from the
+server, including the comeback bonus when awarded. Rent uses the 505 × 100
+payment window from `ui_game_016`. Stock changes use the price pair and seat
+panels from `ui_game_023_scene` and `ui_game_023a`. These screens share the
+original window corners, arrow, confirm glyph and game font at a common
+480-unit reference height. Asset exports stay in the local ignored directory.
+
+The district and quantity stages of buying and selling stock use the table and
+shop comparisons in `ui_game_018_scene`. The original stock-sale sequence at
+41:01–41:07 shows the payee receipt, the liquidation choice with the player's
+balance sheet, the per-district holdings and sale preview, and a white sale
+confirmation. Investment, forced buyout and liquidation use the gold, eligible
+shops and limits from the current server request. Trade terms support the
+server's one- or two-shop exchange on each side and signed gold adjustment.
+Auctions accept the server's minimum bid and available cash. The browser
+keeps the server's turn-based bid sequence. Remote shop offers use the board
+picker and show the selected shop, the other player's name, and the proposed
+cash change in the existing finance forms. Sellers can compare eligible buyers'
+cash, stock value, and net worth before setting a price.
+
+In the recorded Dolphin purchase, frames 9330–9440 show the Lens Shop moving
+to the buyer, its card gaining the owner's color, and ready cash counting down
+while the asset panels remain on the board. The normal player HUD then returns.
+The local client identifies this transfer from both authoritative snapshots.
+It renders this transition without an extra receipt or a second buy input.
+
 Run the importer from this worktree with the path to the extracted disc root:
 
 ```sh
@@ -211,7 +243,10 @@ and Other. View board is local inspection. Shop, trade and auction submenus
 send the existing server actions. The separate yes/no strips appear at the
 same upper-left anchor for stop and purchase. The purchase phase replaces
 the four rows with the buyer’s asset summary and the district share strip.
-Prices, holdings, available undo and the accepted choice come from the server.
+The source-labeled `B Toggle asset display` control is a real pointer and
+keyboard action that hides or restores both financial overlays while leaving
+the shop card and purchase decision visible. Prices, holdings, available undo
+and the accepted choice come from the server.
 The venture selection grid uses the original card frame and Slime backs.
 Server ownership and legal selections determine which cells can be picked.
 
@@ -240,7 +275,9 @@ barrier use the playback clock. Reduced motion shows the result directly.
 The exported weighted body and head lift together on adjacent steps. In the
 reference, frames 5412, 5416 and 5420 show takeoff, apex and landing.
 The adjacent hop and its camera follow use those eight 60 Hz frames on Trodain.
-The last step also retains the existing arrival pause.
+Intermediate hops release the next route choice as soon as the actor lands.
+The camera continues tracking across successive squares. The last step retains
+the arrival pause and allows the camera to settle before the landing dialog.
 Motion is visual and transitions between legal squares supplied by the server.
 
 ## Coordinated turn pacing
@@ -876,6 +913,31 @@ increment/decrement handlers; redundant browser spinner styling is hidden.
 Direct trade/counter amount fields use the same colors and number size. Shop
 summary values are larger, with tabular numerals, and selected-shop cards use
 an inset navy surface. No amount calculations or request payloads change.
+
+The native investment amount stage follows authored `ui_game_010`: its compact
+capital window is centered high in the 640×480 canvas, whose outer and inner
+panes are 162×68 and 135×34 source pixels. Financial context comes from
+`ui_game_018_scene`, including Shop value, Capital remaining, ready cash, and
+the selected district's share count and price. Direct numeric entry and the
+existing increment, maximum, back, cancel, and submit actions remain functional;
+the browser submits the unchanged `[square_id, amount]` response.
+
+Native shop-oriented square selection uses a native wrapper around the shared
+board cursor for investment, voluntary auction, buy-shop, sell-shop, trade
+offer/request, liquidation, and `CHOOSE_ANY_SQUARE` prompts. The wrapper omits
+the shared inspector's duplicate WebGL shop model when the native shop card is
+covering it, while retaining the selected square's accessible text and facts.
+It preserves pointer selection, directional navigation, cycling, Enter confirm,
+and Escape/back behavior, while sizing the right-side holdings and shop card to
+the authored `ui_game_018_scene` 640×480 composition. `CHOOSE_ANY_SQUARE` uses
+this native presentation when its selected square is a shop; legal non-shop
+selections retain the shared picker's existing detail presentation. Buy and sell amount phases retain
+their canonical tuple responses inside the source-white finance window style.
+While a native picker is focused on a shop, the persistent four-player HUD and
+five-cell district strip yield to the selected shop card and the current
+player's compact asset summary, matching the source picker composition. The
+explicit cycle, confirm, and keyboard-help controls remain operable with a
+subdued treatment and regain full contrast on pointer hover or keyboard focus.
 
 On desktop windows at most 820 pixels high, the exchange review uses tighter
 spacing and places Back, Send Exchange, and Cancel Exchange in one row. Its

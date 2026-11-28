@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { formatGold } from "./format";
@@ -28,12 +28,25 @@ function PurchasePortrait({ seat, playerId }: { seat: ReturnType<typeof seatIden
   </span>;
 }
 
-export function FortuneStreetPurchaseAssets({ state, square, playerId }: {
+export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggle = true }: {
   state: GameState;
-  square: SquareInfo;
+  square?: SquareInfo;
   playerId: number | null;
+  showToggle?: boolean;
 }) {
-  const district = square.property_district;
+  const [assetsVisible, setAssetsVisible] = useState(true);
+  useEffect(() => {
+    function toggleAssets(event: KeyboardEvent) {
+      if (!square || event.key.toLowerCase() !== "b" || event.repeat) return;
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+      event.preventDefault();
+      setAssetsVisible((visible) => !visible);
+    }
+    window.addEventListener("keydown", toggleAssets, true);
+    return () => window.removeEventListener("keydown", toggleAssets, true);
+  }, [square?.id]);
+  const district = square?.property_district ?? -1;
   const hasDistrict = typeof district === "number" && Number.isInteger(district) && district >= 0;
   const prices = new Map(state.stock.stocks.map((stock) => [stock.district_id, stockPrice(stock)]));
   const price = hasDistrict ? prices.get(district) : undefined;
@@ -47,7 +60,12 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId }: {
     (sum, id) => sum + (state.board.squares.find((shop) => shop.id === id)?.shop_current_value ?? 0), 0,
   );
 
-  return <div className="purchase-assets">
+  return <div className={`purchase-assets ${assetsVisible ? "is-visible" : "is-hidden"}`}>
+    {square && showToggle && <button className="purchase-assets-toggle" type="button" aria-pressed={assetsVisible}
+      onClick={() => setAssetsVisible((visible) => !visible)}>
+      <kbd>B</kbd> Toggle asset display
+    </button>}
+    <div className="purchase-assets-panels" aria-hidden={!assetsVisible}>
     {hasDistrict && <section className="purchase-market" aria-label={`${districtLabel(district)} stocks`}>
       <div className="purchase-share-price">
         <span title={districtLabel(district)}>{certificate ? <img src={certificate} alt={districtLabel(district)} /> : districtLabel(district)}</span>
@@ -79,5 +97,6 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId }: {
         <div><dt>Net worth</dt><dd>{holdings === null ? "–" : buyer.ready_cash + property + holdings}</dd></div>
       </dl>
     </section>}
+    </div>
   </div>;
 }

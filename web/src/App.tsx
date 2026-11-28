@@ -1,12 +1,23 @@
+import { FinanceCanvas, financeArt, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
+import { purchasedShop } from "./presentationTiming";
+import { FinanceChoice, NativeAuctionBid } from "./FortuneStreetFinanceChoice";
+import { FortuneStreetPromotion } from "./FortuneStreetPromotion";
 import { FortuneStreetPurchaseAssets } from "./FortuneStreetPurchaseAssets";
+import { RentPaymentOverlay, StockPriceChangeOverlay } from "./FinancePresentation";
+import "./FinanceDecisions.css";
+import { NativeTradeExchange } from "./NativeTradeExchange";
+import { NativeCounterOffer, NativeOfferResponse } from "./NativeOfferDecision";
+import { NativeRemoteAmount, NativeRemotePartner } from "./NativeRemoteShopOffer";
+import { NativeFinanceSquarePicker } from "./NativeFinanceSquarePicker";
 import { nativeDieCenter, nativeMovementDiePhase, NATIVE_DIE_DOCK_MS } from "./board3d/fortuneStreetDieMotion";
 import { FortuneStreetShopPanel, hasFortuneStreetShopPanel } from "./FortuneStreetShopPanel";
 import { FortuneStreetMinimap, hasFortuneStreetMinimap } from "./FortuneStreetMinimap";
-import { isCastleTrodain, TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
+import { fortuneStreetShopRank, isCastleTrodain, TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import { playbackNow } from "./playback";
 import { VentureCardReveal, VentureSelectionResult, VentureBack, nativeVentureGridFrame } from "./VenturePresentation";
 import { ArcadePresentation } from "./ArcadePresentation";
 import { statusResult } from "./statusResults";
+import { stockPriceChangeFacts } from "./stockPricePresentation";
 import { MatchResults } from "./MatchResultsScreen";
 import {
   type CSSProperties,
@@ -42,7 +53,7 @@ import {
   dieFinalTransform,
   displayedDiceValue,
 } from "./dicePresentation";
-import { formatGold, netWorth, readableType } from "./format";
+import { formatGold, netWorth, readableType, squareName, stockValue } from "./format";
 import {
   type GameState,
   type InputRequest,
@@ -68,16 +79,17 @@ import {
 } from "./playerStatusPresentation";
 import { getPromptHelp, getPromptTitle } from "./promptMetadata";
 import { ShopDecision } from "./ShopDecision";
+import { CannonTargetChoice, SpecialDecisionChoice } from "./SpecialDecisionChoice";
 import { StopConfirmationControls } from "./StopConfirmationControls";
 import { TurnMenu } from "./TurnMenu";
 import { FortuneStreetStatusArt } from "./FortuneStreetStatusArt";
 import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import { NativeBitmapText } from "./NativeBitmapText";
+import { NativeStockOverlay } from "./NativeStockOverlay";
 import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { UiKeyboardNavigation } from "./KeyboardNavigation";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { getRollPhaseVisibility } from "./rollPhaseVisibility";
-import { stockPriceChangeFacts } from "./stockPricePresentation";
 import {
   boardSelectionScrimPath,
   clampInvestmentAmount,
@@ -131,6 +143,14 @@ const PhysicalDie = lazy(() => import("./board3d/PhysicalDie"));
 
 const DEFAULT_URI = import.meta.env.VITE_GAME_SERVER_URL ?? "ws://localhost:8765";
 const DEFAULT_BACKSTREET_COLOR = "#56cfff";
+
+const nativeStockShopModules = import.meta.glob<string>(
+  "../../.runtime/fortune-street-game-art/shop-{1,2,3,4,5,6,7}.png",
+  { eager: true, query: "?url", import: "default" },
+);
+const nativeStockShopArt = new Map(
+  Object.entries(nativeStockShopModules).map(([path, url]) => [path.split("/").at(-1), url]),
+);
 
 const SUIT_ORDER = ["SPADE", "HEART", "DIAMOND", "CLUB"];
 const localHudSuitIconModules = import.meta.glob<string>("../../.runtime/fortune-street-ui/{ui_heart2,ui_spade2,ui_diamond2,ui_club2}.png", {
@@ -658,6 +678,8 @@ function App() {
     ["CHOOSE_ANY_SQUARE", "CHOOSE_SHOP_AUCTION"].includes(clientState.pendingRequest.type)
       ? clientState.pendingRequest
       : null;
+  const cannonRequest = nativeTrodain && clientState.pendingRequest?.type === "CANNON_TARGET"
+    ? clientState.pendingRequest : null;
   const investmentChoices = useMemo(
     () => investmentSquareChoices(investmentRequest?.data.investable),
     [investmentRequest],
@@ -935,6 +957,11 @@ function App() {
     : liquidationRequest ? "Pick a shop to sell to the bank."
     : simpleSquareRequest?.type === "CHOOSE_SHOP_AUCTION" ? "Pick a shop to auction."
     : String(simpleSquareRequest?.data.prompt ?? "Pick a square.");
+  const SquarePickerSurface = nativeTrodain && Boolean(
+    investmentRequest || buyShopRequest || sellShopRequest || tradeRequest ||
+    (liquidationRequest && liquidationAssetMode === "shop") ||
+    simpleSquareRequest?.type === "CHOOSE_SHOP_AUCTION" || simpleSquareRequest?.type === "CHOOSE_ANY_SQUARE"
+  ) ? NativeFinanceSquarePicker : SquarePicker;
   useEffect(() => {
     document.body.dataset.squarePickerActive = String(squareSelection !== null);
     return () => { delete document.body.dataset.squarePickerActive; };
@@ -952,19 +979,32 @@ function App() {
   }, [clientState.gameState, selectedSquareId]);
 
   const decisionRequest = nativeTrodain && !blockingPresentationActive &&
-    (clientState.pendingRequest?.type === "CONFIRM_STOP" || clientState.pendingRequest?.type === "BUY_SHOP")
+    clientState.pendingRequest && ["CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(clientState.pendingRequest.type)
       ? clientState.pendingRequest : null;
   const decisionSquare = decisionRequest && clientState.gameState?.board.squares.find(
     (square) => square.id === decisionRequest.data.square_id,
   );
   const activeDecision = decisionSquare && decisionRequest ? { square: decisionSquare, request: decisionRequest } : null;
-  const focusSquare = activeDecision?.square ?? (
+  const auctionSquare = nativeTrodain && clientState.pendingRequest?.type === "AUCTION_BID"
+    ? clientState.gameState?.board.squares.find(square => square.id === clientState.pendingRequest?.data.square_id) : null;
+  const purchaseResult = nativeTrodain ? purchasedShop(activePresentation) : null;
+  const purchaseSquare = activeDecision && ["BUY_SHOP", "FORCED_BUYOUT"].includes(activeDecision.request.type)
+    ? activeDecision.square : purchaseResult;
+  const focusSquare = activeDecision?.square ?? purchaseResult ?? auctionSquare ?? (
     (stopConfirmationActive && currentPlayer
       ? clientState.gameState?.board.squares.find((square) => square.id === currentPlayer.position)
       : selectedSquare) ??
     (clientState.gameState && assignedPlayer
       ? clientState.gameState.board.squares.find((square) => square.id === assignedPlayer.position) ?? null
       : null));
+
+  const PromotionOverlay = nativeTrodain ? FortuneStreetPromotion : PromotionCeremony;
+  const TradeWidget = nativeTrodain ? NativeTradeExchange : TradeExchangeWidget;
+  const nativeShopPicker = nativeTrodain && squareSelection !== null && selectedSquare?.type === "SHOP" && Boolean(
+    investmentRequest || buyShopRequest || sellShopRequest || tradeRequest ||
+    (liquidationRequest && liquidationAssetMode === "shop") ||
+    simpleSquareRequest?.type === "CHOOSE_SHOP_AUCTION" || simpleSquareRequest?.type === "CHOOSE_ANY_SQUARE"
+  );
 
   function handleConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -978,13 +1018,14 @@ function App() {
       data-stock-open={Boolean(stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))}
       data-board-ready={boardReady}
       data-native-ui={nativeTrodain || undefined}
+      data-native-shop-picker={nativeShopPicker || undefined}
       data-local-playback={playback.local && clientState.status === "connected" && clientState.gameState !== null
         && clientState.gameOverWinner === undefined && !reporterOpen && !devPanelOpen || undefined}
       data-match-controls={matchControls || undefined}
       data-browsing-board={browsingBoard || undefined}
       data-tools-open={devPanelOpen}
       data-request={clientState.pendingRequest?.type ?? ""}
-      data-inspecting={selectedSquareId !== null || activeDecision?.square.type === "SHOP"}
+      data-inspecting={selectedSquareId !== null || activeDecision?.square.type === "SHOP" || !!auctionSquare || !!purchaseResult}
       data-pacing-type={activePresentation?.type}
       data-pacing-phase={activePresentation?.phase}
       data-pacing-id={activePresentation?.requestId}
@@ -1033,7 +1074,7 @@ function App() {
           <span>{activePresentation.playerId === clientState.playerId ? "Your turn" : `Player ${activePresentation.playerId + 1}'s turn`}</span>
         </div>
       )}
-      {activePresentation?.type === "state_changed" && <StateChangeResult presentation={activePresentation} />}
+      {activePresentation?.type === "state_changed" && !purchaseResult && <StateChangeResult native={nativeTrodain} presentation={activePresentation} />}
 
       {!clientState.gameState ? (
         <ConnectPanel
@@ -1048,8 +1089,10 @@ function App() {
         />
       ) : (
         <>
-          {activeDecision?.request.type === "BUY_SHOP"
-            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={activeDecision.square} playerId={activeDecision.request.player_id} />
+          {purchaseSquare
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={purchaseSquare} playerId={activeDecision?.request.player_id ?? purchaseResult?.property_owner ?? null} />
+            : nativeTrodain && liquidationRequest && liquidationAssetMode === "choose"
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={liquidationRequest.player_id}/>
             : <PlayerHud
             state={clientState.gameState}
             assignedPlayerId={clientState.playerId}
@@ -1101,14 +1144,14 @@ function App() {
               {!stockRequest && !browsingBoard &&
                 (liquidationRequest ? (
                   liquidationAssetMode === "choose" ? (
-                    <LiquidationChoiceWidget
+                    <LiquidationChoiceWidget native={nativeTrodain}
                       request={liquidationRequest}
                       hasStock={liquidationHasStock}
                       hasShops={liquidationChoices.length > 0}
                       onChoose={setLiquidationAssetMode}
                     />
                   ) : liquidationAssetMode === "shop" ? (
-                    <LiquidationShopWidget
+                    <LiquidationShopWidget native={nativeTrodain}
                       request={liquidationRequest}
                       choices={liquidationChoices}
                       selectedSquareId={selectedSquareId}
@@ -1122,6 +1165,8 @@ function App() {
                   ) : null
                 ) : investmentRequest ? (
                   <InvestmentWidget
+                    state={clientState.gameState}
+                    native={nativeTrodain}
                     request={investmentRequest}
                     choices={investmentChoices}
                     selectedSquareId={selectedSquareId}
@@ -1136,6 +1181,7 @@ function App() {
                   />
                 ) : buyShopRequest ? (
                   <BuyShopOfferWidget
+                    nativeState={nativeTrodain ? clientState.gameState : null}
                     request={buyShopRequest}
                     choices={availableBuyShopChoices}
                     selectedSquareId={selectedSquareId}
@@ -1150,6 +1196,7 @@ function App() {
                   />
                 ) : sellShopRequest ? (
                   <SellShopOfferWidget
+                    nativeState={nativeTrodain ? clientState.gameState : null}
                     request={sellShopRequest}
                     choices={availableSellShopChoices}
                     targets={availableSellTargets}
@@ -1164,8 +1211,9 @@ function App() {
                     onSubmit={submitResponse}
                   />
                 ) : tradeRequest ? (
-                  <TradeExchangeWidget
+                  <TradeWidget
                     request={tradeRequest}
+                    state={clientState.gameState}
                     phase={tradePhase}
                     players={availableTradePlayers}
                     proposerProperties={tradeProposerProperties}
@@ -1198,8 +1246,10 @@ function App() {
                     }}
                     onSubmit={submitResponse}
                   />
+                ) : cannonRequest ? (
+                  <CannonTargetChoice request={cannonRequest} pending={clientState.responsePending} submit={submitResponse} />
                 ) : simpleSquareRequest ? (
-                  <SquareChoiceWidget
+                  <SquareChoiceWidget native={nativeTrodain}
                     request={simpleSquareRequest}
                     selectedSquareId={selectedSquareId}
                     eligibleSquareIds={simpleSquareIds}
@@ -1227,7 +1277,7 @@ function App() {
               request={activeDecision.request} square={activeDecision.square}
               pending={clientState.responsePending} onSubmit={submitResponse} />}
           </section>
-          {squareSelection && <SquarePicker
+          {squareSelection && <SquarePickerSurface
             cursor={squareCursor.current} snapAll={simpleSquareRequest?.type === "CHOOSE_ANY_SQUARE"}
             state={clientState.gameState} selection={squareSelection} title={pickerTitle}
             playerId={clientState.playerId} projector={boardProjector} suspended={reporterOpen || clientState.responsePending}
@@ -1263,6 +1313,7 @@ function App() {
               state={clientState.gameState}
               responsePending={clientState.responsePending}
               onSubmit={submitResponse}
+              nativeTrodain={nativeTrodain}
               onBack={
                 stockRequest.type === "LIQUIDATION"
                   ? () => setLiquidationAssetMode("choose")
@@ -1300,7 +1351,7 @@ function App() {
       )}
 
       {activePresentation?.type === "promotion_completed" && (
-        <PromotionCeremony
+        <PromotionOverlay key={activePresentation.requestId} suits={localHudSuitIconUrls}
           presentation={activePresentation}
           assignedPlayerId={clientState.playerId}
           onContinue={() =>
@@ -1312,29 +1363,33 @@ function App() {
       )}
 
       {activePresentation?.type === "rent_payment" && (
-        <RentPaymentOverlay
+        nativeTrodain ? <RentPaymentOverlay
           presentation={activePresentation}
           state={clientState.gameState}
           assignedPlayerId={clientState.playerId}
+          isHotkeySuppressed={isGameplayHotkeySuppressed}
           onContinue={() =>
             activePresentation.requiresAcknowledgment
               ? acknowledgePresentation(activePresentation.requestId)
               : dismissPresentation(activePresentation.requestId)
           }
-        />
+        /> : <LegacyRentPaymentOverlay presentation={activePresentation} state={clientState.gameState} assignedPlayerId={clientState.playerId}
+          onContinue={() => activePresentation.requiresAcknowledgment ? acknowledgePresentation(activePresentation.requestId) : dismissPresentation(activePresentation.requestId)} />
       )}
 
       {activePresentation?.type === "stock_price_changed" && (
-        <StockPriceChangeOverlay
+        nativeTrodain ? <StockPriceChangeOverlay
           presentation={activePresentation}
           state={clientState.gameState}
           assignedPlayerId={clientState.playerId}
+          isHotkeySuppressed={isGameplayHotkeySuppressed}
           onContinue={() =>
             activePresentation.requiresAcknowledgment
               ? acknowledgePresentation(activePresentation.requestId)
               : dismissPresentation(activePresentation.requestId)
           }
-        />
+        /> : <LegacyStockPriceChangeOverlay presentation={activePresentation} state={clientState.gameState} assignedPlayerId={clientState.playerId}
+          onContinue={() => activePresentation.requiresAcknowledgment ? acknowledgePresentation(activePresentation.requestId) : dismissPresentation(activePresentation.requestId)} />
       )}
 
       {activePresentation &&
@@ -1406,7 +1461,7 @@ function getLatestGameLog(logs: string[]): string | null {
   );
 }
 
-function StateChangeResult({ presentation }: { presentation: PresentationState }) {
+function StateChangeResult({ native, presentation }: { native: boolean; presentation: PresentationState }) {
   const before = presentation.before, after = presentation.after;
   if (!before || !after) return null;
   const changed = after.players.filter((p, i) => p.ready_cash !== before.players[i]?.ready_cash
@@ -1419,6 +1474,36 @@ function StateChangeResult({ presentation }: { presentation: PresentationState }
   const title = status?.title ?? (shop ? shop.property_owner !== oldShop?.property_owner ? (shop.property_owner == null ? "Shop sold!" : "Shop acquired!") : "Shop investment"
     : changed.some((p, i) => JSON.stringify(p.owned_stock) !== JSON.stringify(before.players.find((old) => old.player_id === p.player_id)?.owned_stock))
       ? "Stock transaction" : changed.length ? "Cash update" : "Board updated");
+  if (native && !status) {
+    const stockLines = changed.flatMap(p => {
+      const old = before.players.find(other => other.player_id === p.player_id);
+      if (!old) return [];
+      return [...new Set([...Object.keys(old.owned_stock), ...Object.keys(p.owned_stock)])].flatMap(key => {
+        const difference = (p.owned_stock[key] ?? 0) - (old.owned_stock[key] ?? 0);
+        if (!difference) return [];
+        const market = before.stock.stocks.find(stock => stock.district_id === Number(key));
+        const district = districtLabel(Number(key)).replace("District", "district");
+        if (market && old.ready_cash - p.ready_cash === difference * stockPrice(market)) {
+          const quantity = Math.abs(difference);
+          return [`You ${difference > 0 ? "buy" : "sell"} ${quantity} ${quantity === 1 ? "stock" : "stocks"} in ${district}!`];
+        }
+        return [`${characterForPlayer(p.player_id)?.displayName ?? "Player"} · ${district} · ${difference > 0 ? "+" : ""}${difference} stocks`];
+      });
+    });
+    const lines = [...stockLines];
+    if (shop && oldShop && shop.property_owner === oldShop.property_owner && shop.shop_current_value !== oldShop.shop_current_value) {
+      const difference = (shop.shop_current_value ?? 0) - (oldShop.shop_current_value ?? 0);
+      lines.unshift(`${formatGold(Math.abs(difference))}G ${difference > 0 ? "rise in shop value!" : "fall in shop value."}`);
+    }
+    if (stockLines.length && !shop) return <FinanceCanvas layout="ui_game_002.brlyt" className="native-stock-confirmation" label="Stock transaction">
+      <section className="native-stock-sale-message native-finance-frame" style={nativeFrameStyle(13)} role="status">
+        {lines.map(line => <NativeBitmapText key={line} text={line} size={16}/>)}
+        {financeArt["ui_botan_02.png"] && <span className="native-confirm-symbol" aria-hidden="true"
+          style={{backgroundImage:`url("${financeArt["ui_botan_02.png"]}")`}}/>}
+      </section></FinanceCanvas>;
+    if (lines.length) return <div className="native-finance-message wii-message-strip" role="status">
+      {lines.map(line => <span key={line}><NativeBitmapText text={line} referenceHeight={20}/></span>)}</div>;
+  }
   return <div className="state-change-result" role="status">
     <strong>{title}</strong>
     {status?.lines.map(line => <span key={line}>{line}</span>)}
@@ -3731,7 +3816,7 @@ function NativeTrodainPlayerRow({
           className={`hud-cash-delta ${cashDelta > 0 ? "is-positive" : "is-negative"}`}
           aria-label={`Ready cash ${cashDelta > 0 ? "increases" : "decreases"} by ${formatGold(Math.abs(cashDelta))}`}
         >
-          {cashDelta > 0 ? "+" : "−"}{formatGold(Math.abs(cashDelta))}
+          {cashDelta > 0 ? "+" : "−"}{formatGold(Math.abs(cashDelta))}<small>G</small>
         </span>
       )}
       {!player.bankrupt && netWorth(state, player) >= state.board.target_networth && (
@@ -4050,35 +4135,41 @@ function SquarePanel({ square, state, native }: { square: SquareInfo | null; sta
 }
 
 function LiquidationChoiceWidget({
+  native,
   request,
   hasStock,
   hasShops,
   onChoose,
 }: {
+  native: boolean;
   request: InputRequest;
   hasStock: boolean;
   hasShops: boolean;
   onChoose: (mode: LiquidationAssetMode) => void;
 }) {
   const cash = asNumber(request.data.cash);
+  if (native) return <FinanceChoice
+    prompt={hasStock ? "Oh dear... You don't have the cash!\nYou'll need to sell a shop or some stocks." : "Oh dear... You don't have the cash.\nYou'll need to sell a shop."}
+    actions={[
+      {label:"Sell stocks", choose:() => onChoose("stock"), disabled:!hasStock},
+      {label:"Sell a shop", choose:() => onChoose("shop"), disabled:!hasShops},
+    ]}/>;
   return (
-    <section className="panel action-panel liquidation-choice-widget" aria-label="Choose an asset to sell">
+    <section className="panel action-panel liquidation-choice-widget finance-decision-window" aria-label="Choose an asset to sell">
       <header className="panel-header prompt-header">
         <div>
-          <p className="eyebrow">Negative Ready Cash</p>
-          <h2>Choose What to Sell</h2>
-          <p>
-            Ready cash is {formatGold(cash)}. Sell assets until it is nonnegative.
-          </p>
+          <p className="eyebrow">Ready cash · {formatGold(cash)}</p>
+          <h2>Oh dear... You don't have the cash!</h2>
+          <p>You'll need to sell a shop or some stocks.</p>
         </div>
       </header>
       <div className="liquidation-asset-options">
         <button type="button" disabled={!hasStock} onClick={() => onChoose("stock")}>
-          <strong>Sell Stock</strong>
+          <strong>Sell stocks</strong>
           <span>{hasStock ? "Open the stock exchange" : "No stock available"}</span>
         </button>
         <button type="button" disabled={!hasShops} onClick={() => onChoose("shop")}>
-          <strong>Sell a Shop</strong>
+          <strong>Sell a shop</strong>
           <span>{hasShops ? "Choose a shop on the board" : "No shops available"}</span>
         </button>
       </div>
@@ -4087,6 +4178,7 @@ function LiquidationChoiceWidget({
 }
 
 function LiquidationShopWidget({
+  native,
   request,
   choices,
   selectedSquareId,
@@ -4094,6 +4186,7 @@ function LiquidationShopWidget({
   onConfirm,
   onBack,
 }: {
+  native: boolean;
   request: InputRequest;
   choices: LiquidationShopChoice[];
   selectedSquareId: number | null;
@@ -4102,19 +4195,23 @@ function LiquidationShopWidget({
   onBack: () => void;
 }) {
   const selected = choices.find((choice) => choice.squareId === selectedSquareId) ?? null;
+  if (native) return <FinanceChoice spatial
+    prompt={selected ? `The bank is offering you ${formatGold(selected.sellValue)}G for this shop. Sell it?` : "Pick a shop to sell to the bank."}
+    actions={[
+      ...(selected ? [{label:"Yes", choose:() => onConfirm(selected.squareId), disabled:responsePending}] : []),
+      {label:"Back", choose:onBack, disabled:responsePending, back:true},
+    ]}/>;
   return (
     <section
-      className={`panel action-panel investment-widget is-selecting liquidation-shop-widget ${responsePending ? "is-resolving" : ""}`}
+      className={`panel action-panel investment-widget is-selecting liquidation-shop-widget finance-decision-window ${responsePending ? "is-resolving" : ""}`}
       aria-label="Choose a shop to sell"
       aria-busy={responsePending}
     >
       <header className="panel-header prompt-header">
         <div>
-          <p className="eyebrow">Sell a Shop</p>
-          <h2>Choose on the Board</h2>
-          <p>
-            Shops available for sale remain clear. Click to inspect; double-click to sell.
-          </p>
+          <p className="eyebrow">Sell a shop</p>
+          <h2>Pick a shop to sell.</h2>
+          <p>Available shops remain clear. Click to inspect; double-click to sell.</p>
         </div>
       </header>
       {selected ? (
@@ -4374,12 +4471,14 @@ function StockOverlay({
   responsePending,
   onSubmit,
   onBack,
+  nativeTrodain,
 }: {
   request: InputRequest;
   state: GameState;
   responsePending: boolean;
   onSubmit: (value: unknown) => void;
   onBack: (() => void) | null;
+  nativeTrodain: boolean;
 }) {
   const mode: StockOverlayMode =
     request.type === "BUY_STOCK"
@@ -4613,6 +4712,56 @@ function StockOverlay({
         ? `Sell ${normalizedQuantity}`
         : `Sell ${normalizedQuantity} shares`;
 
+  if (nativeTrodain) {
+    return <NativeStockOverlay
+      state={state}
+      playerId={request.player_id}
+      mode={mode}
+      stage={stage}
+      districts={districts.map(stock => {
+        const districtId = stock.district_id;
+        return {
+          id: districtId,
+          label: districtLabel(districtId),
+          color: getDistrictColor(districtId),
+          price: promptPriceByDistrict.get(districtId) ?? stockPrice(stock),
+          maximum: maximumByDistrict.get(districtId) ?? 0,
+          holdings: state.players.map(marketPlayer => marketPlayer.owned_stock[String(districtId)] ?? 0),
+          shopValue: state.board.squares
+            .filter(square => square.type === "SHOP" && square.property_district === districtId)
+            .reduce((sum, square) => sum + (square.shop_current_value ?? square.shop_base_value ?? 0), 0),
+        };
+      })}
+      selectedDistrictId={selectedDistrictId}
+      shops={selectedShops.map(shop => {
+        const rent = currentShopRent(state, shop);
+        const rank = fortuneStreetShopRank(rent);
+        return {
+          id: shop.id,
+          art: nativeStockShopArt.get(`shop-${rank}.png`),
+          rank,
+          value: shop.shop_current_value ?? shop.shop_base_value ?? 0,
+          rent,
+          capital: shop.property_owner === null ? null : remainingShopCapital(state, shop),
+          ownerColor: shop.property_owner === null ? "#9298a7" : getPlayerColor(shop.property_owner),
+        };
+      })}
+      quantity={normalizedQuantity}
+      maximum={selectedMaximum}
+      price={selectedPrice}
+      projectedPrice={selectedProjectedPrice}
+      cash={cash}
+      cashAfter={cashAfter}
+      deficitAfter={deficitAfter}
+      pending={responsePending || submittedRef.current}
+      onDistrict={districtId => selectDistrict(districtId)}
+      onQuantity={next => setQuantity(clampStockQuantity(next, selectedMaximum))}
+      onChoose={submitStock}
+      onSubmit={submitStock}
+      onBack={cancel}
+    />;
+  }
+
   return (
     <section
       ref={overlayRef}
@@ -4656,7 +4805,6 @@ function StockOverlay({
                     <PlayerPortrait color={getPlayerColor(marketPlayer.player_id)} playerId={marketPlayer.player_id} />
                   </span>
                 ))}
-
               </div>
               {districts.map((stock) => {
                 const districtId = stock.district_id;
@@ -4678,7 +4826,6 @@ function StockOverlay({
                       const held = marketPlayer.owned_stock[String(districtId)] ?? 0;
                       return <span key={marketPlayer.player_id} style={{ "--column-color": getPlayerColor(marketPlayer.player_id) } as CSSProperties}>{held > 0 ? held : "—"}</span>;
                     })}
-
                   </button>
                 );
               })}
@@ -4886,7 +5033,7 @@ function GenericPresentation({
   );
 }
 
-function RentPaymentOverlay({
+function LegacyRentPaymentOverlay({
   presentation,
   state,
   assignedPlayerId,
@@ -4996,7 +5143,7 @@ function RentPaymentOverlay({
   );
 }
 
-function StockPriceChangeOverlay({
+function LegacyStockPriceChangeOverlay({
   presentation,
   state,
   assignedPlayerId,
@@ -5226,6 +5373,7 @@ function PromotionCeremony({
 }
 
 function SquareChoiceWidget({
+  native,
   request,
   selectedSquareId,
   eligibleSquareIds,
@@ -5233,6 +5381,7 @@ function SquareChoiceWidget({
   onConfirmSquare,
   onCancel,
 }: {
+  native: boolean;
   request: InputRequest;
   selectedSquareId: number | null;
   eligibleSquareIds: ReadonlySet<number>;
@@ -5250,16 +5399,34 @@ function SquareChoiceWidget({
         : "Choose a square on the board."),
   );
 
+  if (native && request.type === "CHOOSE_ANY_SQUARE") {
+    return <FinanceChoice
+      spatial
+      prompt={selectedIsEligible
+        ? `Choose square #${selectedSquareId}?`
+        : "Choose a square on the board."}
+      actions={selectedIsEligible && selectedSquareId !== null
+        ? [{ label: "Choose", choose: () => onConfirmSquare(selectedSquareId), disabled: responsePending }]
+        : []}
+    />;
+  }
+
+  if (native && isAuction) return <FinanceChoice spatial
+    prompt={selectedIsEligible ? "Auction this shop?" : "Pick a shop to put up for auction."}
+    actions={[
+      ...(selectedSquareId !== null && selectedIsEligible ? [{label:"Yes", choose:() => onConfirmSquare(selectedSquareId), disabled:responsePending}] : []),
+      ...(onCancel ? [{label:"Back", choose:onCancel, disabled:responsePending, back:true}] : []),
+    ]}/>;
   return (
     <section
-      className={`panel action-panel investment-widget is-selecting ${responsePending ? "is-resolving" : ""}`}
+      className={`panel action-panel investment-widget is-selecting ${isAuction ? "finance-decision-window finance-auction-window" : ""} ${responsePending ? "is-resolving" : ""}`}
       aria-label={isAuction ? "Choose a shop to auction" : "Choose a square"}
       aria-busy={responsePending}
     >
       <header className="panel-header prompt-header">
         <div>
           <p className="eyebrow">{isAuction ? "Auction" : "Choose Square"}</p>
-          <h2>{isAuction ? "Choose a Shop" : "Choose a Square"}</h2>
+          <h2>{isAuction ? "Pick a shop to put up for auction." : "Choose a Square"}</h2>
           <p>{prompt} Click to inspect; double-click to choose.</p>
         </div>
       </header>
@@ -5288,6 +5455,8 @@ function SquareChoiceWidget({
 }
 
 function InvestmentWidget({
+  state,
+  native,
   request,
   choices,
   selectedSquareId,
@@ -5297,6 +5466,8 @@ function InvestmentWidget({
   onChangeSquare,
   onSubmit,
 }: {
+  state: GameState;
+  native: boolean;
   request: InputRequest;
   choices: InvestmentSquareChoice[];
   selectedSquareId: number | null;
@@ -5315,6 +5486,13 @@ function InvestmentWidget({
   const maximum = confirmedChoice ? maximumInvestment(confirmedChoice, spendableCash) : 0;
   const [amount, setAmount] = useState("1");
   const normalizedAmount = clampInvestmentAmount(Number(amount), maximum);
+  const investor = state.players.find((player) => player.player_id === request.player_id) ?? null;
+  const districtStock = confirmedChoice?.districtId == null
+    ? null
+    : state.stock.stocks.find((stock) => stock.district_id === confirmedChoice.districtId) ?? null;
+  const districtShares = confirmedChoice?.districtId == null
+    ? 0
+    : investor?.owned_stock?.[confirmedChoice.districtId] ?? 0;
 
   useEffect(() => {
     if (confirmedChoice) {
@@ -5380,14 +5558,14 @@ function InvestmentWidget({
 
   return (
     <section
-      className={`panel action-panel investment-widget is-amount ${responsePending ? "is-resolving" : ""}`}
+      className={`panel action-panel investment-widget is-amount ${native ? "is-native-investment" : ""} ${responsePending ? "is-resolving" : ""}`}
       aria-busy={responsePending}
     >
       <header className="panel-header prompt-header">
         <div>
           <p className="eyebrow">Invest · Shop #{confirmedChoice.squareId}</p>
-          <h2>Choose Amount</h2>
-          <p>Enter how much capital to add to this shop.</p>
+          <h2>{native ? "Invest in this shop" : "Choose Amount"}</h2>
+          <p>{native ? "Choose how much capital to invest." : "Enter how much capital to add to this shop."}</p>
         </div>
       </header>
       <form onSubmit={submitInvestment}>
@@ -5399,13 +5577,17 @@ function InvestmentWidget({
             </dd>
           </div>
           <div>
-            <dt>Available</dt>
+            <dt>{native ? "Capital remaining" : "Available"}</dt>
             <dd>{formatGold(maximum)}</dd>
           </div>
           <div>
             <dt>Ready cash</dt>
-            <dd>{formatGold(readyCash)}</dd>
+            <dd>{formatGold(readyCash)} → {formatGold(readyCash - normalizedAmount)}</dd>
           </div>
+          {native && districtStock && <div className="native-investment-stock">
+            <dt>{districtLabel(confirmedChoice.districtId!)} stock</dt>
+            <dd>{districtShares} × {formatGold(stockPrice(districtStock))}</dd>
+          </div>}
         </dl>
         <label className="investment-amount-input">
           Investment amount
@@ -5459,7 +5641,17 @@ function InvestmentWidget({
   );
 }
 
+function negotiationShopName(choice: BuyShopChoice, state: GameState | null): string {
+  const square = state?.board.squares.find((candidate) => candidate.id === choice.squareId);
+  return square ? squareName(square) : `${readableType(choice.squareType)} #${choice.squareId}`;
+}
+
+function negotiationPlayerName(playerId: number, state: GameState | null): string {
+  return (state && characterForPlayer(playerId)?.displayName) || `Player ${playerId}`;
+}
+
 function BuyShopOfferWidget({
+  nativeState,
   request,
   choices,
   selectedSquareId,
@@ -5469,6 +5661,7 @@ function BuyShopOfferWidget({
   onChangeSquare,
   onSubmit,
 }: {
+  nativeState: GameState | null;
   request: InputRequest;
   choices: BuyShopChoice[];
   selectedSquareId: number | null;
@@ -5483,6 +5676,7 @@ function BuyShopOfferWidget({
   const readyCash = asNumber(request.data.cash);
   const [amount, setAmount] = useState("1");
   const normalizedAmount = normalizePositiveOfferPrice(Number(amount));
+  const priceLabel = (value: number) => nativeState ? `${formatGold(value)} G` : formatGold(value);
 
   useEffect(() => {
     if (confirmedChoice) {
@@ -5492,7 +5686,8 @@ function BuyShopOfferWidget({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || responsePending || isTypingTarget(event.target)) {
+      if (event.key !== "Escape" || responsePending || isGameplayHotkeySuppressed() ||
+          ((!nativeState || !confirmedChoice) && isTypingTarget(event.target))) {
         return;
       }
       event.preventDefault();
@@ -5505,7 +5700,7 @@ function BuyShopOfferWidget({
     }
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [confirmedChoice, onChangeSquare, onSubmit, responsePending]);
+  }, [confirmedChoice, nativeState, onChangeSquare, onSubmit, responsePending]);
 
   function submitOffer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -5515,13 +5710,25 @@ function BuyShopOfferWidget({
     onSubmit([confirmedChoice.ownerId, confirmedChoice.squareId, normalizedAmount]);
   }
 
+  if (nativeState && confirmedChoice) {
+    return <NativeRemoteAmount mode="buy" pending={responsePending} amount={amount} onAmount={setAmount}
+      onMatch={() => setAmount(String(Math.max(1, confirmedChoice.currentValue)))} onBack={onChangeSquare}
+      onCancel={() => onSubmit(null)} onSubmit={submitOffer} summary={<dl>
+        <div><dt>Shop</dt><dd>{negotiationShopName(confirmedChoice, nativeState)}</dd></div>
+        <div><dt>Owner</dt><dd>{negotiationPlayerName(confirmedChoice.ownerId, nativeState)}</dd></div>
+        <div><dt>Current value</dt><dd>{priceLabel(confirmedChoice.currentValue)}</dd></div>
+        <div><dt>Ready cash</dt><dd>{priceLabel(readyCash)}</dd></div>
+        <div><dt>Cash if accepted</dt><dd>{priceLabel(readyCash - normalizedAmount)}</dd></div>
+      </dl>} />;
+  }
+
   if (!confirmedChoice) {
     return (
-      <section className="panel action-panel investment-widget shop-negotiation-widget is-selecting" aria-label="Choose a property to buy">
+      <section className="panel action-panel investment-widget shop-negotiation-widget finance-decision-window is-selecting" aria-label="Choose a property to buy">
         <header className="panel-header prompt-header">
           <div>
-            <p className="eyebrow">Buy Shop</p>
-            <h2>Choose a Property</h2>
+            <p className="eyebrow">Make an offer</p>
+            <h2>Pick a shop to buy.</h2>
             <p>Opponent-owned properties stay clear. Click to inspect; double-click to make an offer.</p>
           </div>
         </header>
@@ -5562,29 +5769,29 @@ function BuyShopOfferWidget({
 
   return (
     <section
-      className={`panel action-panel investment-widget shop-negotiation-widget is-amount ${responsePending ? "is-resolving" : ""}`}
+      className={`panel action-panel investment-widget shop-negotiation-widget finance-decision-window is-amount ${responsePending ? "is-resolving" : ""}`}
       aria-busy={responsePending}
     >
       <header className="panel-header prompt-header">
         <div>
-          <p className="eyebrow">Buy · {readableType(confirmedChoice.squareType)} #{confirmedChoice.squareId}</p>
-          <h2>Make Your Offer</h2>
-          <p>Player {confirmedChoice.ownerId} can accept, counter, or reject this amount.</p>
+          <p className="eyebrow">Buy · {negotiationShopName(confirmedChoice, nativeState)}</p>
+          <h2>Purchase amount</h2>
+          <p>{negotiationPlayerName(confirmedChoice.ownerId, nativeState)} can accept, counter, or reject this amount.</p>
         </div>
       </header>
       <form onSubmit={submitOffer}>
         <dl className="investment-summary">
           <div>
             <dt>Current value</dt>
-            <dd>{formatGold(confirmedChoice.currentValue)}</dd>
+            <dd>{priceLabel(confirmedChoice.currentValue)}</dd>
           </div>
           <div>
             <dt>Ready cash</dt>
-            <dd>{formatGold(readyCash)}</dd>
+            <dd>{priceLabel(readyCash)}</dd>
           </div>
           <div>
             <dt>Cash if accepted</dt>
-            <dd>{formatGold(readyCash - normalizedAmount)}</dd>
+            <dd>{priceLabel(readyCash - normalizedAmount)}</dd>
           </div>
         </dl>
         <label className="investment-amount-input">
@@ -5599,6 +5806,7 @@ function BuyShopOfferWidget({
               −
             </button>
             <input
+              aria-label="Offer price"
               type="number"
               min="1"
               step="1"
@@ -5624,10 +5832,10 @@ function BuyShopOfferWidget({
             disabled={responsePending}
             onClick={() => setAmount(String(Math.max(1, confirmedChoice.currentValue)))}
           >
-            Match {formatGold(confirmedChoice.currentValue)}
+            Match {priceLabel(confirmedChoice.currentValue)}
           </button>
           <button type="submit" disabled={responsePending || normalizedAmount <= 0}>
-            {responsePending ? "Sending..." : `Offer ${formatGold(normalizedAmount)}`}
+            {responsePending ? "Sending..." : `Offer ${priceLabel(normalizedAmount)}`}
           </button>
         </div>
         <div className="investment-secondary-actions">
@@ -5644,6 +5852,7 @@ function BuyShopOfferWidget({
 }
 
 function SellShopOfferWidget({
+  nativeState,
   request,
   choices,
   targets,
@@ -5654,6 +5863,7 @@ function SellShopOfferWidget({
   onChangeSquare,
   onSubmit,
 }: {
+  nativeState: GameState | null;
   request: InputRequest;
   choices: BuyShopChoice[];
   targets: NegotiationPlayerChoice[];
@@ -5670,6 +5880,7 @@ function SellShopOfferWidget({
   const targetPlayer = targets.find((player) => player.playerId === targetPlayerId) ?? null;
   const [amount, setAmount] = useState("1");
   const normalizedAmount = normalizePositiveOfferPrice(Number(amount));
+  const priceLabel = (value: number) => nativeState ? `${formatGold(value)} G` : formatGold(value);
 
   useEffect(() => {
     setTargetPlayerId(null);
@@ -5680,7 +5891,8 @@ function SellShopOfferWidget({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || responsePending || isTypingTarget(event.target)) {
+      if (event.key !== "Escape" || responsePending || isGameplayHotkeySuppressed() ||
+          ((!nativeState || !confirmedChoice) && isTypingTarget(event.target))) {
         return;
       }
       event.preventDefault();
@@ -5695,11 +5907,11 @@ function SellShopOfferWidget({
     }
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [confirmedChoice, onChangeSquare, onSubmit, responsePending, targetPlayer]);
+  }, [confirmedChoice, nativeState, onChangeSquare, onSubmit, responsePending, targetPlayer]);
 
   if (!confirmedChoice) {
     return (
-      <section className="panel action-panel investment-widget sell-shop-widget is-selecting" aria-label="Choose a property to sell">
+      <section className="panel action-panel investment-widget sell-shop-widget finance-decision-window is-selecting" aria-label="Choose a property to sell">
         <header className="panel-header prompt-header">
           <div>
             <p className="eyebrow">Sell Shop · 1 of 3</p>
@@ -5743,33 +5955,41 @@ function SellShopOfferWidget({
   }
 
   if (!targetPlayer) {
+    if (nativeState) {
+      return <NativeRemotePartner targets={targets} pending={responsePending}
+        playerName={(id) => negotiationPlayerName(id, nativeState)} gold={priceLabel}
+        details={(id) => {
+          const buyer = nativeState.players.find((seat) => seat.player_id === id);
+          return buyer ? `${priceLabel(stockValue(nativeState, buyer))} in stock · ${priceLabel(netWorth(nativeState, buyer))} net worth` : null;
+        }} onChoose={setTargetPlayerId} onBack={onChangeSquare} onCancel={() => onSubmit(null)} />;
+    }
     return (
-      <section className="panel action-panel investment-widget sell-shop-widget" aria-label="Choose a buyer">
+      <section className="panel action-panel investment-widget sell-shop-widget finance-decision-window" aria-label="Choose a buyer">
         <header className="panel-header prompt-header">
           <div>
             <p className="eyebrow">Sell Shop · 2 of 3</p>
             <h2>Choose a Buyer</h2>
-            <p>Choose who should receive {readableType(confirmedChoice.squareType)} #{confirmedChoice.squareId} if they accept.</p>
+            <p>Choose who should receive {negotiationShopName(confirmedChoice, nativeState)} if they accept.</p>
           </div>
         </header>
         <div className="investment-selected-shop sell-shop-summary">
           <span>Property for sale</span>
-          <strong>{readableType(confirmedChoice.squareType)} #{confirmedChoice.squareId}</strong>
-          <small>{formatGold(confirmedChoice.currentValue)} current value</small>
+          <strong>{negotiationShopName(confirmedChoice, nativeState)}</strong>
+          <small>{priceLabel(confirmedChoice.currentValue)} current value</small>
         </div>
         <div className="trade-player-options">
-          {targets.map((player) => (
-            <button
+          {targets.map((player) => {
+            return <button
               key={player.playerId}
               type="button"
               className="secondary"
               disabled={responsePending}
               onClick={() => setTargetPlayerId(player.playerId)}
             >
-              <strong>Player {player.playerId}</strong>
-              <span>{formatGold(player.readyCash)} ready cash</span>
-            </button>
-          ))}
+              <strong>{negotiationPlayerName(player.playerId, nativeState)}</strong>
+              <span>{priceLabel(player.readyCash)} ready cash</span>
+            </button>;
+          })}
         </div>
         {targets.length === 0 && (
           <p className="investment-selection-hint">No other non-bankrupt player is available.</p>
@@ -5794,35 +6014,46 @@ function SellShopOfferWidget({
     onSubmit([targetPlayer.playerId, confirmedChoice.squareId, normalizedAmount]);
   }
 
+  if (nativeState) {
+    return <NativeRemoteAmount mode="sell" pending={responsePending} amount={amount} onAmount={setAmount}
+      onMatch={() => setAmount(String(Math.max(1, confirmedChoice.currentValue)))} onBack={() => setTargetPlayerId(null)}
+      onCancel={() => onSubmit(null)} onSubmit={submitSaleOffer} summary={<dl>
+        <div><dt>Buyer</dt><dd>{negotiationPlayerName(targetPlayer.playerId, nativeState)}</dd></div>
+        <div><dt>Shop</dt><dd>{negotiationShopName(confirmedChoice, nativeState)}</dd></div>
+        <div><dt>Current value</dt><dd>{priceLabel(confirmedChoice.currentValue)}</dd></div>
+        <div><dt>Buyer cash if accepted</dt><dd>{priceLabel(targetPlayer.readyCash - normalizedAmount)}</dd></div>
+      </dl>} />;
+  }
+
   return (
     <section
-      className={`panel action-panel investment-widget sell-shop-widget is-amount ${responsePending ? "is-resolving" : ""}`}
+      className={`panel action-panel investment-widget sell-shop-widget finance-decision-window is-amount ${responsePending ? "is-resolving" : ""}`}
       aria-busy={responsePending}
     >
       <header className="panel-header prompt-header">
         <div>
           <p className="eyebrow">Sell Shop · 3 of 3</p>
           <h2>Set Asking Price</h2>
-          <p>Player {targetPlayer.playerId} can accept, counter, or reject these terms.</p>
+          <p>{negotiationPlayerName(targetPlayer.playerId, nativeState)} can accept, counter, or reject these terms.</p>
         </div>
       </header>
       <form onSubmit={submitSaleOffer}>
         <dl className="investment-summary">
           <div>
             <dt>Property</dt>
-            <dd>{readableType(confirmedChoice.squareType)} #{confirmedChoice.squareId}</dd>
+            <dd>{negotiationShopName(confirmedChoice, nativeState)}</dd>
           </div>
           <div>
             <dt>Current value</dt>
-            <dd>{formatGold(confirmedChoice.currentValue)}</dd>
+            <dd>{priceLabel(confirmedChoice.currentValue)}</dd>
           </div>
           <div>
             <dt>Buyer ready cash</dt>
-            <dd>{formatGold(targetPlayer.readyCash)}</dd>
+            <dd>{priceLabel(targetPlayer.readyCash)}</dd>
           </div>
           <div>
             <dt>Buyer cash if accepted</dt>
-            <dd>{formatGold(targetPlayer.readyCash - normalizedAmount)}</dd>
+            <dd>{priceLabel(targetPlayer.readyCash - normalizedAmount)}</dd>
           </div>
         </dl>
         <label className="investment-amount-input">
@@ -5837,6 +6068,7 @@ function SellShopOfferWidget({
               −
             </button>
             <input
+              aria-label="Asking price"
               type="number"
               min="1"
               step="1"
@@ -5862,10 +6094,10 @@ function SellShopOfferWidget({
             disabled={responsePending}
             onClick={() => setAmount(String(Math.max(1, confirmedChoice.currentValue)))}
           >
-            Match {formatGold(confirmedChoice.currentValue)}
+            Match {priceLabel(confirmedChoice.currentValue)}
           </button>
           <button type="submit" disabled={responsePending || normalizedAmount <= 0}>
-            {responsePending ? "Sending..." : `Ask ${formatGold(normalizedAmount)}`}
+            {responsePending ? "Sending..." : `Ask ${priceLabel(normalizedAmount)}`}
           </button>
         </div>
         <div className="investment-secondary-actions">
@@ -5901,6 +6133,7 @@ function TradeExchangeWidget({
   onPhaseChange,
   onSubmit,
 }: {
+  state?: GameState;
   request: InputRequest;
   phase: TradePhase;
   players: TradePlayerChoice[];
@@ -6257,7 +6490,7 @@ function OfferResponseWidget({
 }) {
   const facts = negotiationOfferFacts(request.data.offer);
   return (
-    <div className="offer-response-widget">
+    <div className="offer-response-widget finance-decision-window">
       <NegotiationOfferSummary facts={facts} state={state} />
       <div className="offer-response-actions">
         <button type="button" className="offer-accept" onClick={() => onSubmit("accept")}>
@@ -6302,7 +6535,7 @@ function CounterOfferWidget({
 
   return (
     <form
-      className="counter-offer-widget"
+      className="counter-offer-widget finance-decision-window"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid) {
@@ -6438,6 +6671,11 @@ function PromptPanel({
   const [amount, setAmount] = useState("1");
 
   const amountNumber = Math.max(0, Math.floor(Number(amount) || 0));
+
+  if (nativeTrodain && request?.type === "AUCTION_BID") {
+    return <NativeAuctionBid key={`${request.player_id}:${request.data.square_id}:${request.data.min_bid}`}
+      request={request} pending={responsePending} submit={onSubmit}/>;
+  }
 
   return (
     <section
@@ -6581,6 +6819,10 @@ function PromptControls({
     );
   }
 
+  if (["VACANT_PLOT_TYPE", "RENOVATE", "SCRIPT_DECISION"].includes(request.type) && nativeTrodain) {
+    return <SpecialDecisionChoice request={request} pending={responsePending} submit={onSubmit} />;
+  }
+
   if (["CANNON_TARGET", "CHOOSE_ANY_SQUARE", "CHOOSE_SHOP_AUCTION"].includes(request.type)) {
     const key = request.type === "CANNON_TARGET" ? "targets" : request.type === "CHOOSE_ANY_SQUARE" ? "squares" : "shops";
     const options = asArray(data[key]).map(asRecord);
@@ -6621,7 +6863,8 @@ function PromptControls({
 
   if (request.type === "AUCTION_BID") {
     return (
-      <div className="choice-table">
+      <div className="choice-table finance-auction-bid finance-decision-window">
+        <strong>Let the bidding begin!</strong>
         <AmountInput label="Gold" value={amount} onChange={onAmountChange} />
         <button type="button" onClick={() => onSubmit(amountNumber)}>
           Send {formatGold(amountNumber)}
@@ -6634,11 +6877,11 @@ function PromptControls({
   }
 
   if (request.type === "COUNTER_PRICE") {
-    return <CounterOfferWidget request={request} state={state} onSubmit={onSubmit} />;
+    return nativeTrodain ? <NativeCounterOffer request={request} state={state} responsePending={responsePending} onSubmit={onSubmit} /> : <CounterOfferWidget request={request} state={state} onSubmit={onSubmit} />;
   }
 
   if (request.type === "ACCEPT_OFFER") {
-    return <OfferResponseWidget request={request} state={state} onSubmit={onSubmit} />;
+    return nativeTrodain ? <NativeOfferResponse request={request} state={state} responsePending={responsePending} onSubmit={onSubmit} /> : <OfferResponseWidget request={request} state={state} onSubmit={onSubmit} />;
   }
 
   if (request.type === "SCRIPT_DECISION") {

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import type { GameState, SquareInfo } from "./protocol";
+import type { GameState } from "./protocol";
 import { PLAYER_COLORS, DISTRICT_BORDER_COLORS } from "./boardColors";
-import { formatGold } from "./format";
+import { formatGold, squareName } from "./format";
 import { cycleSquare, directionalSquare, initialSquare, type BoardSquareSelection, type SquareCursorControl } from "./squarePickerNavigation";
 import type { BoardProjector } from "./board3d/geometry";
 import { stockPrice } from "./protocol";
@@ -9,12 +9,12 @@ import { stockPrice } from "./protocol";
 const ShopPreview = lazy(() => import("./board3d/ShopPreview"));
 
 export function SquarePicker({ state, selection, title, confirmLabel, onBack, onSelect, projector, facts, extra,
-  suspended, playerId, confirmDisabled, cursor, snapAll }: {
+  suspended, playerId, confirmDisabled, cursor, snapAll, renderShopPreview = true }: {
   state: GameState; selection: BoardSquareSelection; title: string; confirmLabel: string;
   onBack: (() => void) | null; onSelect: (id: number) => void; projector: { current: BoardProjector | null };
   facts: { value: number | null; rent: number | null; capital: number | null; note?: string };
   extra?: ReactNode; suspended: boolean; playerId: number | null; confirmDisabled: boolean;
-  cursor: SquareCursorControl; snapAll: boolean;
+  cursor: SquareCursorControl; snapAll: boolean; renderShopPreview?: boolean;
 }) {
   cursor.enabled = !suspended;
   cursor.snapAll = snapAll;
@@ -107,8 +107,8 @@ export function SquarePicker({ state, selection, title, confirmLabel, onBack, on
       {!square && selection.eligibleSquareIds.size > 0 && <p className="square-picker-empty">Move the cursor near a {snapAll ? "square" : "shop"} to snap into place and inspect it.</p>}
       {square && <p className="square-picker-owner">{square.property_owner == null ? (square.shop_current_value == null ? "Special square" : "Unowned") : `Owned by Player ${square.property_owner}`}</p>}
         <div className="square-picker-facts" hidden={!square}>
-          <div className="square-picker-model" hidden={square?.type !== "SHOP"} aria-hidden="true">
-            <Suspense fallback={null}><ShopPreview owner={square?.property_owner ?? null} closed={square?.statuses.some((status) => status.type === "closed") ?? false} /></Suspense>
+          <div className="square-picker-model" hidden={square?.type !== "SHOP" || !renderShopPreview} aria-hidden="true">
+            {renderShopPreview && <Suspense fallback={null}><ShopPreview owner={square?.property_owner ?? null} closed={square?.statuses.some((status) => status.type === "closed") ?? false} /></Suspense>}
           </div>
           <dl>
             <div><dt>{square?.type === "SHOP" ? "Shop value" : "Value"}</dt><dd>{formatGold(facts.value)}</dd></div>
@@ -132,10 +132,4 @@ export function SquarePicker({ state, selection, title, confirmLabel, onBack, on
       <span className="square-picker-help"><strong>Hold WASD / arrows</strong> or move the pointer · Snap near a {snapAll ? "square" : "shop"} · Enter to choose</span>
     </nav>
   </div>;
-}
-
-function squareName(square: SquareInfo) {
-  const name = square.custom_vars.name;
-  return typeof name === "string" && name ? name : square.type.toLowerCase().split("_")
-    .map((word) => word[0].toUpperCase() + word.slice(1)).join(" ") + ` #${square.id}`;
 }
