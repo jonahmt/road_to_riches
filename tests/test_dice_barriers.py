@@ -90,7 +90,12 @@ def test_lucky_roll_waits_before_payout_and_again_before_returning_to_turn():
             release[1].set()
             assert entered[2].wait(timeout=2)
             assert requests[2].presentation_type == "lucky_roll_result"
-            assert requests[2].data == {"value": 3, "multiplier": 40, "amount": 120}
+            assert requests[2].data == {
+                "value": 3,
+                "multiplier": 40,
+                "amount": 120,
+                "message": "You rolled 3 and received 120G!",
+            }
             assert loop.state.players[0].ready_cash == 1120
             assert loop.state.current_player.player_id == 0
             assert worker.is_alive()

@@ -883,6 +883,29 @@ class TestInitBuyVacantPlot:
 
 
 class TestInitForcedBuyout:
+    def test_landing_offers_buyout_using_actual_post_rent_cash(self):
+        from road_to_riches.engine.property import current_rent
+        from road_to_riches.engine.statuses import add_square_status
+
+        for status, can_buy in [("closed", True), ("price_hike", False)]:
+            loop = _make_loop()
+            buyer, seller = loop.state.players[:2]
+            shop = loop.state.board.squares[1]
+            shop.property_owner = seller.player_id
+            seller.owned_properties.append(shop.id)
+            buyer.position = shop.id
+            cost = 5 * shop.shop_current_value
+            rent = current_rent(loop.state.board, shop)
+            add_square_status(loop.state.board, shop.id, status, 100, 1)
+            buyer.ready_cash = cost + (rent if status == "price_hike" else 0)
+            loop.input.choose_forced_buyout.return_value = True
+            loop.pipeline.enqueue(StopActionEvent(player_id=buyer.player_id, square_id=shop.id))
+            while event := loop.pipeline.process_next(loop.state):
+                loop._dispatch(event)
+            assert loop.input.choose_forced_buyout.called == can_buy
+            assert shop.property_owner == (buyer.player_id if can_buy else seller.player_id)
+            assert buyer.ready_cash == (0 if can_buy else cost - rent)
+
     def test_accept_enqueues_forced_buyout(self):
         loop = _make_loop()
         loop.input.choose_forced_buyout.return_value = True

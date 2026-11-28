@@ -266,7 +266,8 @@ class TuiPlayerInput(PlayerInput):
         )
 
     def choose_auction_bid(
-        self, state: GameState, player_id: int, square_id: int, min_bid: int, log: GameLog
+        self, state: GameState, player_id: int, square_id: int, min_bid: int, log: GameLog,
+        *, auction: dict | None = None,
     ) -> int | None:
         self._flush_log(log)
         return self._request_input(
@@ -276,6 +277,7 @@ class TuiPlayerInput(PlayerInput):
                 data={
                     "square_id": square_id,
                     "min_bid": min_bid,
+                    **(auction or {}),
                     "cash": state.get_player(player_id).ready_cash,
                 },
             )

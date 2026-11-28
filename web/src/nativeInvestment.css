@@ -119,12 +119,7 @@
   align-items: center;
 }
 
-.native-investment-shop-model img {
-  height: 15vh;
-  max-width: 100%;
-  object-fit: contain;
-  filter: brightness(.75) sepia(.85) saturate(4.8) hue-rotate(var(--invest-owner-hue, 210deg));
-}
+.native-investment-shop-model .native-shop-rank-art { height:15vh; }
 
 .native-investment-shop-info { min-width: 0; }
 .native-investment-values { margin: 0; }

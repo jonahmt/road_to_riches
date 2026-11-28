@@ -203,7 +203,8 @@ class PlayerInput(ABC):
 
     @abstractmethod
     def choose_auction_bid(
-        self, state: GameState, player_id: int, square_id: int, min_bid: int, log: GameLog
+        self, state: GameState, player_id: int, square_id: int, min_bid: int, log: GameLog,
+        *, auction: dict | None = None,
     ) -> int | None:
         """Bid on an auctioned shop. Return bid amount or None to pass."""
 
@@ -246,7 +247,7 @@ class PlayerInput(ABC):
         original_price: int,
         log: GameLog,
         offer: dict | None = None,
-    ) -> int:
+    ) -> int | None:
         """Choose a counter-offer price, with the originating offer when available."""
 
     @abstractmethod
@@ -322,6 +323,9 @@ class PlayerInput(ABC):
         animate: bool = False,
     ) -> None:
         """Notify the UI of dice roll / remaining moves. Override if needed."""
+
+    def show_auction_result(self, state: GameState, data: dict) -> None:
+        """Present a completed auction using the settled board and cash balances."""
 
     def notify_ui(self, notification_type: str, data: dict[str, Any] | None = None) -> None:
         """Notify the UI about semantic, non-log presentation metadata.
@@ -565,6 +569,13 @@ class GameLoop:
                         data=event.presentation_data(),
                     )
                 )
+            case AuctionSellEvent() | LiquidationAuctionSellEvent():
+                self.input.show_auction_result(self.state, {
+                    "square_id": event.square_id,
+                    "winner_id": event.winner_id,
+                    "winning_bid": event.winning_bid,
+                    "seller_id": event.seller_id if isinstance(event, AuctionSellEvent) else None,
+                })
             case VictoryEvent():
                 # Control flow: must set game_over on the loop instance.
                 self.game_over = True
@@ -911,7 +922,8 @@ class GameLoop:
                     options=result.info.get("options", []),
                 )
             )
-        if PlayerAction.FORCED_BUYOUT in result.available_actions:
+        # Rent modifiers and dividends settle before the buyout decision.
+        if "buyout_cost" in result.info:
             sequence.append(
                 InitForcedBuyoutEvent(
                     player_id=player_id,
@@ -1143,6 +1155,8 @@ class GameLoop:
 
     def _handle_init_forced_buyout(self, event: InitForcedBuyoutEvent) -> None:
         pid, sq_id = event.player_id, event.square_id
+        if self.state.get_player(pid).ready_cash < event.buyout_cost:
+            return
         if self.input.choose_forced_buyout(self.state, pid, sq_id, event.buyout_cost, self.log):
             self.pipeline.enqueue_front(ForcedBuyoutEvent(buyer_id=pid, square_id=sq_id))
 
@@ -1349,22 +1363,7 @@ class GameLoop:
         )
         self.input.notify(self.state, self.log)
 
-        best_bidder: int | None = None
-        best_bid = 0
-        for p in self.state.active_players:
-            if p.player_id == seller_id:
-                continue
-            bid = self.input.choose_auction_bid(
-                self.state, p.player_id, square_id, max(opening_bid, best_bid + 1), self.log
-            )
-            if (
-                type(bid) is int
-                and bid >= opening_bid
-                and bid > best_bid
-                and bid <= p.ready_cash
-            ):
-                best_bid = bid
-                best_bidder = p.player_id
+        best_bidder, best_bid = self._collect_auction_bids(seller_id, square_id, opening_bid)
 
         self._execute_event(
             LiquidationAuctionSellEvent(
@@ -1431,7 +1430,16 @@ class GameLoop:
         )
         self.log.log(f"Venture Card: {card.name} — {card.description}")
         self.input.notify(self.state, self.log)
-        self.run_script(card.script_path, player_id)
+        script = resolve_resource_path(card.script_path)
+        # A save can retain a path from another checkout. Use the equivalent
+        # script from this game's configured card directory when available.
+        directory = script.parent.name
+        if directory.isdecimal() and int(directory) == card.card_id:
+            configured_directory = resolve_resource_path(self.config.cards_dir) / directory
+            configured_script = configured_directory / script.name
+            if configured_script.is_file():
+                script = configured_script
+        self.run_script(str(script), player_id)
 
     # ------------------------------------------------------------------
     # Script execution
@@ -1482,6 +1490,14 @@ class GameLoop:
     def _handle_script_io(self, cmd: ScriptCommand, player_id: int) -> Any:
         """Handle a script I/O command (not a pipeline event)."""
         if isinstance(cmd, Message):
+            if cmd.acknowledge:
+                self._execute_event(
+                    PresentationBarrierEvent(
+                        player_id=player_id,
+                        presentation_type="venture_card_result",
+                        data={"message": cmd.text},
+                    )
+                )
             self.log.log(cmd.text)
             self.input.notify(self.state, self.log)
             return None
@@ -1548,6 +1564,29 @@ class GameLoop:
     # Negotiation helpers (unchanged from old code)
     # ------------------------------------------------------------------
 
+    def _collect_auction_bids(
+        self, seller_id: int, square_id: int, opening_bid: int
+    ) -> tuple[int | None, int]:
+        bidders = [p for p in self.state.active_players if p.player_id != seller_id]
+        best_bidder = None
+        best_bid = 0
+        for index, player in enumerate(bidders):
+            minimum = max(opening_bid, best_bid + 1)
+            bid = self.input.choose_auction_bid(
+                self.state, player.player_id, square_id, minimum, self.log,
+                auction={
+                    "bidder_ids": [p.player_id for p in bidders],
+                    "bid_number": index + 1,
+                    "opening_bid": opening_bid,
+                    "highest_bidder": best_bidder,
+                    "highest_bid": best_bid,
+                },
+            )
+            if type(bid) is int and minimum <= bid <= player.ready_cash:
+                best_bid = bid
+                best_bidder = player.player_id
+        return best_bidder, best_bid
+
     def _handle_auction(self, event: InitAuctionEvent) -> None:
         """Player auctions one of their shops."""
         player_id = event.player_id
@@ -1572,17 +1611,7 @@ class GameLoop:
         )
         self.input.notify(self.state, self.log)
 
-        best_bidder: int | None = None
-        best_bid = 0
-        for p in self.state.active_players:
-            if p.player_id == player_id:
-                continue
-            bid = self.input.choose_auction_bid(
-                self.state, p.player_id, sq_id, best_bid + 1, self.log
-            )
-            if bid is not None and bid > best_bid and bid <= p.ready_cash:
-                best_bid = bid
-                best_bidder = p.player_id
+        best_bidder, best_bid = self._collect_auction_bids(player_id, sq_id, 1)
 
         self.pipeline.enqueue_front(
             AuctionSellEvent(
@@ -1650,8 +1679,12 @@ class GameLoop:
             counter_price = self.input.choose_counter_price(
                 self.state, target_pid, offer_price, self.log, offer=offer
             )
+            if type(counter_price) is not int or counter_price <= 0:
+                self.log.log("Counteroffer withdrawn.")
+                return
             self.log.log(f"Player {target_pid} counter-offers at {counter_price}G.")
             offer["price"] = counter_price
+            offer["final_offer"] = True
             final = self.input.choose_accept_offer(self.state, player_id, offer, self.log)
             if final == "accept":
                 self.pipeline.enqueue_front(
@@ -1720,8 +1753,12 @@ class GameLoop:
             counter_price = self.input.choose_counter_price(
                 self.state, target_pid, asking_price, self.log, offer=offer
             )
+            if type(counter_price) is not int or counter_price <= 0:
+                self.log.log("Counteroffer withdrawn.")
+                return
             self.log.log(f"Player {target_pid} counter-offers at {counter_price}G.")
             offer["price"] = counter_price
+            offer["final_offer"] = True
             final = self.input.choose_accept_offer(self.state, player_id, offer, self.log)
             if final == "accept":
                 self.pipeline.enqueue_front(
@@ -1803,8 +1840,12 @@ class GameLoop:
             counter_gold = self.input.choose_counter_price(
                 self.state, target_pid, gold_offer, self.log, offer=offer
             )
+            if type(counter_gold) is not int:
+                self.log.log("Counteroffer withdrawn.")
+                return
             self.log.log(f"Player {target_pid} counter-offers with gold: {counter_gold}G.")
             offer["gold_offer"] = counter_gold
+            offer["final_offer"] = True
             final = self.input.choose_accept_offer(self.state, player_id, offer, self.log)
             if final == "accept":
                 self._execute_trade(player_id, target_pid, offer_shops, request_shops, counter_gold)

@@ -267,3 +267,12 @@ font-size:8px
   height:34px;
 font-size:0!important
 }
+.commerce-stage .native-trade-condition { left:84px; top:104px; width:472px; height:195px; }
+.commerce-stage .native-trade-side { position:relative; min-width:0; color:#161a24; font-weight:600; }
+.commerce-stage .native-trade-side h3 { font-size:17px; }
+.commerce-stage .native-trade-side p { font-size:14px; }
+.commerce-stage .native-trade-side-shops b,.commerce-stage .native-trade-side-shops small { font-size:11px; }
+.commerce-stage .native-trade-terms fieldset { left:100px; top:316px; width:440px; box-sizing:border-box; justify-content:center; padding:8px; background:#121521e8; }
+.commerce-stage .native-trade-terms fieldset legend { color:#fff; font-size:15px; background:#121521e8; padding:4px 8px; }
+.commerce-stage .native-trade-terms > .native-trade-actions { left:0; right:0; top:391px; }
+.commerce-stage .native-trade-phases { top:52px; left:50%; transform:translateX(-50%); }

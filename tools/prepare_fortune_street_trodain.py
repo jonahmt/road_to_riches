@@ -19,6 +19,7 @@ from export_fortune_street_scene import align_board_origin, export_scene
 from fortune_street_materials import decode_archive
 from fortune_street_ui import extract as extract_suits
 from fortune_street_ui import extract_play_ui_bundle
+from import_fortune_street_audio import export_audio
 from import_fortune_street_graphics import (
     import_graphics,
     read_game_camera,
@@ -37,6 +38,7 @@ BUNDLES = (
     "fortune-street-ui",
     "fortune-street-ui-native",
     "fortune-street-game-art",
+    "fortune-street-audio",
     "fortune-street-models",
     "fortune-street-materials",
     "fortune-street-characters",
@@ -82,6 +84,7 @@ def build_bundles(dump: Path, staging: Path, node: Path, portrait: Path | None) 
     print("Exporting interface graphics and artwork", flush=True)
     export_interface(dump, staging, portrait)
     export_art(dump, staging / "fortune-street-game-art")
+    export_audio(dump, staging / "fortune-street-audio")
 
     imported = staging / "fortune-street-graphics"
     import_graphics(dump, imported, [])

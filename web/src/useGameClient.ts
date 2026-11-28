@@ -1,3 +1,5 @@
+import { playGameSound } from "./gameAudio";
+import { useGameSounds } from "./useGameSounds";
 import { playbackSpeed, setPlaybackSpeed } from "./playback";
 import { readCompletedMatch, writeCompletedMatch } from "./matchResults";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -98,6 +100,8 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
   const lastRequestedSpeed = useRef<number | null>(null);
   const controlledPlayers = useRef<number[]>([]);
   const pendingPlayer = useRef<number | null>(null);
+  const pendingInputType = useRef<InputRequest["type"] | null>(null);
+  const audioState = useRef<GameState | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const connectionIdRef = useRef(0);
   const playerIdRef = useRef<number | null>(null);
@@ -171,6 +175,8 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
     async (uri: string) => {
       writeCompletedMatch(null);
       controlledPlayers.current = []; pendingPlayer.current = null;
+      pendingInputType.current = null;
+      audioState.current = null;
       lastRequestedSpeed.current = null;
       setPlaybackSpeed(1); setPlayback({ speed: 1, local: false, canClaimAll: false });
       const connectionId = connectionIdRef.current + 1;
@@ -265,6 +271,15 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
           }
           return;
         }
+        if (message.msg === "state_sync") {
+          const previous = audioState.current;
+          audioState.current = message.state;
+          if (previous && !message.reset_presentation && message.state.players.some(player => {
+            const old = previous.players.find(seat => seat.player_id === player.player_id);
+            return old?.level === player.level && Object.entries(player.suits)
+              .some(([suit, amount]) => amount > (old.suits[suit] ?? 0));
+          })) playGameSound("suit-collect");
+        }
         setClientState((current) => {
           switch (message.msg) {
             case "assign_player": {
@@ -301,7 +316,7 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
                 presentations: enqueuePresentation(current.presentations, {
                   requestId: message.request_id, type: message.type, playerId: message.player_id,
                   data: message.data, before: message.before, after: message.after,
-                  coordinated: true, revision: message.revision, generation: message.generation,
+                  coordinated: true, snapshot: message.snapshot, revision: message.revision, generation: message.generation,
                   driverPlayerId: message.driver_player_id,
                   acknowledgmentPending: presentationAckPendingRef.current.has(message.request_id),
                   requiresAcknowledgment: message.requires_confirmation,
@@ -315,14 +330,17 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
               responsePendingRef.current = false;
               const request: InputRequest = {
                 type: message.type,
+                snapshot: message.snapshot,
                 player_id: message.player_id,
                 data: message.data ?? {},
               };
               const isAssignedPrompt = playerIdRef.current === null || playerIdRef.current === message.player_id || controlledPlayers.current.includes(message.player_id);
-              if (isAssignedPrompt) pendingPlayer.current = message.player_id;
+              pendingPlayer.current = isAssignedPrompt ? message.player_id : null;
+              pendingInputType.current = isAssignedPrompt ? request.type : null;
               return {
                 ...current,
-                pendingRequest: isAssignedPrompt ? request : null,
+                pendingRequest: isAssignedPrompt ? request : request.type === "AUCTION_BID"
+                  ? { ...request, data: { ...request.data, observing: true } } : null,
                 responsePending: false,
               };
             }
@@ -369,6 +387,7 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
                   playerId: message.player_id,
                   acknowledgmentPending: presentationAckPendingRef.current.has(message.request_id),
                   requiresAcknowledgment: true,
+                  snapshot: message.snapshot,
                   type: message.type,
                   data: message.data ?? {},
                 }),
@@ -530,7 +549,7 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
 
   const submitResponse = useCallback(
     (value: unknown) => {
-      if (responsePendingRef.current || activePresentationRef.current?.coordinated) {
+      if (pendingPlayer.current === null || responsePendingRef.current || activePresentationRef.current?.coordinated) {
         return false;
       }
       const sent = send({
@@ -541,6 +560,9 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
       });
       if (!sent) {
         return false;
+      }
+      if (pendingInputType.current !== "CHOOSE_PATH") {
+        playGameSound(value === false || value === null || value === "undo" ? "menu-cancel" : "menu-confirm");
       }
       responsePendingRef.current = true;
       setClientState((current) => ({
@@ -639,9 +661,12 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
   const director = usePresentationDirector(clientState.presentations[0] ?? null,
     effectivePlayer, finishPresentation, acknowledgePresentation, rendererReady, nativeBoard);
   activePresentationRef.current = director.beat;
+  useGameSounds(director.beat, director.beat?.coordinated ? null : clientState.pendingRequest,
+    nativeBoard, clientState.status === "connected" && rendererReady);
   const confirmPresentation = useCallback((requestId: string) => {
     const active = activePresentationRef.current;
     if (active?.requestId !== requestId || (active.coordinated && !active.canContinue)) return;
+    if (!presentationAckPendingRef.current.has(requestId) && active.type !== "dice_spinning") playGameSound("menu-confirm");
     acknowledgePresentation(requestId);
   }, [acknowledgePresentation]);
   const readySent = useRef("");

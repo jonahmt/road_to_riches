@@ -1,3 +1,6 @@
+.finance-modal-shell { position:fixed; z-index:88; inset:0; }
+.finance-modal-shell > .native-finance-overlay { position:absolute; }
+
 /* The 640 × 480 game canvas expands its side margins on widescreen. The
    central result windows retain the same height and width in layout units. */
 .native-finance-canvas .native-bitmap-run { display:inline-flex; align-items:center; filter:none; }
@@ -11,11 +14,45 @@
 .native-gold-amount { color:#ffd627; white-space:nowrap; display:inline-flex; align-items:baseline; gap:2px;
   filter:drop-shadow(0 1px 0 #24170a); }
 .finance-receipt .native-finance-confirm { right:12px; bottom:11px; }
-.finance-dividends { top:139px; left:86px; width:468px; padding:6px 12px 12px; }
-.finance-dividends > div { display:flex; justify-content:center; gap:16px; }
-.finance-dividends > div > span { display:inline-flex; align-items:center; gap:3px; }
 .finance-portrait { display:inline-grid; place-items:center; width:32px; height:32px; overflow:hidden; }
 .finance-portrait > * { width:100%; height:100%; object-fit:contain; }
+/* ui_game_023b/c place two mirrored 300×480 panes next to one another
+   and scroll their shared arrow texture for 90 frames. */
+.finance-stock-effect-layer { position:fixed; inset:0; z-index:10; width:100%; height:100%; pointer-events:none; }
+.finance-stock-effect {
+  --stock-arrow-top:#43df86;
+  --stock-arrow-bottom:#00854c;
+  position:absolute; inset:0 20px; display:flex; opacity:.72; pointer-events:none;
+}
+.finance-stock-effect.is-fall {
+  --stock-arrow-top:#ec190b;
+  --stock-arrow-bottom:#ff5518;
+  transform:scaleY(-1);
+}
+.finance-stock-effect > i {
+  display:block; flex:1;
+  background:linear-gradient(var(--stock-arrow-top),var(--stock-arrow-bottom));
+  mask:var(--stock-arrow-mask) left bottom / 100% 100% repeat-y;
+  animation:finance-stock-scroll 1500ms linear infinite;
+}
+.finance-stock-effect > i + i { transform:scaleX(-1); }
+.finance-stock-effect > span {
+  width:100%; height:84%; align-self:center;
+  background:linear-gradient(var(--stock-arrow-top),transparent);
+  clip-path:polygon(50% 0,100% 48%,82% 48%,82% 100%,18% 100%,18% 48%,0 48%);
+  animation:finance-stock-arrow-fallback 1500ms linear infinite;
+}
+@keyframes finance-stock-scroll {
+  from { mask-position:0 480px; }
+  to { mask-position:0 -480px; }
+}
+@keyframes finance-stock-arrow-fallback {
+  from { transform:translateY(70%); }
+  to { transform:translateY(-95%); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .finance-stock-effect > :is(i,span) { animation:none; }
+}
 .finance-stock-window { left:79px; top:35px; width:482px; height:100px; animation:promotion-panel-in .14s both; }
 .finance-stock-heading { position:absolute; top:7px; inset-inline:10px; line-height:26px; }
 .finance-stock-prices { position:absolute; left:calc(50% - 136px); width:272px; top:40px; height:44px; display:flex; align-items:center; justify-content:space-around; }
@@ -28,6 +65,8 @@
 .finance-holdings { position:absolute; top:148px; left:50%; transform:translateX(-50%); display:flex; color:white; }
 .finance-holding { width:118px; height:92px; display:grid; grid-template-rows:32px 25px 25px; justify-items:center; align-content:center;
   box-sizing:border-box; border:2px solid var(--seat-color); border-radius:5px; background:linear-gradient(to bottom,var(--seat-color) 35%,#121224 36%,#090914); box-shadow:inset 0 0 0 1px #fff8; }
+.finance-holding-impact.is-positive { color:#70e49a; }
+.finance-holding-impact.is-negative { color:#ff7180; }
 .finance-holding-labels { position:absolute; left:0; top:33px; transform:translateX(-100%); display:grid; white-space:nowrap; align-items:center; text-align:right; }
 .finance-holding-labels > span { margin-block:2px; padding:2px 6px; background:linear-gradient(90deg,transparent,#141423da 18%); }
 .native-gold-amount > span:last-child { font-style:italic; filter:drop-shadow(1px 0 #24170a) drop-shadow(-1px 0 #24170a) drop-shadow(0 -1px #24170a) drop-shadow(0 1px #24170a); }
@@ -37,14 +76,24 @@
 :is(.finance-receipt,.finance-stock-window,.promotion-native-level,.promotion-native-salary-message)::after { content:""; position:absolute; z-index:-1; inset:9px 12px 12px 9px; background:white; }
 .app-shell[data-native-ui] .native-finance-confirm[data-ui-selected="true"] { outline:none !important; box-shadow:none; }
 body:has(.native-finance-overlay) .ui-navigation-help { display:none; }
-.app-shell[data-native-ui] .trodain-player-card .hud-cash-delta {
-  top:50%; left:auto; right:calc(100% + 3vh); transform:translateY(-50%);
-  min-width:12.5vh; height:5.8vh; border:.48vh solid #a0a29e; border-radius:4vh;
-  padding:.25vh 1.3vh; display:flex; justify-content:flex-end; align-items:center;
-  font:bold 3.8vh/1 Arial,sans-serif; box-shadow:.32vh .45vh .15vh #25241a;
+.hud-payment-bubbles {
+  position:absolute; z-index:2; right:calc(100% + 2.8vh); top:50%;
+  display:flex; flex-direction:row-reverse; align-items:center; gap:1.8vh;
+  transform:translateY(-50%); pointer-events:none;
 }
-.app-shell[data-native-ui] .trodain-player-card .hud-cash-delta::after { display:block; right:-2.5vh; border-width:1.65vh 0 1.65vh 2.5vh; }
-.trodain-player-card .hud-cash-delta small { font:bold italic 2.4vh/1 Arial,sans-serif; color:#ffd533; -webkit-text-stroke:.15vh #161308; paint-order:stroke fill; margin-left:.4vh; }
+.app-shell .hud-payment-bubbles .hud-cash-delta {
+  position:relative; inset:auto; transform:none; padding:.25vh 1.3vh;
+}
+.app-shell :is(.trodain-player-card,.hud-player-card) .hud-payment-bubbles .hud-cash-delta {
+  min-width:9.7vh; height:4.7vh; border:.4vh solid #a0a29e; border-radius:4vh;
+  box-sizing:border-box; display:flex; justify-content:flex-end; align-items:center;
+  font:bold 2.85vh/1 Arial,sans-serif; box-shadow:.3vh .32vh .15vh #25241a;
+}
+.app-shell .hud-payment-bubbles .hud-cash-delta::after {
+  display:block; right:-1.75vh; border-width:1.25vh 0 1.25vh 1.8vh;
+}
+.hud-payment-bubbles small { font:bold italic 1.75vh/1 Arial,sans-serif; color:#ffd533;
+  -webkit-text-stroke:.13vh #161308; paint-order:stroke fill; margin-left:.35vh; }
 .app-shell[data-native-ui] .native-finance-choice { pointer-events:auto; }
 .native-finance-line { display:block; }
 .native-finance-choice .native-auction-amount { margin-block:.7vh; padding:1vh 1.4vw; color:white; background:#101018df; border-block:.55vh solid #b0ada4; }

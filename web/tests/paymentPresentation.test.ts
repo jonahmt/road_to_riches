@@ -81,6 +81,20 @@ test("payment cash deltas combine rent and dividends for the player HUD", () => 
   );
 });
 
+test("separate HUD bubbles preserve the full rent when both players receive dividends", () => {
+  assert.deepEqual(rentPaymentCashDeltas({
+    payerId: 0,
+    ownerId: 1,
+    squareId: 5,
+    districtId: 3,
+    rentAmount: 112,
+    dividends: [{ playerId: 0, amount: 8 }, { playerId: 1, amount: 10 }],
+  }, { includeDividends: false }), [
+    { playerId: 0, amount: -112 },
+    { playerId: 1, amount: 112 },
+  ]);
+});
+
 test("rent coin count grows on an uncapped logarithmic curve", () => {
   assert.equal(rentPaymentCoinCount(0), 0);
   assert.equal(rentPaymentCoinCount(1), MIN_RENT_PAYMENT_COINS);

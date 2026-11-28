@@ -241,6 +241,7 @@ class TextPlayerInput(PlayerInput):
         square_id: int,
         min_bid: int,
         log: GameLog,
+        *, auction: dict | None = None,
     ) -> int | None:
         self.notify(state, log)
         player = state.get_player(player_id)

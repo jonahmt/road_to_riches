@@ -215,6 +215,7 @@ def test_snapshot_to_client_replays_dice_and_pending_prompt():
             "player_id": 0,
             "data": {"cash": 1500},
             "game_id": "default",
+            "snapshot": True,
         }
         player_input.remove_client_for_player(0)
         asyncio.run_coroutine_threadsafe(asyncio.sleep(0.05), loop).result(timeout=2)
@@ -251,6 +252,7 @@ def test_snapshot_to_client_replays_pending_presentation():
             "player_id": 0,
             "data": {"name": "Lucky"},
             "game_id": "default",
+            "snapshot": True,
         }
         player_input.remove_client_for_player(0)
         asyncio.run_coroutine_threadsafe(asyncio.sleep(0.05), loop).result(timeout=2)
@@ -283,6 +285,8 @@ def test_paced_reconnect_replays_visual_checkpoint_and_legacy_owner_request():
         ]
         assert messages[0]["state"] == {"checkpoint": "before transfer"}
         assert messages[0]["reset_presentation"] is True
+        assert messages[1]["snapshot"] is True
+        assert messages[2]["snapshot"] is True
         assert messages[2]["request_id"] == "pending"
         assert messages[2]["coordinated"] is True
     finally:
@@ -526,3 +530,23 @@ def test_event_dice_does_not_replace_reconnect_movement_dice():
         }
     finally:
         loop.close()
+
+
+def test_venture_cell_response_keeps_prompt_open_after_illegal_claim(player_input):
+    ws = FakeWebSocket()
+    player_input.set_client_for_player(1, ws)
+    player_input._expecting_player = 1
+    player_input._expecting_request_type = InputRequestType.CHOOSE_VENTURE_CELL
+    cells = [[None] * 8 for _ in range(8)]
+    cells[0][0] = 0
+    player_input._pending_request = InputRequest(
+        InputRequestType.CHOOSE_VENTURE_CELL, 1, {"cells": cells}
+    )
+
+    for value in ((0, 0), (-1, 1), (0, 8), (False, 1), (1.0, 1), (0,), None):
+        assert not player_input.receive_response(value, ws, player_id=1)
+        assert not player_input._response_ready.is_set()
+
+    assert player_input.receive_response((0, 1), ws, player_id=1)
+    assert not player_input.receive_response((0, 2), ws, player_id=1)
+    assert player_input._response == (0, 1)

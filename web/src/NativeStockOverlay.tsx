@@ -60,7 +60,7 @@ export function NativeStockOverlay({
     ? mode === "buy" ? "Invest in which district?" : "Sell stock in which district?"
     : `You can ${verb} up to ${maximum} ${maximum === 1 ? "stock" : "stocks"}. ${mode === "buy" ? "Buy" : "Sell"} how many?`;
 
-  return <FinanceCanvas layout="ui_game_018_scene.brlyt" className={`native-stock-overlay native-stock-${mode} native-stock-${stage}`} label={message}>
+  return <FinanceCanvas dimBoard layout="ui_game_018_scene.brlyt" className={`native-stock-overlay native-stock-${mode} native-stock-${stage}`} label={message}>
     <div className="native-stock-message" aria-live="polite"><NativeBitmapText text={message} size={stage === "district" ? 11 : 8}/></div>
     <div className="native-stock-player-summary" style={{"--seat-color":seatColors[playerId]} as CSSProperties}>
       <span>Stocks</span><strong>{state.stock.stocks.reduce((sum, stock) => sum + (state.players[playerId]?.owned_stock[String(stock.district_id)] ?? 0) * (stock.value_component + stock.fluctuation_component), 0)}</strong>

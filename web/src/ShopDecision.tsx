@@ -14,7 +14,7 @@ export function ShopDecision({ request, square, pending, onSubmit }: {
   const buyout = request.type === "FORCED_BUYOUT";
   const price = Number(request.data.cost);
   const prompt = isStop ? "Stop here?" : buyout
-    ? price === 5 * (square.shop_current_value ?? 0) ? "Buy this shop for five times its shop value?" : `Buy this shop for ${price}G?`
+    ? `Force a buyout for ${price.toLocaleString()}G?`
     : "Buy this shop?";
   const canDecline = !isStop || request.data.can_undo === true;
   return (

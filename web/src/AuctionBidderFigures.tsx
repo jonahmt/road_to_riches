@@ -27,12 +27,12 @@ export function AuctionBidderFigures({ bidders, className = "" }: {
 
   const center = (bidders.length - 1) / 2;
   const style = {
-    position: "absolute", left: 0, top: 0, width: 316, height: 105,
+    position: "absolute", left: 0, bottom: 52, width: bidders.length * 79, height: 105,
     pointerEvents: "none", zIndex: 1,
   } satisfies CSSProperties;
   return <div className={`auction-bidder-figures ${className}`} style={style}
     aria-hidden="true" data-actor-count={visible.length}>
-    <Canvas orthographic camera={{ position: [0, 4.4, 10], zoom: 16 }}
+    <Canvas orthographic camera={{ position: [0, 4.4, 10], zoom: 25 }}
       gl={{ alpha: true, antialias: true }} dpr={[1, 1.5]} style={{ pointerEvents: "none" }}>
       <ambientLight intensity={1.55} />
       <directionalLight position={[-3, 6, 8]} intensity={2.1} />
@@ -40,9 +40,9 @@ export function AuctionBidderFigures({ bidders, className = "" }: {
         {visible.map((bidder) => {
           const slot = bidders.indexOf(bidder);
           return <group key={bidder.playerId}
-            position={[(slot - center) * 4.9375, 0, bidder.active ? .35 : 0]}
+            position={[(slot - center) * (79 / 25), -1.35, bidder.active ? .35 : 0]}
             scale={bidder.active ? 1.08 : 1}>
-            <FortuneStreetCharacter playerId={bidder.playerId} reduced action="waiting" />
+            <FortuneStreetCharacter playerId={bidder.playerId} reduced={false} action="waiting" />
           </group>;
         })}
       </Suspense>

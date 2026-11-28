@@ -9,12 +9,15 @@ export default defineConfig(() => {
   if (localBackdrop && pack !== "project") {
     throw new Error("The local Trodain backdrop requires the project UI pack.");
   }
+  const audioChoice = process.env.VITE_LOCAL_FORTUNE_STREET_AUDIO;
+  const localAudio = audioChoice === undefined ? pack === "reference" : audioChoice === "1";
   const packModule = (name) => fileURLToPath(new URL(`./src/assets/packs/${name}.ts`, import.meta.url));
   return {
   plugins: [react()],
   resolve: {
     alias: {
       "@game-asset-pack": packModule(pack),
+      "@game-audio-pack": packModule(localAudio ? "localFortuneStreetAudio" : "noneAudio"),
       "@board-asset-pack": packModule(localBackdrop ? "localTrodainBoard" : pack),
     },
   },

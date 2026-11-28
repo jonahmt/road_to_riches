@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { shopNames, shopRankArt, uiAsset } from "./assets/gameAssetPack";
+import { shopNames, uiAsset } from "./assets/gameAssetPack";
+import { NativeShopRankArt } from "./board3d/NativeShopRankArt";
 import { formatGold } from "./format";
 import { FinanceArrow } from "./FortuneStreetFinanceFrame";
 import { fortuneStreetShopRank } from "./fortuneStreetBoard";
@@ -37,9 +38,7 @@ export function NativeInvestment({
   const digits = String(normalizedAmount).padStart(places, "0");
   const input = useRef<HTMLInputElement>(null);
   const rank = fortuneStreetShopRank(currentRent);
-  const model = shopRankArt(rank);
   const banner = uiAsset("shop.rank.frame");
-  const ownerHue = [210, 358, 322, 52][square.property_owner ?? 0];
 
   function stepDigit(direction: number) {
     const stepped = (Number(digits[activeDigit]) + direction + 10) % 10;
@@ -109,7 +108,7 @@ export function NativeInvestment({
           <div className="native-investment-shop-model">
             <div className="original-shop-rank" style={banner ? { backgroundImage: `url("${banner}")` } : undefined}
               aria-label={`Rank ${rank}`}>{"★".repeat(rank)}</div>
-            {model && <img src={model} alt="" style={{ "--invest-owner-hue": `${ownerHue}deg` } as CSSProperties}/>}
+            <NativeShopRankArt rank={rank} owner={square.property_owner} />
           </div>
           <div className="native-investment-shop-info">
             <div className="native-investment-shop-name">{names?.[String(square.shop_base_value)] ?? `Shop #${square.id}`}</div>

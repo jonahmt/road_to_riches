@@ -11,6 +11,7 @@ export type UiAssetRole =
   | "die.star"
   | "finance.confirm"
   | "finance.arrow"
+  | "finance.stock.changeMask"
   | "promotion.banner"
   | "status.numberAtlas"
   | "status.strip.left"

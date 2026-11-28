@@ -23,6 +23,7 @@ export type InputRequestType =
   | "CHOOSE_VENTURE_CELL";
 
 export interface InputRequest {
+  snapshot?: boolean;
   type: InputRequestType;
   player_id: number;
   data: Record<string, unknown> & { bonus_share_step?: number; bonus_request_id?: string };
@@ -121,7 +122,7 @@ export interface GameState {
   stock: StockState;
   players: PlayerState[];
   venture_deck?: unknown;
-  venture_grid?: unknown;
+  venture_grid?: { cells: (number | null)[][] };
 }
 
 export type ReportCategory = "bug" | "minor_fix" | "suggestion";
@@ -148,13 +149,13 @@ export type ServerMessage =
   | { msg: "playback_settings"; speed: number; local: boolean; controlled_players: number[]; can_claim_all: boolean; game_id?: string }
   | { msg: "assign_player"; player_id: number; game_id?: string }
   | { msg: "state_sync"; state: GameState; game_id?: string; reset_presentation?: boolean }
-  | { msg: "presentation_beat"; request_id: string; revision: number; type: string; player_id: number; data: Record<string, unknown>; before: GameState; after: GameState; requires_confirmation: boolean; generation: number; driver_player_id: number | null; game_id?: string }
+  | { msg: "presentation_beat"; request_id: string; revision: number; type: string; player_id: number; data: Record<string, unknown>; before: GameState; after: GameState; requires_confirmation: boolean; generation: number; driver_player_id: number | null; game_id?: string; snapshot?: boolean }
   | { msg: "presentation_driver"; request_id: string; generation: number; driver_player_id: number | null; game_id?: string }
-  | { msg: "input_request"; type: InputRequestType; player_id: number; data?: Record<string, unknown>; game_id?: string }
+  | { msg: "input_request"; type: InputRequestType; player_id: number; data?: Record<string, unknown>; game_id?: string; snapshot?: boolean }
   | { msg: "log"; text: string; game_id?: string }
   | { msg: "log_retract"; count: number; game_id?: string }
   | { msg: "ui_notification"; type: string; data?: Record<string, unknown>; game_id?: string }
-  | { msg: "presentation_request"; request_id: string; type: string; player_id: number; data?: Record<string, unknown>; game_id?: string; coordinated?: boolean }
+  | { msg: "presentation_request"; request_id: string; type: string; player_id: number; data?: Record<string, unknown>; game_id?: string; coordinated?: boolean; snapshot?: boolean }
   | { msg: "presentation_resolved"; request_id: string; game_id?: string }
   | { msg: "dice"; value: number; remaining: number; purpose?: "movement" | "event"; animate?: boolean; game_id?: string }
   | { msg: "game_over"; winner: number | null; state?: GameState; game_id?: string }

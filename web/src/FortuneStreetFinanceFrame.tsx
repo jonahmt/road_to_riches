@@ -8,13 +8,17 @@ export function nativeFrameStyle(frame: number): CSSProperties | undefined {
   return source ? { borderImageSource: `url("${source}")` } : undefined;
 }
 
-export function FinanceCanvas({ layout, label, className, children }: {
+export function FinanceCanvas({ layout, label, className, children, dimBoard }: {
   layout: string; label: string; className: string; children: ReactNode;
+  dimBoard?: boolean;
 }) {
-  return <svg className={`native-finance-overlay ${className}`} data-source-layout={layout}
+  const canvas = <svg className={`native-finance-overlay ${className}`} data-source-layout={layout}
     viewBox="0 0 640 480" preserveAspectRatio="xMidYMid meet" role="dialog" aria-modal="true" aria-label={label}>
     <foreignObject width="640" height="480"><div className="native-finance-canvas">{children}</div></foreignObject>
   </svg>;
+  return dimBoard
+    ? <div className="finance-modal-shell game-modal-scrim">{canvas}</div>
+    : canvas;
 }
 
 export function FinanceConfirm({ owner, ready, onClick }: { owner: boolean; ready: boolean; onClick: () => void }) {

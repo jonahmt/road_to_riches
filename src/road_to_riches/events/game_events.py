@@ -80,6 +80,12 @@ class PayRentEvent(GameEvent):
     _district_id: int | None = None
     _rent_cash: dict[int, int] = field(default_factory=dict, init=False)
 
+    def rent_due(self, state: GameState) -> int:
+        square = state.board.squares[self.square_id]
+        if is_shop_closed(square.statuses):
+            return 0
+        return int(current_rent(state.board, square) * get_rent_modifier(square.statuses))
+
     def execute(self, state: GameState) -> None:
         self._dividends = []
         self._commissions = []
@@ -88,14 +94,10 @@ class PayRentEvent(GameEvent):
         square = state.board.squares[self.square_id]
         self._district_id = square.property_district
 
-        if is_shop_closed(square.statuses):
-            self._rent_amount = 0
-            return
-
-        rent = current_rent(state.board, square)
-        rent_mod = get_rent_modifier(square.statuses)
-        rent = int(rent * rent_mod)
+        rent = self.rent_due(state)
         self._rent_amount = rent
+        if not rent:
+            return
 
         payer.ready_cash -= rent
         owner.ready_cash += rent
@@ -113,7 +115,7 @@ class PayRentEvent(GameEvent):
         # Capture the actual intermediate endpoint for staged browser presentation.
         self._rent_cash = {p.player_id: p.ready_cash for p in state.players}
         # Dividends: 20% of rent split among stockholders by weight (paid by bank)
-        if rent > 0 and square.property_district is not None:
+        if square.property_district is not None:
             self._dividends = _pay_dividends(state, square.property_district, rent)
 
     def get_result(self) -> int:
@@ -1011,14 +1013,23 @@ class DebugSetStockEvent(GameEvent):
 
 
 def _pay_dividends(state: GameState, district_id: int, rent_amount: int) -> list[tuple[int, int]]:
-    """Distribute dividends from a rent payment to stockholders.
+    payouts = rent_dividends(state, district_id, rent_amount)
+    for player_id, amount in payouts:
+        state.get_player(player_id).ready_cash += amount
+    return payouts
+
+
+def rent_dividends(
+    state: GameState, district_id: int | None, rent_amount: int
+) -> list[tuple[int, int]]:
+    """Calculate dividends from a rent payment to stockholders.
 
     20% of rent is split proportionally among all players holding stock
     in the district. Dividends are paid by the bank (new money).
     Returns list of (player_id, dividend_amount) for logging.
     """
     dividend_pool = int(rent_amount * 0.20)
-    if dividend_pool <= 0:
+    if district_id is None or dividend_pool <= 0:
         return []
 
     # Count total stock held in this district across all active players
@@ -1038,7 +1049,6 @@ def _pay_dividends(state: GameState, district_id: int, rent_amount: int) -> list
     for player_id, qty in holdings:
         share = int(dividend_pool * qty / total_stock)
         if share > 0:
-            state.get_player(player_id).ready_cash += share
             payouts.append((player_id, share))
 
     return payouts

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from road_to_riches.engine.affordability import can_cover_with_cash_and_stock
-from road_to_riches.engine.property import current_rent, max_capital
+from road_to_riches.engine.property import max_capital
 from road_to_riches.events.arcade import ArcadeEvent
 from road_to_riches.events.board_layout import SwitchLayoutEvent
 from road_to_riches.events.game_events import (
@@ -26,6 +26,7 @@ from road_to_riches.events.game_events import (
     RotateSuitEvent,
     TaxOfficeOwnerBonusEvent,
     WarpEvent,
+    rent_dividends,
 )
 from road_to_riches.models.board_state import SquareInfo
 from road_to_riches.models.game_state import GameState
@@ -259,26 +260,23 @@ def _handle_shop_land(
 
     else:
         # Opponent's shop: pay rent
-        rent = current_rent(state.board, square)
-        auto_events.append(
-            PayRentEvent(
-                payer_id=player_id,
-                owner_id=square.property_owner,
-                square_id=square.id,
-            )
+        payment = PayRentEvent(
+            payer_id=player_id, owner_id=square.property_owner, square_id=square.id
         )
+        rent = payment.rent_due(state)
+        dividends = rent_dividends(state, square.property_district, rent)
+        auto_events.append(payment)
         info["rent"] = rent
         info["owner_id"] = square.property_owner
 
         # Forced buyout option: 5x value
         if square.shop_current_value is not None:
             buyout_cost = square.shop_current_value * 5
+            info["buyout_cost"] = buyout_cost
             player = state.get_player(player_id)
-            # Check affordability after rent (cash may go negative from rent,
-            # but forced buyout is checked against current cash)
-            if player.ready_cash - rent >= buyout_cost:
+            # Inspection clients see the same quote as the settlement event.
+            if player.ready_cash - rent + dict(dividends).get(player_id, 0) >= buyout_cost:
                 actions.append(PlayerAction.FORCED_BUYOUT)
-                info["buyout_cost"] = buyout_cost
                 info["buyout_value"] = square.shop_current_value
 
 

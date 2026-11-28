@@ -38,8 +38,18 @@ def state_beat(before: dict, after: dict) -> tuple[str, dict] | None:
         before["board"]
     ) != board_without_rotating_suits(after["board"]):
         return "state_changed", {"player_id": player["player_id"]}
-    if before.get("venture_grid") != after.get("venture_grid"):
-        return "venture_selected", {"player_id": player["player_id"]}
+    old_cells = (before.get("venture_grid") or {}).get("cells")
+    new_cells = (after.get("venture_grid") or {}).get("cells")
+    if old_cells != new_cells and new_cells:
+        for row_index, row in enumerate(new_cells):
+            for col_index, owner in enumerate(row):
+                previous_owner = old_cells[row_index][col_index] if old_cells else None
+                if owner is not None and previous_owner is None:
+                    return "venture_selected", {
+                        "player_id": owner,
+                        "row": row_index,
+                        "col": col_index,
+                    }
     return None
 
 

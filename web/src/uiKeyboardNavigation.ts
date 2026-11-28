@@ -1,3 +1,4 @@
+import { playGameSound } from "./gameAudio";
 import { navigationDirection, nextControl } from "./uiNavigation";
 
 const CONTROLS = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"][tabindex]';
@@ -56,8 +57,12 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
     const active = document.activeElement;
     return !(isUiControl(active) && current.contains(active) && active.matches(CONTROLS));
   }
-  function mark(element: UiControl | null, current: HTMLElement) {
+  function mark(element: UiControl | null, current: HTMLElement, feedback = false) {
     if (selected !== element) {
+      if (feedback && element?.closest('.is-playing .action-panel, .is-playing [aria-modal="true"]')
+          && !element.closest('.venture-grid-overlay, .dev-panel, .bug-report-panel')) {
+        playGameSound("menu-cursor");
+      }
       selected?.removeAttribute('data-ui-selected');
       selected = element;
       element?.setAttribute('data-ui-selected', 'true');
@@ -98,7 +103,7 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
     element.focus({ preventScroll: true });
     focusing = false;
     element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    mark(element, current);
+    mark(element, current, true);
   }
   function consume(event: KeyboardEvent) { event.preventDefault(); event.stopImmediatePropagation(); }
   function keyDown(event: KeyboardEvent) {
@@ -218,14 +223,14 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
     if (isUiControl(target) && target.matches(CONTROLS)) {
       browsingField = null;
       const current = scope();
-      if (current.contains(target) && enabled(target)) mark(target, current);
+      if (current.contains(target) && enabled(target)) mark(target, current, true);
     }
   }
   function onPointer(event: PointerEvent) {
     if (!event.movementX && !event.movementY) return;
     const target = event.target instanceof Element ? event.target.closest<UiControl>(CONTROLS) : null;
     const current = scope();
-    if (target && current.contains(target) && enabled(target)) mark(target, current);
+    if (target && current.contains(target) && enabled(target)) mark(target, current, true);
   }
   const up = (event: KeyboardEvent) => { held.delete(event.key.toLowerCase()); };
   const blur = () => { held.clear(); directionScope = null; };

@@ -58,9 +58,9 @@ export function nativeBoardModel(role: BoardModelRole, owner = -1, district = -1
   return promise;
 }
 
-const fixed: Record<string, [BoardModelRole, BoardModelRole?]> = {
+const fixed: Record<string, [BoardModelRole | "", BoardModelRole?]> = {
   BANK: ["tile.bank", "building.bank"], ARCADE: ["tile.arcade", "building.arcade"],
-  VENTURE: ["tile.venture", "marker.venture"], BOON: ["tile.boon"], TAKE_A_BREAK: ["tile.break"], CLOSING_BELL: ["tile.break"],
+  VENTURE: ["tile.venture"], SUIT_YOURSELF: ["", "marker.suit-yourself"], BOON: ["tile.boon"], TAKE_A_BREAK: ["tile.break"], CLOSING_BELL: ["tile.break"],
 };
 const suits: Record<string, string> = { HEART: "heart", DIAMOND: "diamond", SPADE: "spade", CLUB: "club" };
 
@@ -108,19 +108,19 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
   const closed = square.property_owner !== null && square.statuses.some(status => status.type === "closed");
   const pending = useContext(TextureReadinessContext);
   const owner = square.property_owner ?? -1, district = square.property_district ?? -1;
-  const [loaded, setLoaded] = useState<{ floor: Group; object?: Group; digits?: Group; closedSign?: Group }>();
+  const [loaded, setLoaded] = useState<{ floor?: Group; object?: Group; digits?: Group; closedSign?: Group }>();
   const mark = useRef<Group>(null);
   const point = useMemo(() => new Vector3(), []);
   useEffect(() => {
-    if (!floor || !floorAvailable) { setLoaded(undefined); return; }
+    if (!floorAvailable && !object) { setLoaded(undefined); return; }
     let mounted = true;
     const ticket = {};
     pending?.add(ticket);
     const optionalModel = (role: BoardModelRole | "", roleOwner = -1) => role && boardObjectModel(role)
       ? nativeBoardModel(role, roleOwner) : undefined;
-    Promise.all([nativeBoardModel(floor, owner, district), optionalModel(object, owner),
+    Promise.all([floorAvailable && floor ? nativeBoardModel(floor, owner, district) : undefined, optionalModel(object, owner),
       optionalModel(digits), closed ? optionalModel("sign.closed") : undefined]).then(([f, o, d, sign]) => {
-      if (mounted) setLoaded({ floor: f.clone(true), object: o?.clone(true), digits: d, closedSign: sign?.clone(true) });
+      if (mounted) setLoaded({ floor: f?.clone(true), object: o?.clone(true), digits: d, closedSign: sign?.clone(true) });
     }).catch(error => {
       if (mounted) { setLoaded(undefined); console.warn("Unable to load native board square", error); }
     }).finally(() => pending?.delete(ticket));
@@ -142,10 +142,11 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
     mark.current.localToWorld(point).project(camera);
     element.style.transform = `translate(${(point.x + 1) * size.width / 2 - 1}px,${(1 - point.y) * size.height / 2 - 1}px)`;
   });
-  if (!floorAvailable || !loaded) return fallback;
+  if (!loaded?.floor && !loaded?.object) return fallback;
   return <>
+    {!loaded.floor && fallback}
     <group name={"native-square-" + square.id} scale={0.4} position={[0, TILE_TOP, 0]}>
-      <primitive object={loaded.floor} />
+      {loaded.floor && <primitive object={loaded.floor} />}
       {closingBell && <ClosingBellFace />}
       <group ref={mark} scale={occupied ? 0.6 : 1} position={occupied ? [-2.4, 0, -2.5] : [0, 0, 0]}>
         {loaded.object && <primitive object={loaded.object} />}
@@ -154,6 +155,6 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
       {loaded.closedSign && <primitive object={loaded.closedSign} />}
       {priceModel && <primitive object={priceModel.mesh} />}
     </group>
-    {storefront}
+    {loaded.floor && storefront}
   </>;
 }

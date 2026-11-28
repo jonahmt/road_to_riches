@@ -13,7 +13,7 @@
     "moduleResolution": "Bundler",
     "baseUrl": ".",
     "ignoreDeprecations": "6.0",
-    "paths": { "@game-asset-pack": ["src/assets/packs/reference.ts"], "@board-asset-pack": ["src/assets/packs/reference.ts"] },
+    "paths": { "@game-audio-pack": ["src/assets/packs/noneAudio.ts"], "@game-asset-pack": ["src/assets/packs/reference.ts"], "@board-asset-pack": ["src/assets/packs/reference.ts"] },
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,

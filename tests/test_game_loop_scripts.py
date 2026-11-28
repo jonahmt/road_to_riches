@@ -366,3 +366,20 @@ class TestHandleVentureCard:
         loop._handle_venture_card(player_id=0)
 
         assert loop.state.players[0].ready_cash > 1000
+
+
+def test_wild_card_yields_one_authoritative_result_after_awarding_suit():
+    loop = _make_loop()
+
+    def verify_result(state, request):
+        from road_to_riches.models.suit import Suit
+
+        assert Suit.WILD in state.players[0].suits
+        assert request.presentation_type == "venture_card_result"
+        assert request.player_id == 0
+        assert request.data == {"message": "You obtained a Wild Card!"}
+
+    loop.input.present.side_effect = verify_result
+    loop.run_script("cards/005/005.py", player_id=0)
+
+    loop.input.present.assert_called_once()

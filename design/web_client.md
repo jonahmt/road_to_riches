@@ -572,6 +572,16 @@ After WASD/arrow navigation begins, stale focus and stationary pointer hover are
 cleared so only the current keyboard cursor remains highlighted. Pointer hover
 feedback returns only after the mouse physically moves again.
 
+The reference asset pack builds the selector from separate `ui_game_043`
+corner, rail, trim, and card-face textures. The picker, selection beat, and
+`ui_game_027` reveal share the same square grid layout and authoritative owner
+colors. On that screen touch selects a cell on the first tap and confirms the
+selected cell on the next tap. Keyboard confirmation uses Enter or Space.
+The grid follows the server state across reloads and reconnects. Saves
+retain each claimed coordinate and the draw pile. Loading an older partial grid
+preserves its valid claims in their original cells, and opening or resetting an
+empty grid does not produce a selection beat.
+
 `BUY_STOCK` and `SELL_STOCK` prompts open one shared full-screen Stock Exchange
 overlay. A `LIQUIDATION` prompt first presents a dedicated asset-type choice.
 Choosing stock opens the same Stock Exchange in forced-sale mode; choosing shop
@@ -629,6 +639,16 @@ modal with no automatic timeout. Only the drawing player's assigned client can
 acknowledge it using click, Enter, Space, or the explicit continue control;
 observers see `Waiting for Player …`. The card script and any decision it
 produces begin only after the server validates the owner's acknowledgment.
+
+An authored result is a separate server presentation after the effect it
+describes. Lucky Roll delivers the authoritative roll and payout in its existing
+result barrier. Wild Card uses the same white message popup after receiving the
+wild suit. Custom scripts can opt into this barrier with
+`Message(text, acknowledge=True)`; ordinary messages remain game log entries.
+The popup shares the white window texture and legible message treatment with
+the card explanation. Its confirmation sends the real barrier's request ID
+and waits for server validation. If a card resolves through movement or a
+decision without a separately authored result, the browser continues normally.
 
 Blocking presentations are stored in a FIFO client queue rather than a single
 replaceable notification slot. Ordinary board controls and prompt keyboard
@@ -701,3 +721,19 @@ Before visual polish begins, define:
 * complete prompt-specific UI coverage
 * lobby/create/join flow
 * responsive mobile/tablet layout expectations
+
+### Shop exchanges, auctions, and forced buyouts
+
+Commerce dialogs use a viewport-sized stage with a scaled 640×480 content area. A shared full-viewport black scrim dims the board and HUD while the
+active panels, character figures, and controls retain their original contrast. Spatial
+shop selection leaves the board pointer and directional controls available. The
+auction keeps live character models in HTML/WebGL above the corresponding bidder
+columns. The server sends the eligible seats, current turn in the one-pass auction,
+opening price, and accepted high bid with each bid request. Other browsers can
+watch each turn. Only the controlling seat can bid or pass. Settlement uses the
+actual auction event and final balances, including an auction with no winner.
+
+A final counteroffer allows acceptance or rejection. Canceling price entry withdraws
+the counteroffer. The shop card uses the same current rent and remaining capital as
+board inspection. A forced buyout prompt follows rent and dividend settlement and
+requires ready cash equal to five times current shop value at that point.

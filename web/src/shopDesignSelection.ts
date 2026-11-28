@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { packMeta } from "./assets/gameAssetPack";
 
 export type ShopUiVariant = "merchant" | "midnight";
 export type ShopArtwork = "storefront" | "mark";
@@ -29,6 +30,7 @@ function querySelection(): Partial<ShopDesignSelection> {
 export function useShopDesignSelection() {
   const [selection, setSelection] = useState<ShopDesignSelection>(() => ({ ...DEFAULT_SHOP_DESIGN, ...querySelection() }));
   useEffect(() => {
+    if (packMeta.id !== "project" && window.location.pathname !== "/review-scene") return;
     const query = querySelection();
     const controller = new AbortController();
     const loadSaved = () => fetch(endpoint, { signal: controller.signal, headers: { Accept: "application/json" } }).then(response => {

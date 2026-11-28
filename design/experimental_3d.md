@@ -97,10 +97,24 @@ promotion banner animates over the board, followed by the old and new levels,
 then the salary breakdown. The first confirm reveals the salary. The final
 confirm acknowledges the server presentation. The numbers come from the
 server, including the comeback bonus when awarded. Rent uses the 505 × 100
-payment window from `ui_game_016`. Stock changes use the price pair and seat
-panels from `ui_game_023_scene` and `ui_game_023a`. These screens share the
-original window corners, arrow, confirm glyph and game font at a common
-480-unit reference height. Asset exports stay in the local ignored directory.
+payment window from `ui_game_016`. Each dividend recipient has a separate HUD
+bubble. It shows the signed amount and points to the rent bubble on the same
+row, or to the recipient's HUD row when there is no rent adjustment. Stock changes use the price pair and seat panels from
+`ui_game_023_scene` and `ui_game_023a`. The arrow texture from `ui_game_023b/c`
+scrolls behind those panels, green on price increases and red on decreases.
+A flat change can report a share bonus without displaying a directional arrow.
+Reduced motion holds the arrow in place. The board stays fully lit during
+stock-price notifications, including a flat-price share bonus. The district
+and quantity selection stages dim the board with a black scrim beneath the
+active panes. These screens share the original window
+corners, transfer arrow, confirm glyph and game font at a common 480-unit
+reference height. Asset exports stay in the local ignored directory.
+
+The native shop inspection and investment panels frame the rank's board model
+with its neutral or original seat-specific material palette. The rank sprite
+remains a fallback when the matching model cannot load. Question-mark Venture
+tiles retain their flat marker, while the hovering card is reserved for
+Suit Yourself squares.
 
 The district and quantity stages of buying and selling stock use the table and
 shop comparisons in `ui_game_018_scene`. The original stock-sale sequence at
@@ -320,6 +334,32 @@ signs respectively 3 and 5 pixels to the right and both 8 pixels lower in
 the browser pre-roll frame. A patch on the fountain was 4 pixels lower with
 no horizontal offset. These measurements describe those three image details.
 
+### Local Wii sound effects
+
+The Trodain preparation command also extracts 17 effects from the named
+NintendoWare entries in `files/sound/Itast.brsar`. To regenerate only the audio,
+run `python3 tools/import_fortune_street_audio.py "/path/to/VANILLA-FILES"`.
+The importer resolves RSAR symbols through their RWSD notes and RWAR wave banks,
+decodes the RWAV DSP-ADPCM samples, and records the original symbol, archive
+gain, duration, peak, and native loop point in the generated manifest.
+
+The reference graphics pack automatically selects these effects when present.
+Set `VITE_LOCAL_FORTUNE_STREET_AUDIO=0` to turn them off or set it to `1` to
+use them with the project graphics pack in a local preview. Source media,
+decoded WAVs, manifest and the resulting audio-enabled build stay local.
+The normal build selects an empty audio pack. A trusted keyboard or pointer
+gesture unlocks audio. Local navigation and successful input send play the
+menu cues. Live presentation beats drive shared dice, adjacent steps, finance
+and card effects, and restoring a snapshot does not replay them.
+
+The playable mappings cover dice shake, throw and roll, adjacent steps, suit
+pickup, menu cursor/confirm/cancel, Venture window/cursor/reveal, shop purchase,
+bank sale and investment, rent payment and stock-price direction. Rent uses
+the archive's small payment sound because the Wii tier thresholds have not
+been established. The importer preserves the samples and archive gains.
+The dice shake loops at the sample’s original loop point until the spin ends. Background music, voice, Wii mixer behavior, and unused arcade sounds
+are outside this audio pack.
+
 ### Castle Trodain turn UI and motion
 
 The game renderer identifies the native board to the client so it can select
@@ -403,7 +443,7 @@ only updated the board/HUD.
 | Ordinary human/AI step | 300 ms with the camera; final arrival adds 400 ms |
 | Die | 1400 ms toss/spin, 700 ms readable face, 350 ms dock (event dice fade instead), then release |
 | Suit | Immediate HUD update; no collection beat, flight, or extra pause |
-| Rent | Introduce; transfer from 650–1450 ms; dividends from 1650–2350 ms when present |
+| Rent | Show rent and dividend HUD bubbles at 650 ms. Count the transfer from 650–1450 ms and dividends from 1650–2350 ms when present. |
 | Rent reading | 800 ms before a human can Continue; AI reads for 1400 ms |
 | Stock result | Reveal over 1400 ms, then 800 ms human / 1600 ms AI reading |
 | Promotion | Reveal over 2400 ms, then 900 ms human / 1800 ms AI reading |
@@ -418,8 +458,9 @@ duration, so a slower step cannot collide with an expanding shop.
 
 Cash animates between server values. Rent captures an additional authoritative
 cash snapshot after payment and commissions but before dividends; the browser
-never derives that snapshot by reversing a payment. Rent-only HUD deltas and
-later dividend deltas appear separately. Multi-district price events preserve
+never derives that snapshot by reversing a payment. The two HUD bubbles
+appear together at the start of the transfer and remain visible during the
+authoritative cash count-up. Multi-district price events preserve
 unrevealed districts until their corresponding presentation. The engine still
 owns all arithmetic and executes events in its original order.
 

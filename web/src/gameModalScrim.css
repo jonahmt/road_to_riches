@@ -1,0 +1,15 @@
+/* Place a full-viewport game modal above the board and HUD. Its interactive
+   content remains in front of the scrim, without inheriting its opacity. */
+.game-modal-scrim { isolation:isolate; }
+.game-modal-scrim::before { content:""; position:absolute; inset:0; z-index:-1; background:rgba(0,0,0,.64); pointer-events:none; }
+
+.app-shell .commerce-stage { position:fixed; inset:0; z-index:90; width:100%; height:100%; pointer-events:auto; overflow:hidden; background:transparent; }
+.commerce-stage > .native-finance-canvas { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--commerce-scale,1)); }
+.app-shell > .native-shop-offer.game-modal-scrim { background:transparent; }
+.app-shell:is([data-request="TRADE"],[data-request="CHOOSE_SHOP_AUCTION"],[data-request="CHOOSE_SHOP_BUY"],[data-request="CHOOSE_SHOP_SELL"]) .native-finance-picker {
+  position:fixed; inset:0; z-index:74; isolation:isolate; pointer-events:none;
+}
+.app-shell:is([data-request="TRADE"],[data-request="CHOOSE_SHOP_AUCTION"],[data-request="CHOOSE_SHOP_BUY"],[data-request="CHOOSE_SHOP_SELL"]) .native-finance-picker::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:rgba(0,0,0,.64);
+}
+.app-shell .native-finance-picker :is(button,input) { pointer-events:auto; }

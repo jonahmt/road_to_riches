@@ -11,10 +11,9 @@ import type { GameState } from "./protocol";
 import { stockPriceChangeFacts } from "./stockPricePresentation";
 import { districtLabel } from "./stockOverlay";
 import type { PresentationState } from "./useGameClient";
-import { PACING } from "./presentationTiming";
 import "./financePresentation.css";
 import { OriginalRentReceipt } from "./OriginalGameOverlays";
-import { packMeta } from "./assets/gameAssetPack";
+import { packMeta, uiAsset } from "./assets/gameAssetPack";
 import { useShopDesignSelection } from "./shopDesignSelection";
 
 import { FinanceCanvas, FinanceArrow, FinanceConfirm, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
@@ -75,14 +74,11 @@ export function RentPaymentOverlay(props: ResultProps) {
   const payment = rentPaymentFacts(presentation.data, presentation.playerId);
   const controls = useResultControls(props);
   const shopDesign = useShopDesignSelection();
-  const showDividends = payment.dividends.length > 0 && (!presentation.coordinated || (presentation.elapsed ?? 0) >= PACING.dividends);
   if (packMeta.id === "project") {
     const shop = state?.board.squares.find(square => square.id === payment.squareId);
     return <OriginalRentReceipt variant={shopDesign.variant} payer={identity(payment.payerId).name}
       owner={identity(payment.ownerId).name} shopName={shop ? squareName(shop) : undefined}
-      amount={payment.rentAmount} controls={controls}
-      dividends={showDividends ? payment.dividends.map(item => ({name:identity(item.playerId).name,
-        amount:item.amount,color:identity(item.playerId).color})) : undefined}/>;
+      amount={payment.rentAmount} controls={controls}/>;
   }
   return <FinanceCanvas className="finance-payment-overlay" layout="ui_game_016.brlyt" label="Shop payment">
     <section className="finance-receipt native-finance-frame" style={nativeFrameStyle(13)}>
@@ -92,12 +88,23 @@ export function RentPaymentOverlay(props: ResultProps) {
       <div className="finance-payment-amount"><GoldAmount amount={payment.rentAmount} size={24}/></div>
       <FinanceConfirm {...controls}/>
     </section>
-    {showDividends && <section className="finance-dividends native-finance-frame" style={nativeFrameStyle(16)}>
-      <NativeBitmapText text={`Dividend payout from ${districtLabel(payment.districtId ?? -1).replace("District", "district")} stocks!`} size={14}/>
-      <div>{payment.dividends.map(({playerId,amount}) => <span key={playerId} aria-label={`${identity(playerId).name}: +${amount}G`}>
-        <FinancePortrait playerId={playerId}/><NativeBitmapText text={`+${formatGold(amount)}G`} size={14}/></span>)}</div>
-    </section>}
   </FinanceCanvas>;
+}
+
+const stockArrowMask = uiAsset("finance.stock.changeMask");
+
+function StockPriceArrows({ falling }: { falling: boolean }) {
+  const direction = falling ? "fall" : "rise";
+  const layout = falling ? "ui_game_023c.brlyt" : "ui_game_023b.brlyt";
+  return <svg className="finance-stock-effect-layer" viewBox="0 0 640 480"
+    preserveAspectRatio="xMidYMid meet" data-source-layout={layout} aria-hidden="true">
+    <foreignObject width="640" height="480">
+      <div className={`finance-stock-effect is-${direction}`}
+        style={stockArrowMask ? { "--stock-arrow-mask": `url("${stockArrowMask}")` } as CSSProperties : undefined}>
+        {stockArrowMask ? <><i /><i /></> : <span />}
+      </div>
+    </foreignObject>
+  </svg>;
 }
 
 export function StockPriceChangeOverlay(props: ResultProps) {
@@ -108,28 +115,34 @@ export function StockPriceChangeOverlay(props: ResultProps) {
   const ids = state?.players.map((player) => player.player_id) ?? [...impacts.keys()];
   const name = districtLabel(change.districtId);
   const bonus = change.bonusShares ?? 0;
-  return <FinanceCanvas className="finance-stock-overlay" layout="ui_game_023_scene.brlyt" label={bonus ? "Closing Bell bonus" : "Stock price change"}>
-    <section className={`finance-stock-window native-finance-frame${bonus ? " has-bell-bonus" : ""}`} style={nativeFrameStyle(13)}>
-      <div className="finance-stock-heading">
-        {change.delta !== 0 && <NativeBitmapText text={`${name}'s stock prices ${change.delta < 0 ? "fall..." : "rise!"}`} size={16}/>}
-        {bonus > 0 && change.delta === 0 && <NativeBitmapText text={`${name} share price`} size={16}/>}
-      </div>
-      <div className="finance-stock-prices"><GoldAmount amount={change.oldPrice} size={21}/>
-        {change.delta !== 0 && <><FinanceArrow className="finance-stock-arrow"/><GoldAmount amount={change.newPrice} size={21}/></>}</div>
-      {bonus > 0 && <div className="finance-stock-bonus"><NativeBitmapText
-        text={`Closing Bell: +${bonus} ${name} ${bonus === 1 ? "share" : "shares"}!`} size={14}/></div>}
-      <FinanceConfirm {...controls}/>
-    </section>
-    {(!presentation.coordinated || (presentation.elapsed ?? 0) >= 1000) && <section className="finance-holdings" data-source-layout="ui_game_023a.brlyt" aria-label="Stock holdings">
-      <div className="finance-holding-labels"><NativeBitmapText text="Stocks owned" size={11}/><NativeBitmapText text="Profit" size={11}/></div>
-      {ids.map(id => {
-        const holding = impacts.get(id);
-        return <div className="finance-holding" key={id} style={{"--seat-color":identity(id).color} as CSSProperties}
-          aria-label={`${identity(id).name}: ${holding?.quantity ?? 0} stocks, ${holding?.valueChange ?? 0} gold`}>
-          <FinancePortrait playerId={id}/><NativeBitmapText text={formatGold(holding?.quantity ?? 0)} size={15}/>
-          <NativeBitmapText text={formatGold(holding?.valueChange ?? 0) + "G"} size={15}/>
-        </div>;
-      })}
-    </section>}
-  </FinanceCanvas>;
+  return <>
+    {change.delta !== 0 && <StockPriceArrows key={presentation.requestId} falling={change.delta < 0} />}
+    <FinanceCanvas className="finance-stock-overlay" layout="ui_game_023_scene.brlyt"
+      label={bonus ? "Closing Bell bonus" : "Stock price change"}>
+      <section className={`finance-stock-window native-finance-frame${bonus ? " has-bell-bonus" : ""}`} style={nativeFrameStyle(13)}>
+        <div className="finance-stock-heading">
+          {change.delta !== 0 && <NativeBitmapText text={`${name}'s stock prices ${change.delta < 0 ? "fall..." : "rise!"}`} size={16}/>}
+          {bonus > 0 && change.delta === 0 && <NativeBitmapText text={`${name} share price`} size={16}/>}
+        </div>
+        <div className="finance-stock-prices"><GoldAmount amount={change.oldPrice} size={21}/>
+          {change.delta !== 0 && <><FinanceArrow className="finance-stock-arrow"/><GoldAmount amount={change.newPrice} size={21}/></>}</div>
+        {bonus > 0 && <div className="finance-stock-bonus"><NativeBitmapText
+          text={`Closing Bell: +${bonus} ${name} ${bonus === 1 ? "share" : "shares"}!`} size={14}/></div>}
+        <FinanceConfirm {...controls}/>
+      </section>
+      {(!presentation.coordinated || (presentation.elapsed ?? 0) >= 1000) && <section className="finance-holdings" data-source-layout="ui_game_023a.brlyt" aria-label="Stock holdings">
+        <div className="finance-holding-labels"><NativeBitmapText text="Stocks owned" size={11}/><NativeBitmapText text="Profit" size={11}/></div>
+        {ids.map(id => {
+          const holding = impacts.get(id);
+          const valueChange = holding?.valueChange ?? 0;
+          const tone = valueChange > 0 ? "is-positive" : valueChange < 0 ? "is-negative" : "";
+          return <div className="finance-holding" key={id} style={{"--seat-color":identity(id).color} as CSSProperties}
+            aria-label={`${identity(id).name}: ${holding?.quantity ?? 0} stocks, ${valueChange} gold`}>
+            <FinancePortrait playerId={id}/><NativeBitmapText text={formatGold(holding?.quantity ?? 0)} size={15}/>
+            <NativeBitmapText className={`finance-holding-impact ${tone}`} text={formatGold(valueChange) + "G"} size={15}/>
+          </div>;
+        })}
+      </section>}
+    </FinanceCanvas>
+  </>;
 }

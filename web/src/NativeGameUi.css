@@ -395,7 +395,6 @@
    their frames the same dark enamel, gold bevel and readable selected state. */
 .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
   .stock-overlay-shell,
-  .venture-grid-panel,
   .payment-card,
   .payment-dividends,
   .promotion-ceremony,
@@ -418,7 +417,6 @@
 
 .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
   .stock-overlay-header,
-  .venture-grid-header,
   .promotion-header
 ) {
   color: #fff0bd;
@@ -427,7 +425,6 @@
 
 .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
   .stock-overlay-header h2,
-  .venture-grid-header h2,
   .promotion-header h2,
   .payment-amount,
   .arcade-instructions strong
@@ -437,7 +434,6 @@
 
 .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
   .stock-overlay-header p,
-  .venture-grid-header p,
   .payment-context,
   .arcade-instructions span
 ) {
@@ -446,7 +442,6 @@
 
 .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
   .stock-overlay button,
-  .venture-grid-overlay button,
   .payment-overlay button,
   .promotion-overlay button,
   .arcade-overlay button
@@ -461,7 +456,6 @@
 
 .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) :is(
   .stock-overlay button,
-  .venture-grid-overlay button,
   .payment-overlay button,
   .promotion-overlay button,
   .arcade-overlay button
@@ -484,16 +478,7 @@
 .app-shell[data-native-ui] .board3d-route-key { opacity: 0; }
 .app-shell[data-native-ui] .board3d-route-button:is(:hover,:focus-visible) .board3d-route-key { opacity: 1; }
 
-.app-shell[data-native-ui] .native-match-options {
-  position: fixed; z-index: 231; right: 1vw; top: .8vh;
-  color: white; border: none; border-radius: 1em;
-  font: bold 12px/1 system-ui; padding: 4px 8px; background: #17192985; opacity: .45;
-}
-.app-shell[data-native-ui] .native-match-options:is(:hover,:focus-visible,[aria-expanded="true"]) { opacity: 1; }
-.app-shell[data-native-ui]:not([data-match-controls]) :is(.local-playback-controls,.game-header-actions,.bug-report-fab,.board-renderer-toggle) {
-  display: none;
-}
-.app-shell[data-native-ui][data-match-controls] .game-header-actions { margin-top: 26px; }
+.app-shell[data-native-ui] .board-renderer-toggle { display: none; }
 .app-shell[data-native-ui] .native-view-back { position: fixed; bottom: 8%; left: 7%; z-index: 42; }
 .app-shell[data-native-ui][data-browsing-board] .board3d-movement-guides { display: none; }
 

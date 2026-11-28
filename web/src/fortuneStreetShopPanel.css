@@ -15,7 +15,10 @@
 .app-shell.theme-tabletop.layout-immersive .square-panel.shop-context.original-shop dd { font-size: 3.75vh; margin: .25vh 0 .45vh; font-weight: 600; background: #0505089c; }
 .original-shop-values small { color: #ffe931; font-size: .7em; padding-left: .2em; }
 .original-shop-model { display: flex; flex-direction: column; align-items: center; align-self: end; }
-.original-shop-model img { height: 15.5vh; max-width: 100%; object-fit: contain; }
+.native-shop-rank-art {
+  display:grid; place-items:center; width:100%; height:15.5vh; pointer-events:none;
+}
+.native-shop-rank-art img { width:100%; max-height:100%; object-fit:contain; }
 .original-shop-rank { width: 100%; height: 4.5vh; display: grid; place-items: center; background-size: 100% 100%; color: white; font: bold 2.8vh sans-serif; -webkit-text-stroke: .15vh #423419; }
 
 /* The English message and yes/no panes share a left edge. Their independent
@@ -58,10 +61,6 @@ body:has(.app-shell[data-native-ui="true"] .tile-decision) .ui-navigation-help {
 .app-shell[data-native-ui] .original-shop-model { align-self: start; margin-top: 3.7vh; }
 .app-shell[data-native-ui] .original-shop-values { padding-top: .4vh; }
 
-.original-shop-model img { filter: brightness(.64); }
-.original-shop.is-owned .original-shop-model img {
-  filter: brightness(.72) sepia(.85) saturate(4.8) hue-rotate(var(--original-shop-owner-hue,210deg));
-}
 
 /* Shop management keeps the board and native shop card readable, using the
    same left-side message stack as stopping and buying. */

@@ -1,4 +1,4 @@
-.native-stock-overlay { z-index:88; color:white; background:#0002; }
+.native-stock-overlay { z-index:88; color:white; }
 .native-stock-overlay .native-finance-canvas { color:white; text-shadow:0 1px 1px #000; }
 .native-stock-message { position:absolute; left:40px; top:24px; width:270px; min-height:54px; display:grid; place-content:center; padding:4px 10px; box-sizing:border-box; background:#071226df; border-block:2px solid white; }
 .native-stock-player-summary { position:absolute; right:28px; top:18px; width:146px; height:60px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 8px; border:3px solid var(--seat-color); border-radius:5px; padding:6px 9px; box-sizing:border-box; background:#090923ed; font-size:10px; }

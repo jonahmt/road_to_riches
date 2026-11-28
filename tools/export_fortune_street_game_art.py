@@ -35,8 +35,18 @@ def export_art(dump: Path, output: Path) -> None:
         (publish / "venture-frame.png").write_bytes(
             decode_tpl_ui(ui["arc/timg/ui_chancecard_slot.tpl"])
         )
+        for name in (
+            "ui_chance_card_w01",
+            "ui_chance_card_w02",
+            "ui_chance_card_w03",
+            "ui_chance_card_w04",
+            "ui_chance_card_01",
+        ):
+            (publish / f"{name}.png").write_bytes(decode_tpl_ui(ui[f"arc/timg/{name}.tpl"]))
         (publish / "stock-certificate.png").write_bytes(decode_tpl_ui(ui["arc/timg/ui_kabu_s.tpl"]))
-        for name in ("ui_levelup01_ja", "ui_ya_06", "ui_botan_01", "ui_botan_02"):
+        for name in (
+            "ui_levelup01_ja", "ui_ya_06", "ui_kabu_yaji_01", "ui_botan_01", "ui_botan_02",
+        ):
             (publish / f"{name}.png").write_bytes(decode_tpl_ui(ui[f"arc/timg/{name}.tpl"]))
         for frame in (13, 16):
             (publish / f"finance-window-{frame}.png").write_bytes(window_frame(ui, frame))

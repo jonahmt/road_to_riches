@@ -12,6 +12,11 @@ def run(state, player_id):
     yield PresentationBarrierEvent(
         player_id=player_id,
         presentation_type="lucky_roll_result",
-        data={"value": roll, "multiplier": 40, "amount": amount},
+        data={
+            "value": roll,
+            "multiplier": 40,
+            "amount": amount,
+            "message": f"You rolled {roll} and received {amount}G!",
+        },
     )
     yield Message(f"Rolled {roll} — received {amount}G!")

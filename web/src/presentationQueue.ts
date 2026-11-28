@@ -8,6 +8,7 @@ export interface PresentationState {
   acknowledgmentPending: boolean;
   requiresAcknowledgment: boolean;
   coordinated?: boolean;
+  snapshot?: boolean;
   before?: GameState;
   after?: GameState;
   revision?: number;

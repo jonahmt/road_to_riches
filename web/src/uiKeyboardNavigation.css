@@ -1,4 +1,4 @@
-.app-shell [data-ui-selected="true"]:where(:not(.native-dice-prompt button,.tile-decision-actions button)) {
+.app-shell [data-ui-selected="true"]:where(:not(.native-dice-prompt button,.tile-decision-actions button,.native-message-popup,.is-native-venture-grid .venture-grid-cell)) {
   outline: 3px solid #ffe16a !important;
   outline-offset: 2px;
   box-shadow: 0 0 12px #ffcf5680;

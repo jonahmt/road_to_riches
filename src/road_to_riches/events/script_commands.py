@@ -19,7 +19,7 @@ Example script:
         roll = yield RollForEventEvent(player_id=player_id)
         amount = 40 * roll
         yield TransferCashEvent(from_player_id=None, to_player_id=player_id, amount=amount)
-        yield Message(f"You rolled {roll} and received {amount}G!")
+        yield Message(f"You rolled {roll} and received {amount}G!", acknowledge=True)
 
     def run(state, player_id):
         # Player choice (I/O command)
@@ -45,9 +45,10 @@ class ScriptCommand:
 
 @dataclass
 class Message(ScriptCommand):
-    """Display a message to all players. Returns None."""
+    """Log a message, optionally pausing for the player's acknowledgment."""
 
     text: str
+    acknowledge: bool = False
 
 
 @dataclass

@@ -22,7 +22,7 @@ from road_to_riches.models.square_type import SquareType
 from road_to_riches.models.stock_state import StockPrice, StockState
 from road_to_riches.models.suit import Suit
 from road_to_riches.models.venture_deck import VentureCard, VentureDeck
-from road_to_riches.models.venture_grid import VentureGrid
+from road_to_riches.models.venture_grid import GRID_SIZE, VentureGrid
 
 
 def game_state_to_dict(state: GameState) -> dict:
@@ -44,7 +44,7 @@ def game_state_from_dict(d: dict) -> GameState:
     if "venture_deck" in d:
         venture_deck = _venture_deck_from_dict(d["venture_deck"])
     venture_grid = None
-    if "venture_grid" in d:
+    if d.get("venture_grid") is not None:
         venture_grid = _venture_grid_from_dict(d["venture_grid"])
     return GameState(
         board=_board_from_dict(d["board"]),
@@ -266,8 +266,18 @@ def _venture_deck_from_dict(d: dict) -> VentureDeck:
 
 
 def _venture_grid_to_dict(grid: VentureGrid) -> dict:
-    return {"cells": grid.cells}
+    return {"cells": [row.copy() for row in grid.cells]}
 
 
 def _venture_grid_from_dict(d: dict) -> VentureGrid:
-    return VentureGrid(cells=d["cells"])
+    # Older snapshots can omit the grid or contain only some of its cells.
+    # Retain every valid claim at its original coordinate.
+    grid = VentureGrid()
+    rows = d.get("cells") if isinstance(d, dict) else None
+    if isinstance(rows, list):
+        for row_index, row in enumerate(rows[:GRID_SIZE]):
+            if isinstance(row, list):
+                for col_index, owner in enumerate(row[:GRID_SIZE]):
+                    if type(owner) is int and owner >= 0:
+                        grid.cells[row_index][col_index] = owner
+    return grid

@@ -1,45 +1,138 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import type { GameState } from "./protocol";
 import type { PresentationState } from "./presentationQueue";
 import { PLAYER_COLORS } from "./boardColors";
+import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import "./venturePresentation.css";
-import { uiAsset, ventureCardFace } from "./assets/gameAssetPack";
+import { genericPackAsset, uiAsset, ventureCardFace } from "./assets/gameAssetPack";
 
+import { NativeMessagePopup } from "./NativeMessagePopup";
+
+const nativeGridCorner = genericPackAsset("venture.grid.01");
+const nativeGridSide = genericPackAsset("venture.grid.02");
+const nativeGridTop = genericPackAsset("venture.grid.03");
+const nativeGridInner = genericPackAsset("venture.grid.04");
+const nativeRibbon = genericPackAsset("venture.ribbon");
 const nativeBack = uiAsset("venture.back");
-const nativeGridFrame = uiAsset("venture.frame");
+const hasNativeGridFrame = Boolean(nativeGridCorner && nativeGridSide && nativeGridTop);
 
-function gridCells(state?: GameState): (number | null)[][] {
-  return (state?.venture_grid as {cells?: (number | null)[][]} | undefined)?.cells ?? [];
+export type VentureCells = (number | null)[][];
+
+export function isVentureGrid(value: unknown): value is VentureCells {
+  return Array.isArray(value) && value.length === 8 && value.every((row: unknown) =>
+    Array.isArray(row) && row.length === 8 && row.every((cell: unknown) =>
+      cell === null || (typeof cell === "number" && Number.isInteger(cell) && cell >= 0)));
 }
-export function VentureBack({small=false}:{small?:boolean}) {
-  return <svg className={small ? "venture-back small" : "venture-back"} viewBox="0 0 80 80" aria-hidden="true"><path d="M14 68Q12 40 40 35Q68 40 66 68Z" fill="#7aa5bb" stroke="#31506a" strokeWidth="3"/><ellipse cx="40" cy="35" rx="21" ry="23" fill="#a2cfdd" stroke="#31506a" strokeWidth="3"/><path d="M16 20Q15 3 40 4Q65 3 64 20L68 25Q40 33 12 25Z" fill="#44738e" stroke="#31506a" strokeWidth="3"/><ellipse cx="32" cy="37" rx="4" ry="6" fill="white"/><ellipse cx="49" cy="37" rx="4" ry="6" fill="white"/><circle cx="33" cy="38" r="2" fill="#18354a"/><circle cx="48" cy="38" r="2" fill="#18354a"/><path d="M33 50Q40 55 47 50" fill="none" stroke="#31506a" strokeWidth="3"/>
-    {nativeBack && <svg className="native-venture-back" viewBox="0 0 32 32" width="80" height="80" overflow="hidden">
+
+export function ventureOwnerColor(owner: number, native: boolean) {
+  const colors = native ? TRODAIN_PLAYER_COLORS : PLAYER_COLORS;
+  return colors[owner % colors.length];
+}
+
+export function VentureBack({ native }: { native?: boolean }) {
+  if (native && nativeBack) {
+    return <svg className="venture-native-tile" viewBox="0 0 32 32" aria-hidden="true">
       <image href={nativeBack} width="64" height="32" />
-    </svg>}
-  </svg>;
+    </svg>;
+  }
+  return <svg className="venture-back" viewBox="0 0 80 80" aria-hidden="true"><path d="M14 68Q12 40 40 35Q68 40 66 68Z" fill="#7aa5bb" stroke="#31506a" strokeWidth="3"/><ellipse cx="40" cy="35" rx="21" ry="23" fill="#a2cfdd" stroke="#31506a" strokeWidth="3"/><path d="M16 20Q15 3 40 4Q65 3 64 20L68 25Q40 33 12 25Z" fill="#44738e" stroke="#31506a" strokeWidth="3"/><ellipse cx="32" cy="37" rx="4" ry="6" fill="white"/><ellipse cx="49" cy="37" rx="4" ry="6" fill="white"/><circle cx="33" cy="38" r="2" fill="#18354a"/><circle cx="48" cy="38" r="2" fill="#18354a"/><path d="M33 50Q40 55 47 50" fill="none" stroke="#31506a" strokeWidth="3"/></svg>;
 }
-export function nativeVentureGridFrame() {
-  return nativeGridFrame;
-}
-function BackdropGrid({presentation, reveal=false}:{presentation:PresentationState;reveal?:boolean}) {
-  const cells = gridCells(presentation.after);
-  const before = gridCells(presentation.before);
-  // Presentation snapshots from older servers may omit the unchanged grid.
-  // The original reveal keeps the full 8×8 selector visible behind the card.
-  const visibleCells = cells.length > 0 ? cells : reveal
-    ? Array.from({length: 8}, () => Array<number | null>(8).fill(null))
-    : cells;
-  return <div className={`venture-reference-grid ${reveal ? "behind-card" : ""}`} aria-hidden="true">
-    {visibleCells.flatMap((row,r)=>row.map((owner,c)=>{
-      const selected = reveal ? r===Number(presentation.data.row) && c===Number(presentation.data.col) : owner !== before[r]?.[c];
-      return <div key={`${r}:${c}`} className={selected?"selected":""} style={{background:owner===null?undefined:PLAYER_COLORS[owner%PLAYER_COLORS.length]}}>
-        {selected && reveal ? <b>{String(presentation.data.card_id ?? "?").replace(/^0+/,"")}</b> : <VentureBack small/>}
-      </div>;
-    }))}
+
+const framePieces = [
+  ["top-left", nativeGridCorner], ["top", nativeGridTop], ["top-right", nativeGridCorner],
+  ["left", nativeGridSide], ["right", nativeGridSide],
+  ["bottom-left", nativeGridCorner], ["bottom", nativeGridTop], ["bottom-right", nativeGridCorner],
+] as const;
+
+export function VentureGridFrame({ children, native }: { children: ReactNode; native: boolean }) {
+  return <div className="venture-grid-panel" data-pane={native ? "w_board_00" : undefined}
+    data-native-pieces={native && hasNativeGridFrame || undefined}
+    style={native && nativeGridInner
+      ? { "--venture-grid-inner-corner": `url("${nativeGridInner}")` } as CSSProperties : undefined}>
+    {native && hasNativeGridFrame && <div className="venture-frame-pieces" aria-hidden="true">
+      {framePieces.map(([position, url]) => <div key={position} data-piece={position}
+        style={{ backgroundImage: `url("${url}")` }} />)}
+    </div>}
+    {children}
   </div>;
 }
-export function VentureSelectionResult({presentation}:{presentation:PresentationState}) {
-  return <div className="venture-selection-result" aria-label={`Player ${presentation.playerId} selected a venture card`}><BackdropGrid presentation={presentation}/></div>;
+
+function BackdropGrid({ presentation, state, reveal, native }: {
+  presentation: PresentationState;
+  state?: GameState | null;
+  reveal?: boolean;
+  native: boolean;
+}) {
+  const cells = presentation.after?.venture_grid?.cells ?? state?.venture_grid?.cells;
+  if (!isVentureGrid(cells)) return null;
+  const row = presentation.data.row;
+  const col = presentation.data.col;
+  return <div className={`venture-grid-shell venture-reference-grid ${reveal ? "behind-card" : ""}`} aria-hidden="true">
+    <VentureGridFrame native={native}>
+      <div className="venture-grid-board">
+        {cells.flatMap((owners, r) => owners.map((owner, c) => {
+          const selected = Number.isInteger(row) && Number.isInteger(col)
+            ? r === row && c === col
+            : owner !== null && presentation.before?.venture_grid?.cells?.[r]?.[c] === null;
+          return <div key={`${r}:${c}`} data-owner={owner ?? undefined}
+            className={`venture-grid-cell ${owner === null ? "is-open" : "is-claimed"} ${selected ? "is-selected" : ""}`}
+            style={owner === null ? undefined : { "--venture-owner-color": ventureOwnerColor(owner, native) } as CSSProperties}>
+            <VentureBack native={native} />
+            {selected && reveal && <b className="venture-selected-number">{presentation.data.card_id as number}</b>}
+          </div>;
+        }))}
+      </div>
+    </VentureGridFrame>
+  </div>;
+}
+
+export function VentureSelectionResult({ presentation, native }: { presentation: PresentationState; native: boolean }) {
+  return <div className={`venture-selection-result ${native ? "is-native-venture-grid" : ""}`}
+    aria-label={`Player ${presentation.playerId} selected a venture card`}>
+    <BackdropGrid presentation={presentation} native={native} />
+  </div>;
+}
+
+function presentationAction(presentation: PresentationState, assignedPlayerId: number | null) {
+  const owner = !presentation.requiresAcknowledgment || presentation.playerId === assignedPlayerId;
+  return {
+    enabled: owner && !presentation.acknowledgmentPending && presentation.canContinue !== false,
+    label: owner ? "Continue" : `Waiting for Player ${presentation.playerId}`,
+    hint: presentation.acknowledgmentPending ? "Continuing…"
+      : !owner ? `Waiting for Player ${presentation.playerId}…`
+      : presentation.canContinue === false ? "" : "Enter / Continue",
+  };
+}
+
+function useVentureConfirm(enabled: boolean, onContinue: () => void) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (document.body.dataset.gameplayHotkeysSuppressed === "true" ||
+          event.altKey || event.ctrlKey || event.metaKey || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (enabled && !event.repeat) onContinue();
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [enabled, onContinue]);
+}
+
+export function VentureCardResult({ presentation, assignedPlayerId, onContinue }: {
+  presentation: PresentationState;
+  assignedPlayerId: number | null;
+  onContinue: () => void;
+}) {
+  const { enabled, label, hint } = presentationAction(presentation, assignedPlayerId);
+  useVentureConfirm(enabled, onContinue);
+  const luckyRoll = presentation.type === "lucky_roll_result";
+  const message = String(presentation.data.message ??
+    (luckyRoll ? `You rolled ${presentation.data.value} and received ${presentation.data.amount}G!` : ""));
+  return <div className="venture-result-dialog" role="dialog" aria-modal="true"
+    aria-label={luckyRoll ? "Lucky Roll result" : "Venture Card result"} data-phase={presentation.phase}>
+    <NativeMessagePopup message={message} hint={hint} enabled={enabled} onContinue={onContinue}
+      continueLabel={enabled ? "Continue from Venture Card result" : label} />
+  </div>;
 }
 function CardArt({id}:{id:number}) {
   const die=<g><rect x="47" y="38" width="106" height="106" rx="18" fill="#fffdf0" stroke="#243a50" strokeWidth="5"/>{[[73,64],[127,64],[100,91],[73,118],[127,118]].map(([x,y])=><circle key={`${x}:${y}`} cx={x} cy={y} r="9" fill="#253749"/>)}</g>;
@@ -51,24 +144,37 @@ function CardArt({id}:{id:number}) {
     : <g transform="translate(36 36) rotate(-7 64 67)"><rect width="128" height="140" rx="10" fill="#fffef4" stroke="#35516c" strokeWidth="4"/>{["♠","♥","♦","♣"].map((s,i)=><text key={s} x={i%2?92:35} y={i<2?64:120} fontSize="53" textAnchor="middle" fill={["#37a6da","#e45591","#e4b31f","#56a94b"][i]}>{s}</text>)}</g>}
   </svg>;
 }
-export function VentureCardReveal({presentation,assignedPlayerId,onContinue,native}:{presentation:PresentationState;assignedPlayerId:number|null;onContinue:()=>void;native?:boolean}) {
-  const id=Number(presentation.data.card_id);
-  const owner=!presentation.requiresAcknowledgment||presentation.playerId===assignedPlayerId;
-  const enabled=owner&&!presentation.acknowledgmentPending&&presentation.canContinue!==false;
-  return <div className={`venture-cinematic ${native ? "is-native-venture-reveal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="venture-card-title" data-phase={presentation.phase} data-source-layout={native ? "ui_game_027.brlyt" : undefined}>
-    <BackdropGrid presentation={presentation} reveal/>
-    <article className="venture-tall-card" style={{"--card-player":PLAYER_COLORS[presentation.playerId%PLAYER_COLORS.length]} as CSSProperties}>
-      <div className="venture-number-ribbon">Card No. <strong>{Number.isFinite(id)?id:"?"}</strong></div>
-      {native && ventureCardFace(id)
-        ? <div className={`venture-card-art original-card-art ${id === 5 ? "wild-suit-art" : ""}`}>
-          <img src={ventureCardFace(id)} alt="" /></div>
-        : <CardArt id={id}/>}<strong id="venture-card-title">{String(presentation.data.name??"Venture Card")}</strong>
+export function VentureCardReveal({ presentation, assignedPlayerId, onContinue, native = false, state }: {
+  presentation: PresentationState;
+  assignedPlayerId: number | null;
+  onContinue: () => void;
+  native?: boolean;
+  state?: GameState | null;
+}) {
+  const id = Number(presentation.data.card_id);
+  const { enabled, label, hint } = presentationAction(presentation, assignedPlayerId);
+  useVentureConfirm(enabled, onContinue);
+  const description = String(presentation.data.description ?? "");
+  const art = native ? ventureCardFace(id) : undefined;
+  return <div className={`venture-cinematic ${native ? "is-native-venture-grid is-native-venture-reveal" : ""}`}
+    role="dialog" aria-modal="true" aria-labelledby="venture-card-title"
+    data-phase={presentation.phase} data-source-layout={native ? "ui_game_027.brlyt" : undefined}>
+    <BackdropGrid presentation={presentation} state={state} reveal native={native} />
+    <article className="venture-tall-card" style={{ "--card-player": ventureOwnerColor(presentation.playerId, native) } as CSSProperties}>
+      <div className="venture-number-ribbon" style={native && nativeRibbon
+        ? { backgroundImage: `url("${nativeRibbon}")` } : undefined}>
+        Card No. <strong>{Number.isFinite(id) ? id : "?"}</strong>
+      </div>
+      {art ? <img className="venture-card-art" src={art} alt="" /> : <CardArt id={id} />}
+      <strong id="venture-card-title">{String(presentation.data.name ?? "Venture Card")}</strong>
       <span className="venture-card-recipient">Player {presentation.playerId}</span>
     </article>
-    <button className="venture-explanation" disabled={!enabled} onClick={onContinue}
-      aria-label={owner?"Continue from Venture Card":`Waiting for Player ${presentation.playerId}`}>
-      <span>{String(presentation.data.description??"")}</span>
-      <small>{presentation.acknowledgmentPending?"Continuing…":owner?"Enter / Continue":`Waiting for Player ${presentation.playerId}…`}</small>
-    </button>
+    {native
+      ? <NativeMessagePopup className="venture-explanation-native" message={description}
+          hint={hint} enabled={enabled} continueLabel={enabled ? "Continue from Venture Card" : label} onContinue={onContinue} />
+      : <button className="venture-explanation" disabled={!enabled} onClick={onContinue}
+          aria-label={enabled ? "Continue from Venture Card" : label}>
+          <span>{description}</span><small>{hint}</small>
+        </button>}
   </div>;
 }

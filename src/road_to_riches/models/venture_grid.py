@@ -23,13 +23,22 @@ class VentureGrid:
     )
     """cells[row][col] = player_id or None if unclaimed."""
 
+    def is_open(self, row: int, col: int) -> bool:
+        return (
+            type(row) is int
+            and type(col) is int
+            and 0 <= row < GRID_SIZE
+            and 0 <= col < GRID_SIZE
+            and self.cells[row][col] is None
+        )
+
     def claim(self, row: int, col: int, player_id: int) -> int:
         """Claim a cell and return total gold bonus earned from new lines.
 
         Checks all lines through the newly claimed cell. Awards bonuses
         cumulatively (e.g., extending a 4-line to 5 gives both 40+50=90G).
         """
-        assert self.cells[row][col] is None
+        assert self.is_open(row, col)
         self.cells[row][col] = player_id
         return self._check_line_bonuses(row, col, player_id)
 

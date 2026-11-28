@@ -467,6 +467,8 @@ class GameApp(App):
                 f"Player {request.player_id} received [bold]+{data.get('amount', 0)}G[/bold]"
             )
             info.write(f"{data.get('value', 0)} × {data.get('multiplier', 40)}G")
+        elif request.presentation_type == "venture_card_result":
+            info.write(escape(str(data.get("message", ""))))
         elif request.presentation_type == "venture_card_revealed":
             info.write("[bold gold1]VENTURE CARD[/bold gold1]")
             info.write(f"[bold]{escape(str(data.get('name', 'Venture Card')))}[/bold]")

@@ -154,8 +154,6 @@
 .app-shell.theme-tabletop.layout-immersive .board3d-controls label { color: #f4dba0; }
 .app-shell.theme-tabletop.layout-immersive .board3d-controls select { background: #10223b; color: #fff5d4; }
 .app-shell.theme-tabletop .stock-overlay-shell,
-.app-shell.theme-tabletop .venture-grid-panel,
-.app-shell.theme-tabletop .venture-grid-sidebar,
 .app-shell.theme-tabletop .payment-card,
 .app-shell.theme-tabletop .payment-dividends,
 .app-shell.theme-tabletop .stock-price-change-card,
@@ -231,8 +229,7 @@
   .app-shell.theme-tabletop .trade-exchange-widget.is-terms .trade-gold-terms { padding: 8px; gap: 6px; }
   .app-shell.theme-tabletop .trade-exchange-widget.is-terms .trade-gold-terms > div button { min-height: 36px; }
 }
-.app-shell.theme-tabletop .stock-selection-summary h3,
-.app-shell.theme-tabletop .venture-grid-header h2 { color: #ffe8af; }
+.app-shell.theme-tabletop .stock-selection-summary h3 { color: #ffe8af; }
 .app-shell.theme-tabletop .stock-player-summary .player-portrait {
   display: block; width: 45px; height: 50px;
 }
@@ -252,37 +249,6 @@
 }
 .app-shell.theme-tabletop.layout-immersive .stock-district-row:hover:not(.is-selected) {
   background: #2c4c68;
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell {
-  background: #243f5b; color: #e9f2f8; border-color: #7f98ad70;
-  box-shadow: inset 0 1px 0 #ffffff12, 0 2px 0 #0b2136;
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell:hover:not(:disabled) {
-  filter: none; outline: none;
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-overlay:not(.is-keyboard-navigation) .venture-grid-cell.is-open:hover {
-  background: #355671; border-color: #d0e0ed;
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell.is-claimed {
-  background: color-mix(in srgb, var(--venture-owner-color) 45%, #16304b);
-  border-color: color-mix(in srgb, var(--venture-owner-color) 75%, #ffffff);
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell.is-line-preview {
-  border-color: #ffe49b; box-shadow: inset 0 0 0 2px #edca7bc9;
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell.is-selected {
-  border-color: #fff3c2; box-shadow: 0 0 0 2px #fff3c2, 0 0 0 4px #d8ae56, 0 5px 12px #071e3766;
-}
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell.is-open.is-selected {
-  background: linear-gradient(#fff2bb, #eac469); color: #1c3854;
-}
-.app-shell.theme-tabletop .venture-cell-coordinate {
-  color: inherit; opacity: .82; font-size: clamp(10px, .9vw, 12px);
-}
-.app-shell.theme-tabletop .venture-grid-cell.is-open .venture-cell-owner { color: #a9c1d5; }
-.app-shell.theme-tabletop .venture-grid-cell.is-open.is-selected .venture-cell-owner { color: #29465f; }
-.app-shell.theme-tabletop.layout-immersive .venture-grid-cell:focus-visible {
-  outline: 2px solid #fff3bd; outline-offset: 3px;
 }
 .app-shell.theme-tabletop .payment-player .player-portrait {
   display: block; flex: 0 0 62px; width: 62px; height: 68px;
@@ -325,24 +291,6 @@
   text-shadow: 0 3px 0 #76532d88;
 }
 .app-shell.theme-tabletop .promotion-eyebrow { align-self: end; }
-.app-shell.theme-tabletop .venture-card.lucky-roll-result {
-  width: min(420px, 88vw);
-  gap: 12px;
-  padding: 28px 30px 24px;
-}
-.app-shell.theme-tabletop .lucky-roll-player {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  color: #d5e8f4; font-size: 17px;
-}
-.app-shell.theme-tabletop .lucky-roll-player .player-portrait { width: 48px; height: 54px; }
-.app-shell.theme-tabletop .lucky-roll-amount {
-  color: #ffe28b; font-size: clamp(44px, 6vw, 66px); font-weight: 900;
-  line-height: 1.05; text-shadow: 0 3px 0 #694218;
-}
-.app-shell.theme-tabletop .lucky-roll-calculation { color: #c8dbe8; font-size: 17px; }
-.app-shell.theme-tabletop .lucky-roll-result small {
-  margin-top: 8px; font-size: 12px; color: #ffedb2; opacity: 1;
-}
 @media (max-width: 1099px) {
   .app-shell.theme-tabletop.layout-immersive > .player-hud.has-cash-deltas { z-index: 57; }
 }

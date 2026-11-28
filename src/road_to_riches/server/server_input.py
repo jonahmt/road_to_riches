@@ -142,6 +142,22 @@ class WebSocketPlayerInput(PlayerInput):
                 self._expecting_player,
             )
             return False
+        if self._expecting_request_type is InputRequestType.CHOOSE_VENTURE_CELL:
+            if self._response_ready.is_set():
+                return False
+            request = self._pending_request
+            cells = request.data["cells"] if request else []
+            if not isinstance(value, (tuple, list)) or len(value) != 2:
+                return False
+            row, col = value
+            if (
+                type(row) is not int
+                or type(col) is not int
+                or not 0 <= row < len(cells)
+                or not 0 <= col < len(cells[row])
+                or cells[row][col] is not None
+            ):
+                return False
         self._response = value
         self._response_ready.set()
         return True
@@ -427,27 +443,20 @@ class WebSocketPlayerInput(PlayerInput):
                 ),
             )
         if beat:
-            self._send_raw(ws, encode(beat))
+            self._send_raw(ws, encode({**beat, "snapshot": True}))
             if self._pending_presentation is not None:
                 legacy = msg_presentation_request(self._pending_presentation, game_id=self._game_id)
-                legacy["coordinated"] = True
+                legacy.update(coordinated=True, snapshot=True)
                 self._send_raw(ws, encode(legacy))
             return
         if self._pending_request is not None:
-            self._send_raw(
-                ws,
-                encode(msg_input_request(self._pending_request, game_id=self._game_id)),
-            )
+            request = msg_input_request(self._pending_request, game_id=self._game_id)
+            self._send_raw(ws, encode({**request, "snapshot": True}))
         if self._pending_presentation is not None:
-            self._send_raw(
-                ws,
-                encode(
-                    msg_presentation_request(
-                        self._pending_presentation,
-                        game_id=self._game_id,
-                    )
-                ),
+            presentation = msg_presentation_request(
+                self._pending_presentation, game_id=self._game_id
             )
+            self._send_raw(ws, encode({**presentation, "snapshot": True}))
 
     def _request_input(self, req: InputRequest, state: GameState) -> Any:
         """Broadcast input request to all clients, accept response only from target player."""
@@ -724,7 +733,8 @@ class WebSocketPlayerInput(PlayerInput):
         )
 
     def choose_auction_bid(
-        self, state: GameState, player_id: int, square_id: int, min_bid: int, log: GameLog
+        self, state: GameState, player_id: int, square_id: int, min_bid: int, log: GameLog,
+        *, auction: dict | None = None,
     ) -> int | None:
         self._flush_log(log)
         return self._request_input(
@@ -734,6 +744,7 @@ class WebSocketPlayerInput(PlayerInput):
                 data={
                     "square_id": square_id,
                     "min_bid": min_bid,
+                    **(auction or {}),
                     "cash": state.get_player(player_id).ready_cash,
                 },
             ),
@@ -807,7 +818,7 @@ class WebSocketPlayerInput(PlayerInput):
         original_price: int,
         log: GameLog,
         offer: dict | None = None,
-    ) -> int:
+    ) -> int | None:
         self._flush_log(log)
         data: dict = {"original_price": original_price}
         if offer is not None:
@@ -910,7 +921,7 @@ class WebSocketPlayerInput(PlayerInput):
     ) -> tuple[int, int]:
         self._flush_log(log)
         grid = state.venture_grid
-        cells = grid.cells if grid else []
+        cells = [row.copy() for row in grid.cells] if grid else []
         return self._request_input(
             InputRequest(
                 type=InputRequestType.CHOOSE_VENTURE_CELL,
@@ -943,6 +954,14 @@ class WebSocketPlayerInput(PlayerInput):
                 animate=animate,
             )
         )
+
+    def show_auction_result(self, state: GameState, data: dict) -> None:
+        if self.pacer.enabled:
+            after = copy.deepcopy(game_state_to_dict(state))
+            self.pacer.run(
+                after, "state_changed", {"auction_result": data}, state.current_player.player_id
+            )
+            self.pacer.published = after
 
     def notify_ui(self, notification_type: str, data: dict[str, Any] | None = None) -> None:
         if notification_type == "suit_collected":

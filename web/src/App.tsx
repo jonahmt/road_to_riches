@@ -1,3 +1,5 @@
+import "./gameModalScrim.css";
+import { currentShopRent, remainingShopCapital } from "./shopEconomics";
 import { FinanceCanvas, financeConfirmArt, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
 import { purchasedShop } from "./presentationTiming";
 import { FinanceChoice, NativeAuctionBid } from "./FortuneStreetFinanceChoice";
@@ -13,11 +15,12 @@ import { NativeFinanceSquarePicker } from "./NativeFinanceSquarePicker";
 import { nativeDieCenter, nativeMovementDiePhase, NATIVE_DIE_DOCK_MS } from "./board3d/fortuneStreetDieMotion";
 import { FortuneStreetShopPanel, hasFortuneStreetShopPanel } from "./FortuneStreetShopPanel";
 import { ClosingBellIcon } from "./ClosingBellIcon";
+import { playGameSound } from "./gameAudio";
 import { ringClosingBell } from "./closingBellAudio";
 import { FortuneStreetMinimap, hasFortuneStreetMinimap } from "./FortuneStreetMinimap";
 import { fortuneStreetShopRank, isCastleTrodain, TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import { playbackNow } from "./playback";
-import { VentureCardReveal, VentureSelectionResult, VentureBack, nativeVentureGridFrame } from "./VenturePresentation";
+import { VentureCardResult, VentureCardReveal, VentureSelectionResult, VentureBack, VentureGridFrame, isVentureGrid, ventureOwnerColor } from "./VenturePresentation";
 import { ArcadePresentation } from "./ArcadePresentation";
 import { statusResult } from "./statusResults";
 import { stockPriceChangeFacts } from "./stockPricePresentation";
@@ -96,7 +99,7 @@ import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { UiKeyboardNavigation } from "./KeyboardNavigation";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { getRollPhaseVisibility } from "./rollPhaseVisibility";
-import { packMeta, shopRankArt, suitIcon, uiAsset } from "./assets/gameAssetPack";
+import { packMeta, shopNames, shopRankArt, suitIcon, uiAsset } from "./assets/gameAssetPack";
 import {
   boardSelectionScrimPath,
   clampInvestmentAmount,
@@ -163,82 +166,6 @@ const DEFAULT_BACKSTREET_COLOR = "#56cfff";
 
 const SUIT_ORDER = ["SPADE", "HEART", "DIAMOND", "CLUB"];
 const localHudSuitIconUrls = Object.fromEntries(SUIT_ORDER.flatMap(suit => suitIcon(suit) ? [[suit, suitIcon(suit)!]] : []));
-const RENT_MULTIPLIERS: Record<string, number> = {
-  "1:1": 1,
-  "1:2": 1,
-  "2:2": 2,
-  "1:3": 1,
-  "2:3": 1.5,
-  "3:3": 3.75,
-  "1:4": 1,
-  "2:4": 1.25,
-  "3:4": 2.5,
-  "4:4": 5,
-  "1:5": 1,
-  "2:5": 1.25,
-  "3:5": 2,
-  "4:5": 3.25,
-  "5:5": 6,
-  "1:6": 1,
-  "2:6": 1.25,
-  "3:6": 2,
-  "4:6": 2.75,
-  "5:6": 4.25,
-  "6:6": 6.75,
-  "1:7": 1,
-  "2:7": 1.25,
-  "3:7": 1.75,
-  "4:7": 2.75,
-  "5:7": 3.75,
-  "6:7": 5.25,
-  "7:7": 7.5,
-  "1:8": 1,
-  "2:8": 1.25,
-  "3:8": 1.75,
-  "4:8": 2.5,
-  "5:8": 3.5,
-  "6:8": 4.5,
-  "7:8": 6,
-  "8:8": 8,
-};
-const MAX_CAP_MULTIPLIERS: Record<string, number> = {
-  "1:1": 2,
-  "1:2": 1.5,
-  "2:2": 3,
-  "1:3": 1.5,
-  "2:3": 2.25,
-  "3:3": 6,
-  "1:4": 1.5,
-  "2:4": 2,
-  "3:4": 4,
-  "4:4": 10,
-  "1:5": 1.5,
-  "2:5": 2,
-  "3:5": 4,
-  "4:5": 10,
-  "5:5": 12,
-  "1:6": 1.5,
-  "2:6": 2,
-  "3:6": 4,
-  "4:6": 10,
-  "5:6": 12,
-  "6:6": 14,
-  "1:7": 1.5,
-  "2:7": 2,
-  "3:7": 4,
-  "4:7": 10,
-  "5:7": 12,
-  "6:7": 14,
-  "7:7": 16,
-  "1:8": 1.5,
-  "2:8": 2,
-  "3:8": 4,
-  "4:8": 10,
-  "5:8": 12,
-  "6:8": 14,
-  "7:8": 16,
-  "8:8": 19,
-};
 const BOARD_TILE_SIZE = 4;
 const BOARD_TILE_RADIUS = BOARD_TILE_SIZE / 2;
 const BOARD_TILE_STROKE_WIDTH = 0.24;
@@ -549,10 +476,9 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function getVentureCells(request: InputRequest): VentureCellOwner[][] {
-  return asArray(request.data.cells).map((row) =>
-    asArray(row).map((cell) => (typeof cell === "number" && Number.isInteger(cell) ? cell : null)),
-  );
+function getVentureCells(request: InputRequest, sharedCells: unknown): VentureCellOwner[][] {
+  if (isVentureGrid(request.data.cells)) return request.data.cells;
+  return isVentureGrid(sharedCells) ? sharedCells : [];
 }
 
 function findFirstUnclaimedVentureCell(cells: VentureCellOwner[][]): VentureCursor {
@@ -639,7 +565,6 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
   const [nativeTrodainBoard, setNativeTrodain] = useState(false);
   const nativeTrodain = nativeTrodainBoard && !usesLocalTrodainBackdrop;
   const [boardOverview, setBoardOverview] = useState(false);
-  const [matchControls, setMatchControls] = useState(false);
   const boardProjector = useRef<BoardProjector | null>(null);
   const {
     clientState,
@@ -684,6 +609,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
   const [tradeRequestSquareIds, setTradeRequestSquareIds] = useState<number[]>([]);
   const ventureRequest =
     clientState.pendingRequest?.type === "CHOOSE_VENTURE_CELL" ? clientState.pendingRequest : null;
+  const nativeVenture = packMeta.id === "reference" &&
+    Boolean(clientState.gameState && isCastleTrodain(clientState.gameState.board));
   const investmentRequest =
     clientState.pendingRequest?.type === "INVEST" ? clientState.pendingRequest : null;
   const buyShopRequest =
@@ -807,25 +734,27 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     activePresentation?.type === "rent_payment"
       ? rentPaymentFacts(activePresentation.data, activePresentation.playerId)
       : null;
-  const paymentCashDeltas =
-    activeRentPayment
-      ? activePresentation?.coordinated && activePresentation.before && activePresentation.after
-        ? (activePresentation.elapsed ?? 0) < PACING.rentTransfer ? null
-          : new Map(activePresentation.after.players.map((player) => {
-            const before = activePresentation.before!.players.find((p) => p.player_id === player.player_id)!.ready_cash;
-            const rentCash = (activePresentation.data.rent_cash as Record<string, number> | undefined)?.[String(player.player_id)] ?? before;
-            return [player.player_id, (activePresentation.elapsed ?? 0) < PACING.dividends ? rentCash - before : player.ready_cash - rentCash];
-          }))
-        : new Map(
-          rentPaymentCashDeltas(activeRentPayment).map((delta) => [
-            delta.playerId,
-            delta.amount,
-          ]),
-        )
-      : null;
+  const paymentReachedHud = activeRentPayment && activePresentation &&
+    (!activePresentation.coordinated || (activePresentation.elapsed ?? 0) >= PACING.rentTransfer);
+  const rentCash = activePresentation?.type === "rent_payment" && activePresentation.data.rent_cash
+    ? asRecord(activePresentation.data.rent_cash) : null;
+  const paymentCashDeltas = paymentReachedHud
+    ? rentCash && activePresentation.before && Object.keys(rentCash).length > 0
+      ? new Map(activePresentation.before.players.map(({ player_id, ready_cash }) =>
+        [player_id, asNumber(rentCash[player_id], ready_cash) - ready_cash]))
+      : new Map(rentPaymentCashDeltas(activeRentPayment, { includeDividends: false }).map(({ playerId, amount }) => [playerId, amount]))
+    : null;
+  const paymentDividendDeltas = activeRentPayment && paymentCashDeltas
+    ? new Map(activeRentPayment.dividends.map(({ playerId, amount }) => [playerId, amount]))
+    : null;
   const blockingPresentationActive =
     activePresentation !== null && activePresentation.type !== "suit_collected";
-  const projectTrodain = packMeta.id === "project" && Boolean(clientState.gameState && isCastleTrodain(clientState.gameState.board));
+  const trodainGame = Boolean(clientState.gameState && isCastleTrodain(clientState.gameState.board));
+  const projectTrodain = packMeta.id === "project" && trodainGame;
+  const migratedGameplay = packMeta.id !== "none" && trodainGame;
+  useEffect(() => {
+    if (migratedGameplay) setDevPanelOpen(false);
+  }, [migratedGameplay]);
   const browsingBoard = boardOverview && (nativeTrodain || projectTrodain) && ["PRE_ROLL", "CHOOSE_PATH"].includes(clientState.pendingRequest?.type ?? "");
   useEffect(() => {
     if (!browsingBoard) setBoardOverview(false);
@@ -1014,8 +943,6 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     (square) => square.id === decisionRequest.data.square_id,
   );
   const activeDecision = decisionSquare && decisionRequest ? { square: decisionSquare, request: decisionRequest } : null;
-  const auctionSquare = nativeTrodain && clientState.pendingRequest?.type === "AUCTION_BID"
-    ? clientState.gameState?.board.squares.find(square => square.id === clientState.pendingRequest?.data.square_id) : null;
   const purchaseResult = nativeTrodain || projectTrodain ? purchasedShop(activePresentation) : null;
   const originalPurchaseDecision = projectTrodain && activeDecision?.request.type === "BUY_SHOP"
     ? activeDecision : null;
@@ -1030,6 +957,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       ? clientState.gameState.board.squares.find((square) => square.id === assignedPlayer.position) ?? null
       : null));
 
+  const inspectingSquare = selectedSquareId !== null || activeDecision?.square.type === "SHOP" || !!purchaseResult;
   const PromotionOverlay = nativeTrodain ? FortuneStreetPromotion : PromotionCeremony;
   const TradeWidget = nativeTrodain ? NativeTradeExchange : TradeExchangeWidget;
   const nativeInvestmentAmount = nativeTrodain && investmentRequest && confirmedInvestmentSquareId !== null;
@@ -1056,17 +984,16 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       data-native-investment={nativeInvestmentAmount || undefined}
       data-local-playback={playback.local && clientState.status === "connected" && clientState.gameState !== null
         && clientState.gameOverWinner === undefined && !reporterOpen && !devPanelOpen || undefined}
-      data-match-controls={matchControls || undefined}
       data-browsing-board={browsingBoard || undefined}
       data-tools-open={devPanelOpen}
       data-request={clientState.pendingRequest?.type ?? ""}
-      data-inspecting={selectedSquareId !== null || activeDecision?.square.type === "SHOP" || !!purchaseResult}
+      data-inspecting={inspectingSquare}
       data-pacing-type={activePresentation?.type}
       data-pacing-phase={activePresentation?.phase}
       data-pacing-id={activePresentation?.requestId}
       className={`app-shell theme-tabletop layout-immersive ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""} ${squareSelection ? "is-square-picking" : ""}`}
     >
-      <UiKeyboardNavigation onToggleSpeed={togglePlaybackSpeed} />
+      <UiKeyboardNavigation showHelp={!migratedGameplay} onToggleSpeed={togglePlaybackSpeed} />
       {showcase && !activePresentation && !browsingBoard && !squareSelection &&
         (!clientState.pendingRequest || clientState.pendingRequest.type === "PRE_ROLL") && (
           <details className="closing-bell-showcase">
@@ -1080,8 +1007,6 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
             </div>
           </details>
         )}
-      {!autoConnect && nativeTrodain && <button className="native-match-options" type="button" aria-label="Match controls"
-        aria-expanded={matchControls} title="Match controls" onClick={() => setMatchControls(open => !open)}>•••</button>}
       {browsingBoard && <div className="native-view-back" role="dialog" aria-modal="true" aria-label="View board">
         <button type="button" data-ui-back data-ui-confirm onClick={() => setBoardOverview(false)}>Back</button>
       </div>}
@@ -1090,7 +1015,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       </div>}
       {activePresentation?.type === "dice_spinning" && <DiceSpin native={nativeTrodain} presentation={activePresentation} owner={activePresentation.playerId === clientState.playerId} onThrow={() => acknowledgePresentation(activePresentation.requestId)} /> }
       {clientState.gameState && !boardReady && <div className="board-loading" role="status">Preparing the board…</div>}
-      {!autoConnect && rollPhaseVisibility.gameHeader && (
+      {!autoConnect && !migratedGameplay && rollPhaseVisibility.gameHeader && (
         <header className="game-header">
           <div className="brand-lockup">
             <p className="eyebrow">Road to Riches</p>
@@ -1138,16 +1063,16 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       ) : (
         <>
           {originalPurchaseDecision
-            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={originalPurchaseDecision.square}
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={originalPurchaseDecision.square} showToggle={false}
               playerId={originalPurchaseDecision.request.player_id} projectVariant={shopDesign.variant} />
             : purchaseSquare && !projectTrodain
-            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={purchaseSquare} playerId={activeDecision?.request.player_id ?? purchaseResult?.property_owner ?? null} />
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={purchaseSquare} showToggle={!nativeTrodain} playerId={activeDecision?.request.player_id ?? purchaseResult?.property_owner ?? null} />
             : nativeInvestmentAmount
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={investmentRequest.player_id} summary="investment" />
             : nativeTrodain && liquidationRequest && liquidationAssetMode === "choose"
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={liquidationRequest.player_id}/>
             : <PlayerHud state={clientState.gameState} assignedPlayerId={clientState.playerId}
-              cashDeltas={paymentCashDeltas} nativeTrodain={nativeTrodain || projectTrodain}
+              cashDeltas={paymentCashDeltas} dividendDeltas={paymentDividendDeltas} nativeTrodain={nativeTrodain || projectTrodain}
               projectVariant={projectTrodain ? shopDesign.variant : undefined} />}
           <section className="game-layout">
             <BoardPanel native={nativeTrodain} onViewBoard={keyboardRequest && ["PRE_ROLL", "CHOOSE_PATH"].includes(keyboardRequest.type) ? () => setBoardOverview(true) : undefined} onNativeBoardChange={setNativeTrodain} stockOpen={Boolean(browsingBoard || stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))} onReady={() => setBoardReady(true)}
@@ -1324,7 +1249,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
                     responsePending={clientState.responsePending}
                   />
                 ))}
-              {!originalPurchaseDecision && !originalPurchaseSettlement && <SquarePanel native={nativeTrodain} square={focusSquare} state={clientState.gameState} />}
+              {!originalPurchaseDecision && !originalPurchaseSettlement && (!nativeTrodain || inspectingSquare) &&
+                <SquarePanel native={nativeTrodain} square={focusSquare} state={clientState.gameState} />}
             </aside>
             {originalPurchaseDecision ? <OriginalShopTransaction variant={shopDesign.variant} art={shopDesign.artwork}
               square={originalPurchaseDecision.square}
@@ -1357,13 +1283,13 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
               }}>Continue with {tradeChosenSquareIds.size}</button>
             </div> : undefined}
           />}
-          {/* Keep the board visible until the collected suit reaches its HUD slot. */}
-          {ventureRequest && activePresentation?.type !== "suit_collected" && (
+          {ventureRequest && !activePresentation && (
             <VentureGridOverlay
               request={ventureRequest}
+              sharedCells={clientState.gameState.venture_grid?.cells}
               responsePending={clientState.responsePending}
               onSubmit={submitResponse}
-              nativeTrodain={nativeTrodain}
+              nativeTrodain={nativeVenture}
             />
           )}
           {stockRequest && (
@@ -1391,9 +1317,10 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
         />
       )}
 
-      {activePresentation?.type === "venture_selected" && <VentureSelectionResult presentation={activePresentation} />}
+      {activePresentation?.type === "venture_selected" && <VentureSelectionResult native={nativeVenture} presentation={activePresentation} />}
       {activePresentation?.type === "venture_card_revealed" && (
-        <VentureCardReveal native={nativeTrodain}
+        <VentureCardReveal native={nativeVenture}
+          state={clientState.gameState}
           presentation={activePresentation}
           assignedPlayerId={clientState.playerId}
           onContinue={() =>
@@ -1402,6 +1329,12 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
               : dismissPresentation(activePresentation.requestId)
           }
         />
+      )}
+
+      {activePresentation?.requiresAcknowledgment &&
+        ["lucky_roll_result", "venture_card_result"].includes(activePresentation.type) && (
+        <VentureCardResult presentation={activePresentation} assignedPlayerId={clientState.playerId}
+          onContinue={() => acknowledgePresentation(activePresentation.requestId)} />
       )}
 
       {activePresentation && ["arcade_intro", "arcade_result"].includes(activePresentation.type) && (
@@ -1453,7 +1386,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
 
       {activePresentation &&
         ![
-          "venture_card_revealed", "arcade_intro", "arcade_result",
+          "venture_card_revealed", "lucky_roll_result", "venture_card_result", "arcade_intro", "arcade_result",
           "promotion_completed",
           "rent_payment",
           "stock_price_changed",
@@ -1473,7 +1406,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
         )}
 
       <DevPanel
-        open={!autoConnect && rollPhaseVisibility.tools}
+        open={!autoConnect && !migratedGameplay && rollPhaseVisibility.tools}
         onClose={() => setDevPanelOpen(false)}
         uri={uri}
         status={clientState.status}
@@ -1523,6 +1456,15 @@ function getLatestGameLog(logs: string[]): string | null {
 function StateChangeResult({ native, presentation }: { native: boolean; presentation: PresentationState }) {
   const before = presentation.before, after = presentation.after;
   if (!before || !after) return null;
+  const auction = presentation.data.auction_result as { square_id: number; winner_id: number | null; winning_bid: number; seller_id: number | null } | undefined;
+  if (auction) {
+    const shop = after.board.squares.find(item => item.id === auction.square_id);
+    const name = shopNames()?.[String(shop?.shop_base_value)] ?? `Shop #${auction.square_id}`;
+    const message = auction.winner_id === null
+      ? `No bids for ${name}. ${auction.seller_id === null ? "The shop stays unowned." : `The bank pays ${formatGold(shop?.shop_base_value)}G.`}`
+      : `${characterForPlayer(auction.winner_id)?.displayName ?? `Player ${auction.winner_id + 1}`} wins ${name} for ${formatGold(auction.winning_bid)}G!`;
+    return <div className="native-auction-result wii-message-strip" role="status"><NativeBitmapText text={message} referenceHeight={18}/></div>;
+  }
   const changed = after.players.filter((p, i) => p.ready_cash !== before.players[i]?.ready_cash
     || JSON.stringify(p.owned_stock) !== JSON.stringify(before.players[i]?.owned_stock)
     || JSON.stringify(p.owned_properties) !== JSON.stringify(before.players[i]?.owned_properties));
@@ -3069,69 +3011,6 @@ function MinimapSquareIcon({ square, x, y }: { square: SquareInfo; x: number; y:
   return null;
 }
 
-function rentMultiplier(numOwned: number, numTotal: number): number {
-  if (numOwned <= 0) {
-    return 0;
-  }
-  return RENT_MULTIPLIERS[`${numOwned}:${numTotal}`] ?? 1;
-}
-
-function countDistrictShops(state: GameState, districtId: number): number {
-  return state.board.squares.filter(
-    (square) => square.type === "SHOP" && square.property_district === districtId,
-  ).length;
-}
-
-function countOwnedDistrictShops(state: GameState, districtId: number, ownerId: number): number {
-  return state.board.squares.filter(
-    (square) =>
-      square.type === "SHOP" &&
-      square.property_district === districtId &&
-      square.property_owner === ownerId,
-  ).length;
-}
-
-function currentShopRent(state: GameState, square: SquareInfo): number {
-  if (square.property_owner === null) {
-    return square.shop_base_rent ?? 0;
-  }
-  if (
-    square.shop_base_rent === null ||
-    square.shop_base_value === null ||
-    square.shop_current_value === null ||
-    square.property_district === null
-  ) {
-    return 0;
-  }
-
-  const numTotal = countDistrictShops(state, square.property_district);
-  const numOwned = countOwnedDistrictShops(state, square.property_district, square.property_owner);
-  const multiplier = rentMultiplier(numOwned, numTotal);
-  return Math.floor(
-    (multiplier * square.shop_base_rent * (2 * square.shop_current_value - square.shop_base_value)) /
-      square.shop_base_value,
-  );
-}
-
-function remainingShopCapital(state: GameState, square: SquareInfo): number {
-  if (
-    square.property_owner === null ||
-    square.shop_base_value === null ||
-    square.shop_current_value === null ||
-    square.property_district === null
-  ) {
-    return 0;
-  }
-  const numTotal = countDistrictShops(state, square.property_district);
-  const numOwned = countOwnedDistrictShops(
-    state,
-    square.property_district,
-    square.property_owner,
-  );
-  const multiplier = MAX_CAP_MULTIPLIERS[`${numOwned}:${numTotal}`] ?? 1;
-  return Math.max(0, Math.floor(multiplier * square.shop_base_value - square.shop_current_value));
-}
-
 function rawGold(value: number | null | undefined): string {
   return formatGold(value);
 }
@@ -3865,6 +3744,7 @@ function NativeTrodainPlayerRow({
   isCurrent,
   isAssigned,
   cashDelta,
+  dividendDelta,
   project,
 }: {
   state: GameState;
@@ -3873,6 +3753,7 @@ function NativeTrodainPlayerRow({
   isCurrent: boolean;
   isAssigned: boolean;
   cashDelta: number;
+  dividendDelta: number;
 }) {
   const identity = characterForPlayer(player.player_id);
   const name = identity?.displayName ?? `Player ${player.player_id + 1}`;
@@ -3891,14 +3772,7 @@ function NativeTrodainPlayerRow({
         portraitFallback={<PlayerPortrait color={color} playerId={player.player_id} />}
         suits={suits} cash={player.ready_cash} worth={netWorth(state, player)} current={isCurrent}
         indicators={<PlayerCommissionIndicators statuses={player.statuses} />} />
-      {cashDelta !== 0 && (
-        <span
-          className={`hud-cash-delta ${cashDelta > 0 ? "is-positive" : "is-negative"}`}
-          aria-label={`Ready cash ${cashDelta > 0 ? "increases" : "decreases"} by ${formatGold(Math.abs(cashDelta))}`}
-        >
-          {cashDelta > 0 ? "+" : "−"}{formatGold(Math.abs(cashDelta))}<small>G</small>
-        </span>
-      )}
+      <HudPaymentBubbles cash={cashDelta} dividend={dividendDelta} />
       {!player.bankrupt && netWorth(state, player) >= state.board.target_networth && (
         <span className="hud-bank-ready" title="Target reached. Return to the bank to win.">★ Bank to win</span>
       )}
@@ -3906,10 +3780,25 @@ function NativeTrodainPlayerRow({
   );
 }
 
+function HudPaymentBubbles({ cash, dividend }: { cash: number; dividend: number }) {
+  if (!cash && !dividend) return null;
+  return <div className="hud-payment-bubbles">
+    {cash !== 0 && <span className={`hud-cash-delta ${cash > 0 ? "is-positive" : "is-negative"}`}
+      aria-label={`Ready cash ${cash > 0 ? "increases" : "decreases"} by ${formatGold(Math.abs(cash))}`}>
+      {cash > 0 ? "+" : "−"}{formatGold(Math.abs(cash))}<small>G</small>
+    </span>}
+    {dividend > 0 && <span className="hud-cash-delta hud-dividend-delta is-positive"
+      aria-label={`Dividend payout: +${formatGold(dividend)} gold`}>
+      +{formatGold(dividend)}<small>G</small>
+    </span>}
+  </div>;
+}
+
 function PlayerHud({
   state,
   assignedPlayerId,
   cashDeltas,
+  dividendDeltas,
   nativeTrodain,
   projectVariant,
 }: {
@@ -3917,6 +3806,7 @@ function PlayerHud({
   assignedPlayerId: number | null;
   projectVariant?: ShopUiVariant;
   cashDeltas: ReadonlyMap<number, number> | null;
+  dividendDeltas: ReadonlyMap<number, number> | null;
   nativeTrodain: boolean;
 }) {
   if (!state) {
@@ -3936,6 +3826,7 @@ function PlayerHud({
         const isCurrent = state.players[state.current_player_index]?.player_id === player.player_id;
         const isAssigned = assignedPlayerId === player.player_id;
         const cashDelta = cashDeltas?.get(player.player_id) ?? 0;
+        const dividendDelta = dividendDeltas?.get(player.player_id) ?? 0;
         if (nativeTrodain) {
           return (
             <NativeTrodainPlayerRow
@@ -3945,6 +3836,7 @@ function PlayerHud({
               isCurrent={isCurrent}
               isAssigned={isAssigned}
               cashDelta={cashDelta}
+              dividendDelta={dividendDelta}
               project={Boolean(projectVariant)}
             />
           );
@@ -3962,14 +3854,7 @@ function PlayerHud({
             } as CSSProperties}
           >
             {!player.bankrupt && netWorth(state, player) >= state.board.target_networth && <span className="hud-bank-ready" title="Target reached. Return to the bank to win.">★ Bank to win</span>}
-            {cashDelta !== 0 && (
-              <span
-                className={`hud-cash-delta ${cashDelta > 0 ? "is-positive" : "is-negative"}`}
-                aria-label={`Ready cash ${cashDelta > 0 ? "increases" : "decreases"} by ${formatGold(Math.abs(cashDelta))}`}
-              >
-                {cashDelta > 0 ? "+" : "−"}{formatGold(Math.abs(cashDelta))}
-              </span>
-            )}
+            <HudPaymentBubbles cash={cashDelta} dividend={dividendDelta} />
             <div className="hud-player-title" aria-label={`${nativeIdentity?.displayName ?? `Player ${player.player_id + 1}`}, Player ${player.player_id + 1}${isAssigned ? ", you" : ""}`}>
               <PlayerPortrait color={getPlayerColor(player.player_id)} playerId={player.player_id} />
               <div>
@@ -4331,16 +4216,18 @@ function LiquidationShopWidget({
 
 function VentureGridOverlay({
   request,
+  sharedCells,
   responsePending,
   onSubmit,
   nativeTrodain,
 }: {
   request: InputRequest;
+  sharedCells: unknown;
   responsePending: boolean;
-  onSubmit: (value: unknown) => void;
+  onSubmit: (value: unknown) => boolean;
   nativeTrodain: boolean;
 }) {
-  const cells = useMemo(() => getVentureCells(request), [request]);
+  const cells = useMemo(() => getVentureCells(request, sharedCells), [request, sharedCells]);
   const [cursor, setCursor] = useState<VentureCursor>(() => findFirstUnclaimedVentureCell(cells));
   const [usingKeyboardNavigation, setUsingKeyboardNavigation] = useState(false);
   const submittedRef = useRef(false);
@@ -4351,7 +4238,7 @@ function VentureGridOverlay({
     setUsingKeyboardNavigation(false);
     submittedRef.current = false;
     window.requestAnimationFrame(() => overlayRef.current?.focus());
-  }, [cells]);
+  }, [request, cells]);
 
   const selectedOwner = cells[cursor[0]]?.[cursor[1]];
   const canClaim = selectedOwner === null && !responsePending && !submittedRef.current;
@@ -4368,9 +4255,10 @@ function VentureGridOverlay({
     cells.forEach((row) => row.forEach((owner) => owner !== null && ids.add(owner)));
     return [...ids].sort((left, right) => left - right);
   }, [cells, request.player_id]);
-  const columnCount = Math.max(1, ...cells.map((row) => row.length));
+
 
   function selectCell(row: number, col: number) {
+    if (cursor[0] !== row || cursor[1] !== col) playGameSound("venture-cursor");
     setUsingKeyboardNavigation(false);
     setCursor([row, col]);
   }
@@ -4381,12 +4269,12 @@ function VentureGridOverlay({
     }
     submittedRef.current = true;
     setCursor([row, col]);
-    onSubmit([row, col]);
+    if (!onSubmit([row, col])) submittedRef.current = false;
   }
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) {
+      if (isGameplayHotkeySuppressed() || event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) {
         return;
       }
 
@@ -4413,12 +4301,14 @@ function VentureGridOverlay({
           document.activeElement.blur();
         }
         const [rowDelta, colDelta] = movement[key];
-        setCursor(([row, col]) => {
-          const nextRow = Math.max(0, Math.min(cells.length - 1, row + rowDelta));
-          const nextRowWidth = cells[nextRow]?.length ?? 0;
-          const nextCol = Math.max(0, Math.min(nextRowWidth - 1, col + colDelta));
-          return nextRowWidth > 0 ? [nextRow, nextCol] : [row, col];
-        });
+        const [row, col] = cursor;
+        const nextRow = Math.max(0, Math.min(cells.length - 1, row + rowDelta));
+        const nextRowWidth = cells[nextRow]?.length ?? 0;
+        const nextCol = Math.max(0, Math.min(nextRowWidth - 1, col + colDelta));
+        if (nextRowWidth > 0 && (nextRow !== row || nextCol !== col)) {
+          playGameSound("venture-cursor");
+          setCursor([nextRow, nextCol]);
+        }
         return;
       }
 
@@ -4441,9 +4331,6 @@ function VentureGridOverlay({
       aria-modal="true"
       aria-labelledby="venture-grid-title"
       data-source-layout={nativeTrodain ? "ui_game_043.brlyt" : undefined}
-      style={nativeTrodain && nativeVentureGridFrame()
-        ? { "--native-venture-grid-frame": `url("${nativeVentureGridFrame()}")` } as CSSProperties
-        : undefined}
       tabIndex={-1}
     >
       <header className="venture-grid-header">
@@ -4454,15 +4341,15 @@ function VentureGridOverlay({
           </h2>
         </div>
         <span className="venture-grid-available">{availableCount} open</span>
+        {nativeTrodain && linePreview.bonus > 0 && (
+          <span className="venture-native-line-preview" role="status">Line bonus: {formatGold(linePreview.bonus)}</span>
+        )}
       </header>
       <div className="venture-grid-shell">
-        <div className="venture-grid-panel">
-
-
+        <VentureGridFrame native={nativeTrodain}>
           {cells.length > 0 ? (
             <div
               className="venture-grid-board"
-              style={{ "--venture-grid-size": columnCount, "--venture-grid-rows": cells.length } as CSSProperties}
               role="grid"
               aria-label="Shared venture grid"
               onPointerMove={() => setUsingKeyboardNavigation(false)}
@@ -4482,7 +4369,7 @@ function VentureGridOverlay({
                   const style =
                     owner === null
                       ? undefined
-                      : ({ "--venture-owner-color": getPlayerColor(owner) } as CSSProperties);
+                      : ({ "--venture-owner-color": ventureOwnerColor(owner, nativeTrodain) } as CSSProperties);
 
                   return (
                     <button
@@ -4492,15 +4379,19 @@ function VentureGridOverlay({
                       style={style}
                       role="gridcell"
                       aria-selected={selected}
+                      data-owner={owner ?? undefined}
                       aria-label={`${coordinate}, ${owner === null ? "unclaimed" : `claimed by Player ${owner}`}`}
                       onClick={() => selectCell(rowIndex, colIndex)}
+                      onPointerUp={(event) => {
+                        if (nativeTrodain && selected && event.pointerType === "touch") claimCell(rowIndex, colIndex);
+                      }}
                       onDoubleClick={(event) => {
                         event.preventDefault();
                         claimCell(rowIndex, colIndex);
                       }}
                     >
                       <span className="venture-cell-coordinate">{coordinate}</span>
-                      <VentureBack small/><span className="venture-cell-owner">{owner === null ? "" : `P${owner}`}</span>
+                      <VentureBack native={nativeTrodain} /><span className="venture-cell-owner">{owner === null ? "" : `P${owner}`}</span>
                     </button>
                   );
                 }),
@@ -4509,9 +4400,9 @@ function VentureGridOverlay({
           ) : (
             <p className="venture-grid-empty">No Venture Grid data was provided.</p>
           )}
-        </div>
+        </VentureGridFrame>
 
-        <aside className="venture-grid-sidebar" aria-label="Venture selection details">
+        {!nativeTrodain && <aside className="venture-grid-sidebar" aria-label="Venture selection details">
           <div className="venture-selection-card">
             <span>Selected</span>
             <strong>{ventureCoordinateLabel(cursor[0], cursor[1])}</strong>
@@ -4545,12 +4436,12 @@ function VentureGridOverlay({
           <div className="venture-grid-legend" aria-label="Player colors">
             {playerIds.map((playerId) => (
               <span key={playerId}>
-                <i style={{ background: getPlayerColor(playerId) }} />
+                <i style={{ background: ventureOwnerColor(playerId, nativeTrodain) }} />
                 Player {playerId}{playerId === request.player_id ? " (you)" : ""}
               </span>
             ))}
           </div>
-        </aside>
+        </aside>}
       </div>
     </section>
   );
@@ -5069,7 +4960,6 @@ function GenericPresentation({
 }) {
   const isOwner = !presentation.requiresAcknowledgment || presentation.playerId === assignedPlayerId;
   const canContinue = isOwner && !presentation.acknowledgmentPending && presentation.canContinue !== false;
-  const luckyRoll = presentation.type === "lucky_roll_result";
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -5090,27 +4980,17 @@ function GenericPresentation({
     <div className={`venture-card-reveal ${presentation.type === "board_layout_changed" ? "layout-change-presentation" : ""}`} role="dialog" aria-modal="true" aria-labelledby="presentation-title">
       <button
         type="button"
-        className={`venture-card ${luckyRoll ? "lucky-roll-result" : ""}`}
+        className="venture-card"
         autoFocus={isOwner}
         disabled={!canContinue}
         onClick={onContinue}
-        aria-label={isOwner ? luckyRoll ? "Continue from Lucky Roll winnings" : "Continue from board change" : undefined}
+        aria-label={isOwner ? "Continue" : undefined}
       >
-        <span className="venture-card-kicker">{luckyRoll ? "Venture Card · Result" : "Game Event"}</span>
-        <strong id="presentation-title">{luckyRoll ? "Lucky Roll!" : presentation.type === "board_layout_changed" ? "Switch!" : readableType(presentation.type)}</strong>
+        <span className="venture-card-kicker">Game Event</span>
+        <strong id="presentation-title">{presentation.type === "board_layout_changed" ? "Switch!" : readableType(presentation.type)}</strong>
         {presentation.type === "board_layout_changed" && <>
           <span>{String(presentation.data.name ?? "Switch")}</span>
           <span>{String(presentation.data.message ?? "The board layout has changed.")}</span>
-        </>}
-        {luckyRoll && <>
-          <span className="lucky-roll-player">
-            <PlayerPortrait color={getPlayerColor(presentation.playerId)} playerId={presentation.playerId} />
-            <span>Player {presentation.playerId} receives</span>
-          </span>
-          <span className="lucky-roll-amount">+{formatGold(Number(presentation.data.amount ?? 0))}</span>
-          <span className="lucky-roll-calculation">
-            Rolled {String(presentation.data.value ?? "?")} × {formatGold(Number(presentation.data.multiplier ?? 40))}
-          </span>
         </>}
         <small>
           {presentation.acknowledgmentPending
@@ -5136,11 +5016,6 @@ function LegacyRentPaymentOverlay({
   onContinue: () => void;
 }) {
   const payment = rentPaymentFacts(presentation.data, presentation.playerId);
-  const dividendByPlayer = new Map(
-    payment.dividends.map((payout) => [payout.playerId, payout.amount]),
-  );
-  const hasDividends = payment.dividends.length > 0;
-  const players = state?.players ?? [];
   const isOwner = !presentation.requiresAcknowledgment || presentation.playerId === assignedPlayerId;
   const canContinue = isOwner && !presentation.acknowledgmentPending && presentation.canContinue !== false;
   const districtName =
@@ -5190,31 +5065,6 @@ function LegacyRentPaymentOverlay({
           <strong className="payment-amount">{formatGold(payment.rentAmount)}</strong>
           <span className="payment-context">Shop payment · Square #{payment.squareId}</span>
         </div>
-
-        {hasDividends && (
-          <section className={`payment-dividends ${presentation.coordinated && (presentation.elapsed ?? 0) < PACING.dividends ? "pacing-unrevealed" : ""}`} aria-labelledby="payment-dividend-title">
-            <header>
-              <span>Stock dividends</span>
-              <h3 id="payment-dividend-title">{districtName}</h3>
-            </header>
-            <div className="payment-dividend-grid">
-              {players.map((player) => {
-                const amount = dividendByPlayer.get(player.player_id) ?? 0;
-                return (
-                  <article
-                    key={player.player_id}
-                    className={amount > 0 ? "has-payout" : ""}
-                    style={{ "--payment-player-color": getPlayerColor(player.player_id) } as CSSProperties}
-                  >
-                    <PlayerPortrait color={getPlayerColor(player.player_id)} playerId={player.player_id} />
-                    <span>Player {player.player_id}</span>
-                    <strong>{amount > 0 ? "+" : ""}{formatGold(amount)}</strong>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         <button
           type="button"
@@ -6612,10 +6462,9 @@ function OfferResponseWidget({
 
           Accept
         </button>
-        <button type="button" className="secondary" onClick={() => onSubmit("counter")}>
-
-          Counter
-        </button>
+        {(request.data.offer as Record<string, unknown> | undefined)?.final_offer !== true && (
+          <button type="button" className="secondary" onClick={() => onSubmit("counter")}>Counter</button>
+        )}
         <button type="button" className="secondary offer-reject" onClick={() => onSubmit("reject")}>
 
           Reject
@@ -6789,8 +6638,14 @@ function PromptPanel({
 
   const amountNumber = Math.max(0, Math.floor(Number(amount) || 0));
 
-  if (nativeTrodain && request?.type === "AUCTION_BID") {
-    return <NativeAuctionBid key={`${request.player_id}:${request.data.square_id}:${request.data.min_bid}`}
+  if (nativeTrodain && request?.type === "COUNTER_PRICE") {
+    return <NativeCounterOffer request={request} state={state} responsePending={responsePending} onSubmit={onSubmit}/>;
+  }
+  if (nativeTrodain && request?.type === "ACCEPT_OFFER") {
+    return <NativeOfferResponse request={request} state={state} responsePending={responsePending} onSubmit={onSubmit}/>;
+  }
+  if ((nativeTrodain || request?.data.observing) && request?.type === "AUCTION_BID") {
+    return <NativeAuctionBid key={String(request.data.square_id)}
       request={request} state={state} pending={responsePending} submit={onSubmit}/>;
   }
   if (nativeTrodain && request && ["VACANT_PLOT_TYPE", "RENOVATE", "SCRIPT_DECISION"].includes(request.type)) {

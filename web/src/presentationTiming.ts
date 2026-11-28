@@ -12,7 +12,7 @@ export const NATIVE_TRODAIN_STEP_MS = 8 * 1000 / 60;
 
 /** An ordinary purchase transfers one previously unowned shop to the active player. */
 export function purchasedShop(beat: PresentationState | null | undefined) {
-  if (beat?.type !== "state_changed" || !beat.before || !beat.after) return null;
+  if (beat?.type !== "state_changed" || beat.data.auction_result || !beat.before || !beat.after) return null;
   const old = beat.before.players.find(p => p.player_id === beat.playerId);
   const buyer = beat.after.players.find(p => p.player_id === beat.playerId);
   if (!old || !buyer || buyer.ready_cash >= old.ready_cash ||

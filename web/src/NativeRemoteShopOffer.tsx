@@ -1,6 +1,7 @@
+import { CommerceStage } from "./CommerceStage";
 import type { FormEvent, ReactNode } from "react";
 import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
-import { FinanceCanvas, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
+import { nativeFrameStyle } from "./FortuneStreetFinanceFrame";
 import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import { NativeBitmapText } from "./NativeBitmapText";
 import type { NegotiationPlayerChoice } from "./shopNegotiation";
@@ -21,7 +22,7 @@ export function NativeRemotePartner({ targets, pending, playerName, gold, detail
   onBack: () => void;
   onCancel: () => void;
 }) {
-  return <FinanceCanvas className="native-remote-overlay" layout="ui_game_031_scene.brlyt" label="Choose a buyer">
+  return <CommerceStage className="native-remote-overlay" layout="ui_game_031_scene.brlyt" label="Choose a buyer">
     <section className="native-remote-window sell-shop-widget native-finance-frame" style={nativeFrameStyle(13)} role="region" aria-label="Choose a buyer">
       <h2><NativeBitmapText text="Sell this shop to whom?" size={17} /></h2>
       <div className="native-remote-seats">
@@ -39,7 +40,7 @@ export function NativeRemotePartner({ targets, pending, playerName, gold, detail
         <button type="button" disabled={pending} onClick={onCancel}>Cancel</button>
       </div>
     </section>
-  </FinanceCanvas>;
+  </CommerceStage>;
 }
 
 export function NativeRemoteAmount({ mode, pending, amount, summary, onAmount, onMatch, onBack, onCancel, onSubmit }: {
@@ -56,7 +57,7 @@ export function NativeRemoteAmount({ mode, pending, amount, summary, onAmount, o
   const number = Number(amount);
   const normalized = Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
   const label = mode === "sell" ? "Sale price" : "Purchase price";
-  return <FinanceCanvas className="native-remote-overlay" layout="ui_game_010.brlyt" label={label}>
+  return <CommerceStage className="native-remote-overlay" layout="ui_game_010.brlyt" label={label}>
     <form className={`native-remote-window native-remote-amount ${mode === "sell" ? "sell-shop-widget" : "shop-negotiation-widget"} is-amount native-finance-frame`} style={nativeFrameStyle(13)}
       aria-busy={pending} onSubmit={onSubmit}>
       <h2><NativeBitmapText text={mode === "sell" ? "Sell this shop for how much?" : "Buy this shop for how much?"} size={17} /></h2>
@@ -81,5 +82,5 @@ export function NativeRemoteAmount({ mode, pending, amount, summary, onAmount, o
         <button type="button" disabled={pending} onClick={onCancel}>Cancel</button>
       </div>
     </form>
-  </FinanceCanvas>;
+  </CommerceStage>;
 }

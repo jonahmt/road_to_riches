@@ -9,6 +9,7 @@ from road_to_riches.events.game_events import PayRentEvent
 from road_to_riches.models.game_state import GameState
 from road_to_riches.models.player_state import PlayerState
 from road_to_riches.models.serialize import game_state_to_dict
+from road_to_riches.models.venture_grid import VentureGrid
 from road_to_riches.server.presentation_pacer import PresentationPacer, state_beat
 
 
@@ -162,3 +163,16 @@ def test_tile_rotation_and_path_bookkeeping_do_not_add_foreground_pauses():
     assert state_beat(before, after) is None
     after["players"][0]["ready_cash"] -= 100
     assert state_beat(before, after)[0] == "state_changed"
+
+
+def test_grid_beats_only_present_new_claims():
+    game = state()
+    before = game_state_to_dict(game)
+    grid = game.venture_grid = VentureGrid()
+    empty = game_state_to_dict(game)
+
+    assert state_beat(before, empty) is None
+    grid.claim(2, 1, 0)
+    occupied = game_state_to_dict(game)
+    assert state_beat(empty, occupied) == ("venture_selected", {"player_id": 0, "row": 2, "col": 1})
+    assert state_beat(occupied, empty) is None

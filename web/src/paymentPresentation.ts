@@ -53,7 +53,10 @@ export function rentPaymentFacts(
   };
 }
 
-export function rentPaymentCashDeltas(payment: RentPaymentFacts): PlayerCashDelta[] {
+export function rentPaymentCashDeltas(
+  payment: RentPaymentFacts,
+  { includeDividends = true }: { includeDividends?: boolean } = {},
+): PlayerCashDelta[] {
   const deltas = new Map<number, number>();
   const add = (playerId: number, amount: number) => {
     if (playerId < 0 || amount === 0) {
@@ -64,7 +67,7 @@ export function rentPaymentCashDeltas(payment: RentPaymentFacts): PlayerCashDelt
 
   add(payment.payerId, -payment.rentAmount);
   add(payment.ownerId, payment.rentAmount);
-  payment.dividends.forEach((payout) => add(payout.playerId, payout.amount));
+  if (includeDividends) payment.dividends.forEach((payout) => add(payout.playerId, payout.amount));
 
   return [...deltas.entries()]
     .filter(([, amount]) => amount !== 0)

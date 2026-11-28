@@ -149,8 +149,6 @@
 .app-shell.theme-tabletop .venture-card-description { color: #304856; font-size: 22px; line-height: 1.5; }
 .app-shell.theme-tabletop .venture-card small { color: #435763; font-size: 14px; opacity: 1; }
 .venture-card-emblem { font-size: 54px; color: #efb32d; line-height: 1; text-shadow: 0 2px 0 #8d6115; }
-.app-shell.theme-tabletop .lucky-roll-player, .app-shell.theme-tabletop .lucky-roll-calculation { color: #3f5869; font-size: 21px; }
-.app-shell.theme-tabletop .lucky-roll-amount { color: #ffe668; font-size: 80px; -webkit-text-stroke: 2px #503b13; paint-order: stroke fill; }
 .app-shell.theme-tabletop .promotion-overlay { background: radial-gradient(ellipse at center,#fce19544,#061728aa); backdrop-filter: none; }
 .app-shell.theme-tabletop .promotion-ceremony { border-width: 4px; }
 .app-shell.theme-tabletop .promotion-salary-card :is(dt,dd) { font-size: 17px; }

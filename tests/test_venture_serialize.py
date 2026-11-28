@@ -100,3 +100,22 @@ class TestVentureGridSerialization:
         d = game_state_to_dict(state)
         restored = game_state_from_dict(d)
         assert restored.venture_grid is None
+
+
+    def test_legacy_partial_grid_keeps_valid_claims(self):
+        data = game_state_to_dict(_minimal_state())
+        data["venture_grid"] = {"cells": [[0, None, 1], [], [False, 2]]}
+        restored = game_state_from_dict(data)
+        grid = restored.venture_grid
+
+        assert grid is not None
+        assert len(grid.cells) == 8 and all(len(row) == 8 for row in grid.cells)
+        assert grid.cells[0][:4] == [0, None, 1, None]
+        assert grid.cells[1] == [None] * 8
+        assert grid.cells[2][:2] == [None, 2]
+
+    def test_wire_snapshot_does_not_change_when_next_card_is_claimed(self):
+        grid = VentureGrid()
+        data = game_state_to_dict(_minimal_state(venture_grid=grid))
+        grid.claim(0, 0, 0)
+        assert data["venture_grid"]["cells"][0][0] is None
