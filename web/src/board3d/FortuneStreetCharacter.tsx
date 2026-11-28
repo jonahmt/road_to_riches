@@ -4,7 +4,7 @@ import { AnimationMixer, Group, LoopOnce, LoopRepeat, Object3D, type AnimationAc
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { playbackSpeed as matchPlaybackSpeed } from "../playback";
-import { diceSpinningAction } from "./characterAnimation";
+import { chooseCharacterAction } from "./characterAnimation";
 import { TextureReadinessContext } from "./textures";
 import {
   CASTLE_TRODAIN_CHARACTER_ROSTER,
@@ -42,7 +42,7 @@ export type FortuneStreetCharacterProps = {
   roster?: readonly FortuneStreetSeat[];
 };
 
-export type FortuneStreetCharacterAction = "waiting" | "dice_throw" | "dice_spinning" | "dice_rolled" | "celebrate";
+export type FortuneStreetCharacterAction = "waiting" | "dice_spinning" | "dice_rolled" | "celebrate";
 
 /** Optional native skinned actor. A fallback supplied by the caller stays visible until its GLB loads. */
 export function FortuneStreetCharacter({ playerId, stride, action, reduced, fallback = null, roster = defaultRoster }: FortuneStreetCharacterProps) {
@@ -118,8 +118,8 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
         .filter((clip): clip is typeof gltf.animations[number] => !!clip);
       const eventClips: Array<[FortuneStreetCharacterAction, string | undefined]> = [
         ["waiting", character.waitClip],
-        ["dice_throw", character.diceThrowClip],
-        ["dice_spinning", character.diceSpinningClip],
+        // Last frame of the windup matches frame zero of the release on each original rig.
+        ["dice_spinning", character.diceThrowClip ?? character.diceSpinningClip],
         ["dice_rolled", character.diceRolledClip],
         ["celebrate", character.celebrateClip],
       ];
@@ -127,7 +127,7 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
       for (const [type, name] of eventClips) {
         const clip = name ? gltf.animations.find((candidate) => candidate.name === name) : undefined;
         if (clip) eventActionsByType[type] = configure(animationMixer.clipAction(clip),
-          type === "dice_throw" || type === "dice_rolled" || type === "celebrate");
+          type === "dice_spinning" || type === "dice_rolled" || type === "celebrate");
       }
       idleAction.current = idle ? configure(animationMixer.clipAction(idle)) : null;
       runActions.current = runs.map((clip) => configure(animationMixer.clipAction(clip)));
@@ -136,7 +136,7 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
       runStep.current = -1;
       mixer.current = animationMixer;
       if (!headUrl) { setIsLoaded(true); releaseTicket(); }
-      chooseAction(stride?.current ?? -1, reducedMotion.current, idleAction.current,
+      chooseCharacterAction(stride?.current ?? -1, reducedMotion.current, idleAction.current,
         runActions.current[0] ?? null, runActions.current, undefined,
         Object.values(eventActions.current).filter((candidate): candidate is AnimationAction => !!candidate));
     }, undefined, () => {
@@ -168,15 +168,9 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
     const runIndex = runStep.current >= 0 ? runStep.current % Math.max(1, runActions.current.length) : 0;
     const runAction = runActions.current[runIndex] ?? null;
     let eventAction = action ? eventActions.current[action] : undefined;
-    if (action === "dice_spinning") {
-      eventAction = diceSpinningAction(
-        eventActions.current.dice_throw,
-        eventActions.current.dice_spinning,
-      );
-    }
     if (action === "waiting" && currentStride >= 0) eventAction = undefined;
     const specialActions = Object.values(eventActions.current).filter((candidate): candidate is AnimationAction => !!candidate);
-    chooseAction(currentStride, reducedMotion.current, idleAction.current, runAction,
+    chooseCharacterAction(currentStride, reducedMotion.current, idleAction.current, runAction,
       runActions.current, eventAction, specialActions);
     if (!reducedMotion.current) activeMixer.update(delta * matchPlaybackSpeed());
   });
@@ -194,32 +188,6 @@ function configure(action: AnimationAction, once = false) {
   action.enabled = true;
   action.setEffectiveWeight(0);
   return action;
-}
-
-function chooseAction(
-  stride: number,
-  reduced: boolean,
-  idle: AnimationAction | null,
-  run: AnimationAction | null,
-  allRuns: AnimationAction[] = [run].filter((action): action is AnimationAction => !!action),
-  special?: AnimationAction,
-  allSpecial: AnimationAction[] = [],
-) {
-  if (reduced) {
-    idle?.stop();
-    allRuns.forEach((action) => action.stop());
-    allSpecial.forEach((action) => action.stop());
-    return;
-  }
-  const shouldRun = stride >= 0 && run;
-  const next = special ?? (shouldRun ? run : idle ?? run);
-  if (next && !next.isRunning() && !(next.clampWhenFinished && next.paused)) {
-    next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
-  }
-  if (next) next.setEffectiveTimeScale(1);
-  if (idle && idle !== next) idle.stop();
-  for (const action of allRuns) if (action !== next) action.stop();
-  for (const action of allSpecial) if (action !== next) action.stop();
 }
 
 function findBone(root: Object3D, name: string): Object3D | null {

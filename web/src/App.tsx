@@ -619,7 +619,7 @@ function App() {
   const {
     clientState,
     presentationMotion,
-    playback, changePlaybackSpeed, claimLocalPlayers,
+    playback, togglePlaybackSpeed, claimLocalPlayers,
     connect,
     disconnect,
     submitResponse,
@@ -978,6 +978,8 @@ function App() {
       data-stock-open={Boolean(stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))}
       data-board-ready={boardReady}
       data-native-ui={nativeTrodain || undefined}
+      data-local-playback={playback.local && clientState.status === "connected" && clientState.gameState !== null
+        && clientState.gameOverWinner === undefined && !reporterOpen && !devPanelOpen || undefined}
       data-match-controls={matchControls || undefined}
       data-browsing-board={browsingBoard || undefined}
       data-tools-open={devPanelOpen}
@@ -988,17 +990,14 @@ function App() {
       data-pacing-id={activePresentation?.requestId}
       className={`app-shell theme-tabletop layout-immersive ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""} ${squareSelection ? "is-square-picking" : ""}`}
     >
-      <UiKeyboardNavigation />
+      <UiKeyboardNavigation onToggleSpeed={togglePlaybackSpeed} />
       {nativeTrodain && <button className="native-match-options" type="button" aria-label="Match controls"
         aria-expanded={matchControls} title="Match controls" onClick={() => setMatchControls(open => !open)}>•••</button>}
       {browsingBoard && <div className="native-view-back" role="dialog" aria-modal="true" aria-label="View board">
         <button type="button" data-ui-back data-ui-confirm onClick={() => setBoardOverview(false)}>Back</button>
       </div>}
-      {clientState.status === "connected" && (playback.local || playback.canClaimAll) && <div className="local-playback-controls">
-        {playback.local && <label>Game speed <select aria-label="Game speed" value={playback.speed} onChange={event => changePlaybackSpeed(Number(event.target.value))}>
-          <option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option>
-        </select></label>}
-        {playback.canClaimAll && <button onClick={claimLocalPlayers}>Play all human seats here</button>}
+      {clientState.status === "connected" && playback.canClaimAll && <div className="local-playback-controls">
+        <button onClick={claimLocalPlayers}>Play all human seats here</button>
       </div>}
       {activePresentation?.type === "dice_spinning" && <DiceSpin native={nativeTrodain} presentation={activePresentation} owner={activePresentation.playerId === clientState.playerId} onThrow={() => acknowledgePresentation(activePresentation.requestId)} /> }
       {clientState.gameState && !boardReady && <div className="board-loading" role="status">Preparing the board…</div>}
@@ -2506,16 +2505,7 @@ function NativeDieSparkles() {
 function DiceSpin({ presentation, owner, native, onThrow }: { native: boolean; presentation: PresentationState; owner: boolean; onThrow: () => void }) {
   const [startedAt] = useState(playbackNow);
   const enabled = owner && presentation.canContinue !== false && !presentation.acknowledgmentPending;
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (isGameplayHotkeySuppressed() || !["Enter", " "].includes(event.key)) return;
-      event.preventDefault(); event.stopImmediatePropagation();
-      if (enabled && !event.repeat) onThrow();
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [enabled, onThrow]);
-  return <div className={`dice-spin-overlay ${native ? "native-dice-prompt" : ""}`} role="dialog" aria-label="Throw the die">
+  return <div className={`dice-spin-overlay ${native ? "native-dice-prompt" : ""}`} role="dialog" aria-modal="true" aria-label="Throw the die">
     <div className="dice-spin-cube"><Suspense fallback={<span>🎲</span>}>
       <PhysicalDie native={native} value={1} rolling spinning startedAt={startedAt} fallback={<span>🎲</span>} />
     </Suspense>{native && <NativeDieSparkles />}</div>

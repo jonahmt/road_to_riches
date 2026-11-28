@@ -745,10 +745,16 @@ function PlayerPiece({ player, active, position, scale, native, nativeTiming, ba
       new Vector3(0, (1.2 + (figure.current?.position.y ?? 0)) * group.current.scale.y, 0)), camera, size);
   });
   const fallback = <PlayerFigure playerId={player.player_id} color={color} reduced={reduced} stride={stride} />;
-  const nativeAction = (presentation.beat?.type === "dice_spinning" || presentation.beat?.type === "dice_rolled")
-    && presentation.beat.playerId === player.player_id
-    ? presentation.beat.type
-    : !active ? "waiting" : undefined;
+  const beat = presentation.beat;
+  const diceAction = beat?.playerId === player.player_id &&
+    (beat.type === "dice_spinning" || beat.type === "dice_rolled") ? beat.type : undefined;
+  const waitingForDieResult = useRef(false);
+  useLayoutEffect(() => {
+    if (beat || !active) waitingForDieResult.current = diceAction === "dice_spinning";
+  }, [beat?.requestId, diceAction, active]);
+  // Keep the hand raised during the network gap between acknowledgement and the result.
+  const nativeAction = diceAction ?? (!beat && active && waitingForDieResult.current
+    ? "dice_spinning" : !active ? "waiting" : undefined);
   return <group ref={group} position={initialPosition.current} scale={initialScale.current}>
     {!native && <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
       <cylinderGeometry args={[baseRadius * 0.9, baseRadius, 0.22, 24]} /><meshStandardMaterial color={active ? "#fff4ce" : color} metalness={0.25} roughness={0.4} />

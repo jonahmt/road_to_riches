@@ -24,7 +24,7 @@ function controls(scope: HTMLElement): UiControl[] {
 }
 
 /** One early capture listener arbitrates menu input before individual game shortcuts. */
-export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: string) => void): () => void {
+export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: string) => void, onToggleSpeed: () => void): () => void {
   let selected: UiControl | null = null;
   let selectedScope: HTMLElement | null = null;
   let browsingField: UiControl | null = null;
@@ -65,15 +65,16 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
     selectedScope = current;
     if (element) remembered.set(current, element);
     if (!keyboard) { onHelp(''); return; }
-    onHelp(spatialOwns(current) ? 'WASD / arrows: board selection · Tab: buttons'
+    const tabHelp = root.hasAttribute('data-local-playback') ? 'Tab: 1× / 2× · Shift+Tab: controls' : 'Tab: next control';
+    onHelp(spatialOwns(current) ? `WASD / arrows: board selection · ${tabHelp}`
       : element && textField(element) ? browsingField === element
-        ? 'WASD / arrows: choose · Enter: edit text · Tab: next control'
+        ? `WASD / arrows: choose · Enter: edit text · ${tabHelp}`
         : 'Type to edit · Esc: return to menu navigation'
       : element instanceof HTMLInputElement && ['number', 'range'].includes(element.type)
         ? 'A/D or ←/→: amount · W/S or ↑/↓: choose control · Enter: confirm'
       : element instanceof HTMLSelectElement
         ? 'A/D or ←/→: option · W/S or ↑/↓: choose control'
-      : 'WASD / arrows: choose · Enter / Space: confirm · Tab: next control');
+      : `WASD / arrows: choose · Enter / Space: confirm · ${tabHelp}`);
   }
   function refresh() {
     const current = scope();
@@ -110,6 +111,13 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
     }
     const current = scope();
     const active = isUiControl(document.activeElement) ? document.activeElement : null;
+    if (key === 'tab' && !event.shiftKey && root.hasAttribute('data-local-playback') &&
+        !(active && current.contains(active) && textField(active) && browsingField !== active)) {
+      consume(event);
+      if (!event.repeat && !held.has(key)) onToggleSpeed();
+      held.add(key);
+      return;
+    }
     if (confirm) {
       const repeated = event.repeat || held.has(key);
       held.add(key);
@@ -121,7 +129,7 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
       if (event.repeat && directionScope !== stamp) { consume(event); return; }
       directionScope = stamp;
     }
-    if (active && textField(active) && browsingField !== active) {
+    if (active && current.contains(active) && textField(active) && browsingField !== active) {
       if (key === 'escape') {
         consume(event); keyboard = true; browsingField = active; mark(active, current);
       }

@@ -19,7 +19,7 @@ export function beatTiming(beat: PresentationState, nativeBoard = false) {
     case "piece_moved": return { reveal: (nativeBoard ? NATIVE_TRODAIN_STEP_MS : PACING.step)
       + (beat.data.remaining === 0 ? PACING.arrival : 0), human: 0, auto: 0, exit: 0, motion: ["piece", "camera"] };
     case "turn_started": return { reveal: PACING.turn, human: 0, auto: 0, exit: 120, motion: ["camera"] };
-    case "dice_spinning": return { reveal: 180, human: 0, auto: 800, exit: 0, motion: [] };
+    case "dice_spinning": return { reveal: nativeBoard ? 16 * 1000 / 60 : 180, human: 0, auto: 800, exit: 0, motion: [] };
     case "dice_rolled": return { reveal: PACING.dieTumble + PACING.dieRead + PACING.dieDock, human: 0, auto: 0, exit: 100, motion: ["dice"] };
     // Compatibility with an older experimental server: no collection delay.
     case "suit_collected": return { reveal: 0, human: 0, auto: 0, exit: 0, motion: [] };

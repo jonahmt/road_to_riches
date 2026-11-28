@@ -1,4 +1,4 @@
-import { setPlaybackSpeed } from "./playback";
+import { playbackSpeed, setPlaybackSpeed } from "./playback";
 import { readCompletedMatch, writeCompletedMatch } from "./matchResults";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -94,6 +94,8 @@ function closeSocket(socket: WebSocket | null): Promise<void> {
 
 export function useGameClient(defaultUri: string, rendererReady = true, nativeBoard = false) {
   const [playback, setPlayback] = useState({ speed: 1, local: false, canClaimAll: false });
+  // A second Tab tap may arrive before the server echoes the first speed.
+  const lastRequestedSpeed = useRef<number | null>(null);
   const controlledPlayers = useRef<number[]>([]);
   const pendingPlayer = useRef<number | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
@@ -158,10 +160,18 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
     return true;
   }, []);
 
+  const togglePlaybackSpeed = useCallback(() => {
+    const speed = (lastRequestedSpeed.current ?? playbackSpeed()) === 2 ? 1 : 2;
+    if (send({ msg: "playback_speed", speed, game_id: gameIdRef.current ?? undefined })) {
+      lastRequestedSpeed.current = speed;
+    }
+  }, [send]);
+
   const connect = useCallback(
     async (uri: string) => {
       writeCompletedMatch(null);
       controlledPlayers.current = []; pendingPlayer.current = null;
+      lastRequestedSpeed.current = null;
       setPlaybackSpeed(1); setPlayback({ speed: 1, local: false, canClaimAll: false });
       const connectionId = connectionIdRef.current + 1;
       connectionIdRef.current = connectionId;
@@ -223,6 +233,7 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
         }
         const message = decode(String(event.data));
         if (message.msg === "playback_settings") {
+          if (!message.local) lastRequestedSpeed.current = null;
           controlledPlayers.current = message.controlled_players;
           setPlaybackSpeed(message.local ? message.speed : 1);
           setPlayback({ speed: message.speed, local: message.local, canClaimAll: message.can_claim_all });
@@ -667,7 +678,7 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
 
   return {
     playback,
-    changePlaybackSpeed: (speed: number) => send({ msg: "playback_speed", speed, game_id: gameIdRef.current ?? undefined }),
+    togglePlaybackSpeed,
     claimLocalPlayers: () => send({ msg: "claim_local_players", game_id: gameIdRef.current ?? undefined }),
     clientState: { ...clientState, playerId: effectivePlayer,
       gameState: director.displayState ?? clientState.gameState,

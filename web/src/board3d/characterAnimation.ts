@@ -8,12 +8,28 @@ export function characterStepHopOffset(progress: number, reduced: boolean): numb
   return Math.sin(Math.PI * t) * 0.7;
 }
 
-/** Play the authored throw clip through its clamp pose, then loop the spin clip. */
-export function diceSpinningAction(
-  throwAction: AnimationAction | undefined,
-  spinAction: AnimationAction | undefined,
-): AnimationAction | undefined {
-  return throwAction && (!throwAction.paused || throwAction.isRunning())
-    ? throwAction
-    : spinAction;
+export function chooseCharacterAction(
+  stride: number,
+  reduced: boolean,
+  idle: AnimationAction | null,
+  run: AnimationAction | null,
+  allRuns: AnimationAction[] = [run].filter((action): action is AnimationAction => !!action),
+  special?: AnimationAction,
+  allSpecial: AnimationAction[] = [],
+) {
+  if (reduced) {
+    idle?.stop();
+    allRuns.forEach((action) => action.stop());
+    allSpecial.forEach((action) => action.stop());
+    return;
+  }
+  const shouldRun = stride >= 0 && run;
+  const next = special ?? (shouldRun ? run : idle ?? run);
+  if (next && !next.isRunning() && !(next.clampWhenFinished && next.paused)) {
+    next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+  }
+  if (next) next.setEffectiveTimeScale(1);
+  if (idle && idle !== next) idle.stop();
+  for (const action of allRuns) if (action !== next) action.stop();
+  for (const action of allSpecial) if (action !== next) action.stop();
 }

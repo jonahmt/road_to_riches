@@ -225,6 +225,12 @@ effects use the IA8 glint and C8 star with its RGB5A3 palette from the original
 effect texture archive. The renderer positions and tints these particles
 during the spin.
 
+The first press starts the 16-frame native character windup. Its last pose
+is the starting pose of the release clip for all four Trodain characters.
+The mixer holds that pose while the die spins overhead, including any gap
+between the player’s confirmation and the server’s roll result. The result
+starts the authored follow-through.
+
 The throw trajectory was sampled from consecutive Dolphin frames 1803–1837.
 The camera moves back toward the board on release. The die drops into the
 foreground, rebounds, holds the result, and slides into the movement counter.
@@ -783,7 +789,7 @@ with WASD remain in navigation mode until Enter starts editing; Escape returns
 to navigation. Clicking or tabbing into a text field retains normal typing.
 
 The stock table, venture grid, board movement, and free square cursor keep their
-existing directional behavior. Tab enters their native button controls so WASD
+existing directional behavior. Shift+Tab (or Tab outside a local match) enters their native button controls so WASD
 can browse actions such as trade Continue, Max, and Cancel. Cycling Tab beyond
 the last spatial-screen control returns to the table/grid/cursor. Enter on a
 focused button activates that button, without also submitting the background
@@ -1215,14 +1221,17 @@ or hovered option. Feedback is excluded from keyboard navigation and Tab order,
 and requires a pointer click. Its modal remains keyboard-operable after opening.
 
 Rolling has two distinct server barriers. The existing Roll action enters
-`dice_spinning`, which carries no result value. The human's Throw confirmation
+`dice_spinning`, which carries no result value. The modal scopes Space and Enter to its Throw button. The human's Throw confirmation
 releases `dice_rolled`; the authoritative result is then animated and read before
 movement. AI owners acknowledge automatically, with the render driver retaining
 the spin/read delays. The terminal also offers Enter/Space to throw.
 
 `playback_settings` describes the human seats controlled by a connection and
 whether every human seat shares it. That condition, rather than localhost or
-human count, gates 1×, 1.5× and 2× playback. A browser may explicitly claim all
+human count, gates playback speed. In a local match each tap of Tab toggles
+1× and 2×. Holding the key keeps the selected speed. Shift+Tab remains
+available for focus navigation, and Tab retains its usual behavior in text
+editing, reporting and developer tools. A browser may explicitly claim all
 remaining human seats only if no other connection owns one. Response ownership
 tracks the current prompt while presentation readiness retains the registered
 connection identity. A second human connection disables accelerated playback;
