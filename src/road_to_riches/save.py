@@ -6,6 +6,7 @@ Save files are stored in ~/.road_to_riches/saves/ as JSON.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from road_to_riches.engine.game_loop import GameConfig
@@ -16,26 +17,25 @@ SAVE_DIR = Path.home() / ".road_to_riches" / "saves"
 DEFAULT_SAVE_NAME = "latest"
 
 
-def _ensure_save_dir() -> Path:
-    SAVE_DIR.mkdir(parents=True, exist_ok=True)
-    return SAVE_DIR
+def _save_dir() -> Path:
+    override = os.environ.get("ROAD_TO_RICHES_SAVE_DIR")
+    return Path(override).expanduser() if override else SAVE_DIR
 
 
 def _save_path(save_name: str | Path | None = None) -> Path:
     if save_name is None or str(save_name) == DEFAULT_SAVE_NAME:
-        return SAVE_DIR / f"{DEFAULT_SAVE_NAME}.json"
+        return _save_dir() / f"{DEFAULT_SAVE_NAME}.json"
 
     candidate = Path(save_name).expanduser()
     if candidate.suffix == "":
         candidate = candidate.with_suffix(".json")
     if candidate.is_absolute():
         return candidate
-    return SAVE_DIR / candidate
+    return _save_dir() / candidate
 
 
 def save_game(state: GameState, config: GameConfig, save_name: str | Path | None = None) -> Path:
     """Save game state and config to disk. Returns the save file path."""
-    _ensure_save_dir()
     data = {
         "config": {
             "board_path": config.board_path,
@@ -46,6 +46,7 @@ def save_game(state: GameState, config: GameConfig, save_name: str | Path | None
         "state": game_state_to_dict(state),
     }
     path = _save_path(save_name)
+    _save_dir().mkdir(parents=True, exist_ok=True)
     with open(path, "w") as f:
         json.dump(data, f)
     return path

@@ -110,6 +110,7 @@ export function installUiKeyboardNavigation(root: HTMLElement, onHelp: (help: st
       consume(event); return;
     }
     const current = scope();
+    if (current.matches('.native-investment-screen') && (direction || confirm)) return;
     const active = isUiControl(document.activeElement) ? document.activeElement : null;
     if (key === 'tab' && !event.shiftKey && root.hasAttribute('data-local-playback') &&
         !(active && current.contains(active) && textField(active) && browsingField !== active)) {

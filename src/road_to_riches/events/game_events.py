@@ -6,12 +6,7 @@ from dataclasses import dataclass, field
 from uuid import uuid4
 
 from road_to_riches.engine.affordability import stock_liquidation_value
-from road_to_riches.engine.lut import max_cap_multiplier
-from road_to_riches.engine.property import (
-    count_district_shops,
-    count_owned_in_district,
-    current_rent,
-)
+from road_to_riches.engine.property import current_rent, max_capital
 from road_to_riches.engine.statuses import (
     CLOSED,
     COMMISSION,
@@ -22,6 +17,7 @@ from road_to_riches.engine.statuses import (
 from road_to_riches.events.event import GameEvent
 from road_to_riches.events.registry import register_event
 from road_to_riches.models.game_state import GameState
+from road_to_riches.models.player_state import PlayerState
 from road_to_riches.models.suit import Suit
 
 # =============================================================================
@@ -165,10 +161,12 @@ class InvestInShopEvent(GameEvent):
     player_id: int
     square_id: int
     amount: int
+    bonus_share_step: int | None = field(default=None, kw_only=True)
     _invested: int = field(default=0, repr=False)
     _district_id: int = field(default=-1, repr=False)
     _price_before: int = field(default=0, repr=False)
     _price_after: int = field(default=0, repr=False)
+    bonus_shares: int = field(default=0, init=False, repr=False)
 
     def execute(self, state: GameState) -> None:
         player = state.get_player(self.player_id)
@@ -178,14 +176,10 @@ class InvestInShopEvent(GameEvent):
         assert square.shop_base_value is not None
         assert square.property_district is not None
 
-        # Calculate max capital to validate
-        num_total = count_district_shops(state.board, square.property_district)
-        num_owned = count_owned_in_district(state.board, square.property_district, self.player_id)
-        lut = max_cap_multiplier(num_owned, num_total)
-        max_cap = max(0, int(lut * square.shop_base_value - square.shop_current_value))
         spendable_cash = player.ready_cash + stock_liquidation_value(state, player)
-        invest = min(self.amount, max_cap, spendable_cash)
+        invest = min(self.amount, max_capital(state.board, square), spendable_cash)
 
+        self.bonus_shares = 0
         if invest <= 0:
             return
 
@@ -201,6 +195,18 @@ class InvestInShopEvent(GameEvent):
         _update_district_stock_value(state, d_id)
         self._price_after = state.stock.get_price(d_id).current_price
 
+        if self.bonus_share_step:
+            self.bonus_shares = invest // self.bonus_share_step
+            if self.bonus_shares:
+                _credit_stock(player, d_id, self.bonus_shares)
+
+    def to_dict(self) -> dict:
+        data = super().to_dict()
+        data.pop("bonus_shares")
+        if self.bonus_share_step is None:
+            data.pop("bonus_share_step")
+        return data
+
     def log_message(self) -> str | None:
         amount = self._invested if self._invested > 0 else self.amount
         msg = f"Player {self.player_id} invested {amount}G in square {self.square_id}!"
@@ -208,12 +214,26 @@ class InvestInShopEvent(GameEvent):
             msg += (
                 f" District {self._district_id} stock: {self._price_before} -> {self._price_after}"
             )
+        if self.bonus_shares:
+            shares = "share" if self.bonus_shares == 1 else "shares"
+            msg += f" Earned {self.bonus_shares} bonus {shares} in District {self._district_id}."
         return msg
+
+    def stock_bonus(self) -> tuple[int, int, int] | None:
+        """Return the district, final price, and quantity of a completed bonus."""
+        if self.bonus_shares:
+            return self._district_id, self._price_after, self.bonus_shares
+        return None
 
 
 # =============================================================================
 # Stock Events
 # =============================================================================
+
+
+def _credit_stock(player: PlayerState, district_id: int, quantity: int) -> None:
+    holdings = player.owned_stock
+    holdings[district_id] = holdings.get(district_id, 0) + quantity
 
 
 @register_event
@@ -233,9 +253,7 @@ class BuyStockEvent(GameEvent):
         assert player.ready_cash >= total_cost
 
         player.ready_cash -= total_cost
-        player.owned_stock[self.district_id] = (
-            player.owned_stock.get(self.district_id, 0) + self.quantity
-        )
+        _credit_stock(player, self.district_id, self.quantity)
 
         # Buying >= 10 stock raises fluctuation at end of turn
         if self.quantity >= 10:

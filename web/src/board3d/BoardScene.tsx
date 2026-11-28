@@ -34,6 +34,7 @@ import {
   fortuneStreetGameCameraBlend, fortuneStreetGameCameraPose, type FortuneStreetGameCameraMode,
 } from "./fortuneStreetGameCamera";
 import { FortuneStreetHeart, hasLocalFortuneStreetHeartAssets } from "./FortuneStreetHeart";
+import { ClosingBell } from "./ClosingBell";
 import { NativeBoardTile, hasNativeBoardObjects } from "./FortuneStreetBoardObjects";
 import { FortuneStreetBoardEnvironment, hasFortuneStreetBoardEnvironment } from "./FortuneStreetBoardEnvironment";
 import "./board3d.css";
@@ -637,13 +638,15 @@ function BoardTile({ square, nativeBoard, storefrontVariant, artwork, selected, 
       <CivicBuilding color={eligible ? (square.type === "BANK" ? "#d2a543" : "#359e78") : "#46505a"}
         stockbroker={square.type === "STOCKBROKER"} />
     </group>}
+    {square.type === "CLOSING_BELL" && <group position={activeOccupant ? [-.9, TILE_TOP, -1] : [0, TILE_TOP, 0]}
+      scale={activeOccupant ? .6 : 1}><ClosingBell dimmed={!eligible} /></group>}
     {artwork.object && <group position={activeOccupant ? [-0.85, TILE_TOP / 2, -1.1] : [0, 0, 0]} scale={activeOccupant ? 0.5 : 1}>
       <MechanicalObject kind={artwork.object} dimmed={!eligible} />
     </group>}
     {artwork.uprightSuit && <SuitToken markup={artwork.uprightSuit} dimmed={!eligible} reduced={reduced}
       squareId={square.id} anchors={anchors} activeOccupant={activeOccupant}
       nativeHeart={square.type === "SUIT" && square.suit === "HEART" && hasLocalFortuneStreetHeartAssets} />}
-    {!shop && !bank && !artwork.object && artwork.symbol && <SymbolRelief markup={artwork.symbol} dimmed={!eligible} />}
+    {!shop && !bank && !artwork.object && square.type !== "CLOSING_BELL" && artwork.symbol && <SymbolRelief markup={artwork.symbol} dimmed={!eligible} />}
   </>;
   return <group ref={tile} position={initial.current}
     onPointerDown={(event) => { event.stopPropagation(); down.current = { x: event.clientX, y: event.clientY }; }}

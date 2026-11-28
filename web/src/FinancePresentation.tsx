@@ -106,11 +106,18 @@ export function StockPriceChangeOverlay(props: ResultProps) {
   const change = stockPriceChangeFacts(presentation.data, presentation.playerId);
   const impacts = new Map(change.holdings.map((holding) => [holding.playerId, holding]));
   const ids = state?.players.map((player) => player.player_id) ?? [...impacts.keys()];
-  return <FinanceCanvas className="finance-stock-overlay" layout="ui_game_023_scene.brlyt" label="Stock price change">
-    <section className="finance-stock-window native-finance-frame" style={nativeFrameStyle(13)}>
-      <div className="finance-stock-heading"><NativeBitmapText text={`${districtLabel(change.districtId)}'s stock prices ${change.delta < 0 ? "fall..." : "rise!"}`} size={16}/></div>
+  const name = districtLabel(change.districtId);
+  const bonus = change.bonusShares ?? 0;
+  return <FinanceCanvas className="finance-stock-overlay" layout="ui_game_023_scene.brlyt" label={bonus ? "Closing Bell bonus" : "Stock price change"}>
+    <section className={`finance-stock-window native-finance-frame${bonus ? " has-bell-bonus" : ""}`} style={nativeFrameStyle(13)}>
+      <div className="finance-stock-heading">
+        {change.delta !== 0 && <NativeBitmapText text={`${name}'s stock prices ${change.delta < 0 ? "fall..." : "rise!"}`} size={16}/>}
+        {bonus > 0 && change.delta === 0 && <NativeBitmapText text={`${name} share price`} size={16}/>}
+      </div>
       <div className="finance-stock-prices"><GoldAmount amount={change.oldPrice} size={21}/>
-        <FinanceArrow className="finance-stock-arrow"/><GoldAmount amount={change.newPrice} size={21}/></div>
+        {change.delta !== 0 && <><FinanceArrow className="finance-stock-arrow"/><GoldAmount amount={change.newPrice} size={21}/></>}</div>
+      {bonus > 0 && <div className="finance-stock-bonus"><NativeBitmapText
+        text={`Closing Bell: +${bonus} ${name} ${bonus === 1 ? "share" : "shares"}!`} size={14}/></div>}
       <FinanceConfirm {...controls}/>
     </section>
     {(!presentation.coordinated || (presentation.elapsed ?? 0) >= 1000) && <section className="finance-holdings" data-source-layout="ui_game_023a.brlyt" aria-label="Stock holdings">

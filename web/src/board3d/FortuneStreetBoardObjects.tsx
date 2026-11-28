@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { fortuneStreetShopRank, TRODAIN_PLAYER_PALETTES } from "../fortuneStreetBoard";
 import type { SquareInfo } from "../protocol";
 import { applyFortuneStreetMaterials, type FortuneStreetMaterialManifest } from "./FortuneStreetMaterial";
+import { ClosingBell, ClosingBellFace } from "./ClosingBell";
 import { TILE_TOP } from "./geometry";
 import { TextureReadinessContext } from "./textures";
 import { boardMaterialManifest, boardObjectMaterialKey, boardObjectModel, loadPackJson, type BoardModelRole } from "../assets/board3dAssetPack";
@@ -59,7 +60,7 @@ export function nativeBoardModel(role: BoardModelRole, owner = -1, district = -1
 
 const fixed: Record<string, [BoardModelRole, BoardModelRole?]> = {
   BANK: ["tile.bank", "building.bank"], ARCADE: ["tile.arcade", "building.arcade"],
-  VENTURE: ["tile.venture", "marker.venture"], BOON: ["tile.boon"], TAKE_A_BREAK: ["tile.break"],
+  VENTURE: ["tile.venture", "marker.venture"], BOON: ["tile.boon"], TAKE_A_BREAK: ["tile.break"], CLOSING_BELL: ["tile.break"],
 };
 const suits: Record<string, string> = { HEART: "heart", DIAMOND: "diamond", SPADE: "spade", CLUB: "club" };
 
@@ -101,6 +102,7 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
   anchor: () => HTMLSpanElement | undefined; fallback: ReactNode; storefront?: ReactNode;
 }) {
   const [floor = "", nativeObject = "", digits = ""] = squareModels(square, price);
+  const closingBell = square.type === "CLOSING_BELL";
   const object = storefront ? "" : nativeObject;
   const floorAvailable = Boolean(floor && boardObjectModel(floor));
   const closed = square.property_owner !== null && square.statuses.some(status => status.type === "closed");
@@ -144,8 +146,10 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
   return <>
     <group name={"native-square-" + square.id} scale={0.4} position={[0, TILE_TOP, 0]}>
       <primitive object={loaded.floor} />
+      {closingBell && <ClosingBellFace />}
       <group ref={mark} scale={occupied ? 0.6 : 1} position={occupied ? [-2.4, 0, -2.5] : [0, 0, 0]}>
         {loaded.object && <primitive object={loaded.object} />}
+        {closingBell && <group scale={2.5}><ClosingBell /></group>}
       </group>
       {loaded.closedSign && <primitive object={loaded.closedSign} />}
       {priceModel && <primitive object={priceModel.mesh} />}

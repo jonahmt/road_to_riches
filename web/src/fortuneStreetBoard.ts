@@ -1,4 +1,4 @@
-import trodain from "../../boards/conversion_tests/trodain/trodain.json";
+import trodain from "../../boards/conversion_tests/trodain/trodain.json" with { type: "json" };
 import type { BoardState } from "./protocol";
 
 export const TRODAIN_PLAYER_PALETTES = [2, 1, 8, 3];
@@ -9,8 +9,10 @@ export function isCastleTrodain(board: BoardState) {
   const squares = new Map(board.squares.map(square => [square.id, square]));
   return trodain.squares.every(ref => {
     const square = squares.get(ref.id);
-    return square?.type === ref.type && square.position[0] === ref.position[0]
-      && square.position[1] === ref.position[1] && (square.suit ?? null) === (ref.suit ?? null);
+    if (!square || square.position[0] !== ref.position[0] || square.position[1] !== ref.position[1]) return false;
+    if (square.type === ref.type) return (square.suit ?? null) === (ref.suit ?? null);
+    // A replaced square can keep the reference board's art and presentation geometry.
+    return square.custom_vars?.presentation_base_type === ref.type;
   });
 }
 

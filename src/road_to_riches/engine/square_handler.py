@@ -32,6 +32,9 @@ from road_to_riches.models.game_state import GameState
 from road_to_riches.models.square_type import SquareType
 from road_to_riches.models.suit import Suit
 
+CLOSING_BELL_CAP = 999
+CLOSING_BELL_BONUS_SHARE_STEP = 100
+
 
 class PlayerAction(str, Enum):
     """An action the player can choose (not automatic)."""
@@ -202,6 +205,12 @@ def handle_land(state: GameState, player_id: int, square: SquareInfo) -> SquareR
     elif square.type == SquareType.STOCKBROKER:
         actions.append(PlayerAction.BUY_STOCK)
 
+    elif square.type == SquareType.CLOSING_BELL:
+        investable = _get_investable_shops(state, player_id, closing_bell=True)
+        if investable:
+            actions.append(PlayerAction.INVEST)
+            info["investable_shops"] = investable
+
     elif square.type == SquareType.CHANGE_OF_SUIT:
         info["venture_card"] = True
 
@@ -273,20 +282,33 @@ def _handle_shop_land(
                 info["buyout_value"] = square.shop_current_value
 
 
-def _get_investable_shops(state: GameState, player_id: int) -> list[dict]:
+def _get_investable_shops(
+    state: GameState, player_id: int, *, closing_bell: bool = False
+) -> list[dict]:
     """Get list of shops the player can invest in, with max capital info."""
     player = state.get_player(player_id)
     result = []
     for sq_id in player.owned_properties:
         sq = state.board.squares[sq_id]
-        mc = max_capital(state.board, sq)
-        if mc > 0:
-            result.append(
-                {
-                    "square_id": sq_id,
-                    "current_value": sq.shop_current_value,
-                    "max_capital": mc,
-                    "district": sq.property_district,
-                }
-            )
+        district = sq.property_district
+        if closing_bell and (
+            sq.type != SquareType.SHOP
+            or sq.property_owner != player_id
+            or district is None
+            or player.owned_stock.get(district, 0) < 1
+        ):
+            continue
+        capital = max_capital(state.board, sq)
+        if capital <= 0:
+            continue
+        shop = {
+            "square_id": sq_id,
+            "current_value": sq.shop_current_value,
+            "max_capital": capital,
+            "district": district,
+        }
+        if closing_bell:
+            shop["max_capital"] = min(capital, CLOSING_BELL_CAP)
+            shop["bonus_share_step"] = CLOSING_BELL_BONUS_SHARE_STEP
+        result.append(shop)
     return result

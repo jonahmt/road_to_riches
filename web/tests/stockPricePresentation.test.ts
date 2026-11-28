@@ -48,3 +48,17 @@ test("stock price change derives a negative delta from authoritative prices", ()
   assert.equal(facts.delta, -2);
   assert.deepEqual(facts.holdings, [{ playerId: 1, quantity: 8, valueChange: -16 }]);
 });
+
+test("Closing Bell can award shares while the stock price stays unchanged", () => {
+  const facts = stockPriceChangeFacts({
+    district_id: 3,
+    old_price: 14,
+    new_price: 14,
+    bonus_shares: 9,
+    holdings: [{ player_id: 0, quantity: 108, value_change: 126 }],
+  }, 0);
+
+  assert.equal(facts.delta, 0);
+  assert.equal(facts.bonusShares, 9);
+  assert.deepEqual(facts.holdings, [{ playerId: 0, quantity: 108, valueChange: 126 }]);
+});

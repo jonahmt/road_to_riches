@@ -20,6 +20,9 @@
 .finance-stock-heading { position:absolute; top:7px; inset-inline:10px; line-height:26px; }
 .finance-stock-prices { position:absolute; left:calc(50% - 136px); width:272px; top:40px; height:44px; display:flex; align-items:center; justify-content:space-around; }
 .finance-stock-prices > .native-gold-amount { width:50%; justify-content:center; }
+.finance-stock-window.has-bell-bonus { height:124px; }
+.finance-stock-bonus { position:absolute; top:89px; height:22px; inset-inline:40px; display:grid; place-items:center; }
+.finance-stock-window.has-bell-bonus + .finance-holdings { top:164px; }
 .finance-stock-arrow { position:absolute; left:calc(50% - 19px); width:39px; height:29px; }
 .finance-stock-window .native-finance-confirm { right:12px; bottom:11px; }
 .finance-holdings { position:absolute; top:148px; left:50%; transform:translateX(-50%); display:flex; color:white; }

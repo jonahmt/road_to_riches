@@ -5,7 +5,7 @@ import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { playbackSpeed } from "../playback";
 import { FORTUNE_STREET_BOARD_UNITS_PER_NATIVE_UNIT } from "./fortuneStreetGameCamera";
-import { bindSceneMaterialAnimations, type SceneMaterialAnimations } from "./fortuneStreetSceneAnimation";
+import { bindSceneMaterialAnimations, sceneClipWithLocalScales, type SceneMaterialAnimations } from "./fortuneStreetSceneAnimation";
 import { applyFortuneStreetMaterials, type FortuneStreetMaterialManifest } from "./FortuneStreetMaterial";
 import type { Point3 } from "./geometry";
 import { TextureReadinessContext } from "./textures";
@@ -108,7 +108,10 @@ function SceneModel({ source, placement, manifest }: {
   const settings = placement.animations.find(({ type, source }) =>
     type === "TLCharaAnim" && source.endsWith(".rcha"));
   const clipName = settings?.source.slice(0, -5);
-  const clip = source.animations.find((animation) => animation.name === clipName);
+  const clip = useMemo(() => {
+    const animation = source.animations.find(({ name }) => name === clipName);
+    return animation && sceneClipWithLocalScales(placement.model, animation);
+  }, [source, placement.model, clipName]);
   useEffect(() => {
     if (!settings || !clip || !(frameRate > 0)) return;
     const action = mixer.clipAction(clip);

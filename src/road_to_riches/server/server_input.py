@@ -12,6 +12,7 @@ import logging
 import threading
 from collections import deque
 from typing import Any
+from uuid import uuid4
 
 from road_to_riches.engine.affordability import stock_liquidation_value
 from road_to_riches.engine.game_loop import GameLog, PlayerInput
@@ -635,17 +636,16 @@ class WebSocketPlayerInput(PlayerInput):
     ) -> tuple[int, int] | None:
         self._flush_log(log)
         player = state.get_player(player_id)
-        spendable_cash = player.ready_cash + stock_liquidation_value(state, player)
+        data = {
+            "investable": investable,
+            "cash": player.ready_cash,
+            "spendable_cash": player.ready_cash + stock_liquidation_value(state, player),
+        }
+        if investable and "bonus_share_step" in investable[0]:
+            data["bonus_share_step"] = investable[0]["bonus_share_step"]
+            data["bonus_request_id"] = uuid4().hex
         return self._request_input(
-            InputRequest(
-                type=InputRequestType.INVEST,
-                player_id=player_id,
-                data={
-                    "investable": investable,
-                    "cash": player.ready_cash,
-                    "spendable_cash": spendable_cash,
-                },
-            ),
+            InputRequest(type=InputRequestType.INVEST, player_id=player_id, data=data),
             state,
         )
 

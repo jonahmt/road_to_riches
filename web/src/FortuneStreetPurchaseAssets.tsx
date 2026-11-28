@@ -31,12 +31,13 @@ function PurchasePortrait({ seat, playerId }: { seat: ReturnType<typeof seatIden
   </span>;
 }
 
-export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggle = true, projectVariant }: {
+export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggle = true, projectVariant, summary }: {
   state: GameState;
   square?: SquareInfo;
   playerId: number | null;
   showToggle?: boolean;
   projectVariant?: ShopUiVariant;
+  summary?: "investment";
 }) {
   const [assetsVisible, setAssetsVisible] = useState(true);
   useEffect(() => {
@@ -64,7 +65,7 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggl
     (sum, id) => sum + (state.board.squares.find((shop) => shop.id === id)?.shop_current_value ?? 0), 0,
   );
 
-  return <div className={`purchase-assets ${assetsVisible ? "is-visible" : "is-hidden"}${projectVariant ? " original-game-ui" : ""}`} data-variant={projectVariant}>
+  return <div className={`purchase-assets ${assetsVisible ? "is-visible" : "is-hidden"}${projectVariant ? " original-game-ui" : ""}`} data-variant={projectVariant} data-summary={summary}>
     {square && showToggle && <button className="purchase-assets-toggle" type="button" aria-pressed={assetsVisible}
       onClick={() => setAssetsVisible((visible) => !visible)}>
       <kbd>B</kbd> Toggle asset display
@@ -98,7 +99,7 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggl
         <strong>{identity.name}</strong>
       </div>
       <dl>
-        <div><dt>Stocks</dt><dd>{holdings ?? "–"}</dd></div>
+        {summary !== "investment" && <div><dt>Stocks</dt><dd>{holdings ?? "–"}</dd></div>}
         <div><dt>Ready cash</dt><dd>{buyer.ready_cash}</dd></div>
         <div><dt>Net worth</dt><dd>{holdings === null ? "–" : buyer.ready_cash + property + holdings}</dd></div>
       </dl>

@@ -6,6 +6,7 @@ class SquareType(str, Enum):
 
     BANK = "BANK"
     STOCKBROKER = "STOCKBROKER"
+    CLOSING_BELL = "CLOSING_BELL"
 
     SHOP = "SHOP"
     VACANT_PLOT = "VACANT_PLOT"

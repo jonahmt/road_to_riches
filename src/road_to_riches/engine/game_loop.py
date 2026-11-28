@@ -581,7 +581,12 @@ class GameLoop:
 
     def _present_stock_price_changes(self, event: GameEvent) -> None:
         """Block on one presentation for every stock price changed by *event*."""
-        if not event._stock_price_changes:
+        changes = event._stock_price_changes
+        bonus = event.stock_bonus() if isinstance(event, InvestInShopEvent) else None
+        if not changes and bonus:
+            district_id, price, _ = bonus
+            changes = [(district_id, price, price)]
+        if not changes:
             return
 
         event_player_id = getattr(event, "player_id", None)
@@ -590,31 +595,36 @@ class GameLoop:
             if isinstance(event_player_id, int)
             else self.state.current_player.player_id
         )
-        for district_id, old_price, new_price in event._stock_price_changes:
+        for district_id, old_price, new_price in changes:
             delta = new_price - old_price
+            bonus_shares = bonus[2] if bonus and bonus[0] == district_id else 0
             holdings = []
             for player in self.state.players:
                 quantity = player.owned_stock.get(district_id, 0)
+                awarded = bonus_shares if player.player_id == player_id else 0
                 holdings.append(
                     {
                         "player_id": player.player_id,
                         "quantity": quantity,
-                        "value_change": quantity * delta,
+                        "value_change": (quantity - awarded) * delta + awarded * new_price,
                     }
                 )
+            data = {
+                "player_id": player_id,
+                "district_id": district_id,
+                "old_price": old_price,
+                "new_price": new_price,
+                "delta": delta,
+                "holdings": holdings,
+                "cause_event": event.event_type,
+            }
+            if bonus_shares:
+                data["bonus_shares"] = bonus_shares
             self._execute_event(
                 PresentationBarrierEvent(
                     player_id=player_id,
                     presentation_type="stock_price_changed",
-                    data={
-                        "player_id": player_id,
-                        "district_id": district_id,
-                        "old_price": old_price,
-                        "new_price": new_price,
-                        "delta": delta,
-                        "holdings": holdings,
-                        "cause_event": event.event_type,
-                    },
+                    data=data,
                 )
             )
 
@@ -1144,13 +1154,20 @@ class GameLoop:
         choice = self.input.choose_investment(self.state, pid, investable, self.log)
         if choice is None:
             return
-        sq_id, amount = choice
-        valid_ids = {s["square_id"] for s in investable}
-        if sq_id not in valid_ids or amount <= 0:
+        if (
+            not isinstance(choice, (list, tuple))
+            or len(choice) != 2
+            or any(type(value) is not int for value in choice)
+        ):
             self.log.log("Invalid investment choice.")
             self.input.notify(self.state, self.log)
             return
-        match = next(s for s in investable if s["square_id"] == sq_id)
+        sq_id, amount = choice
+        match = next((shop for shop in investable if shop["square_id"] == sq_id), None)
+        if match is None or amount <= 0:
+            self.log.log("Invalid investment choice.")
+            self.input.notify(self.state, self.log)
+            return
         if amount > match["max_capital"]:
             self.log.log("Investment exceeds max capital.")
             self.input.notify(self.state, self.log)
@@ -1161,7 +1178,12 @@ class GameLoop:
             self.input.notify(self.state, self.log)
             return
         self.pipeline.enqueue_front(
-            InvestInShopEvent(player_id=pid, square_id=sq_id, amount=amount)
+            InvestInShopEvent(
+                player_id=pid,
+                square_id=sq_id,
+                amount=amount,
+                bonus_share_step=match.get("bonus_share_step"),
+            )
         )
 
     def _handle_init_buy_stock(self, event: InitBuyStockEvent) -> None:

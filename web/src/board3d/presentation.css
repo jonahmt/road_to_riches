@@ -55,8 +55,8 @@
 .app-shell.theme-tabletop.layout-immersive .trade-exchange-widget.is-terms :is(.trade-navigation-actions button,.investment-cancel) { font-size: 16px; min-height: 44px; }
 .app-shell.theme-tabletop.layout-immersive .financial-amount-stepper { grid-template-columns: 54px minmax(0,1fr) 54px; }
 .app-shell.theme-tabletop.layout-immersive .financial-amount-stepper :is(button,input) { min-height: 58px; font-size: 32px; }
-.theme-tabletop:has(.investment-widget:not(.is-selecting)) .board3d-root { filter: brightness(.72); }
-.theme-tabletop:has(.investment-widget:not(.is-selecting)) :is(.square-panel,.game-header,.board3d-controls) { visibility: hidden; }
+.theme-tabletop:is([data-native-investment], :has(.investment-widget:not(.is-selecting))) .board3d-root { filter: brightness(.72); }
+.theme-tabletop:is([data-native-investment], :has(.investment-widget:not(.is-selecting))) :is(.square-panel,.game-header,.board3d-controls) { visibility: hidden; }
 .app-shell.theme-tabletop .square-picker-card { max-height: calc(100dvh - 388px); }
 .app-shell.theme-tabletop .square-picker-navigation .square-picker-trade { margin: 0 0 0 auto; }
 .app-shell.theme-tabletop .square-picker-navigation .square-picker-trade p { flex: auto; }

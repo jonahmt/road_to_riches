@@ -25,7 +25,7 @@ export type InputRequestType =
 export interface InputRequest {
   type: InputRequestType;
   player_id: number;
-  data: Record<string, unknown>;
+  data: Record<string, unknown> & { bonus_share_step?: number; bonus_request_id?: string };
 }
 
 export interface PresentationRequest {

@@ -50,6 +50,14 @@ class TestSaveGame:
         assert path == tmp_save_dir / "latest.json"
         assert path.exists()
 
+    def test_save_directory_override_also_applies_to_load(self, tmp_save_dir, monkeypatch):
+        showcase_dir = tmp_save_dir / "showcase"
+        monkeypatch.setenv("ROAD_TO_RICHES_SAVE_DIR", str(showcase_dir))
+        assert save_mod.save_game(_make_state(), _make_config()) == showcase_dir / "latest.json"
+        assert save_mod.load_save() is not None
+        monkeypatch.delenv("ROAD_TO_RICHES_SAVE_DIR")
+        assert save_mod.load_save() is None
+
     def test_save_accepts_named_save(self, tmp_save_dir):
         path = save_mod.save_game(_make_state(), _make_config(), "checkpoint")
 

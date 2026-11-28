@@ -8,9 +8,9 @@ import { stockPrice } from "./protocol";
 
 const ShopPreview = lazy(() => import("./board3d/ShopPreview"));
 
-export function SquarePicker({ state, selection, title, confirmLabel, onBack, onSelect, projector, facts, extra,
+export function SquarePicker({ state, selection, title, description, confirmLabel, onBack, onSelect, projector, facts, extra,
   suspended, playerId, confirmDisabled, cursor, snapAll, renderShopPreview = true }: {
-  state: GameState; selection: BoardSquareSelection; title: string; confirmLabel: string;
+  state: GameState; selection: BoardSquareSelection; title: string; description?: string; confirmLabel: string;
   onBack: (() => void) | null; onSelect: (id: number) => void; projector: { current: BoardProjector | null };
   facts: { value: number | null; rent: number | null; capital: number | null; note?: string };
   extra?: ReactNode; suspended: boolean; playerId: number | null; confirmDisabled: boolean;
@@ -91,7 +91,7 @@ export function SquarePicker({ state, selection, title, confirmLabel, onBack, on
   }, [state, selection, suspended, onBack, onSelect]);
 
   return <div className="square-picker" style={{ "--picker-color": color } as CSSProperties}>
-    <header className="square-picker-prompt"><span>Choose on the board</span><h1>{title}</h1></header>
+    <header className="square-picker-prompt"><span>Choose on the board</span><h1>{title}</h1>{description && <p>{description}</p>}</header>
     <section className="square-picker-card" aria-label="Selected square details" aria-live="polite">
       <div className="square-picker-stock" aria-label="District stock holdings">
         <div><small>Stock price</small><strong>{stock ? formatGold(stockPrice(stock)) : "—"}</strong></div>

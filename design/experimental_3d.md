@@ -127,6 +127,10 @@ Run the importer from this worktree with the path to the extracted disc root:
 python3 tools/import_fortune_street_graphics.py "/path/to/VANILLA-FILES"
 ```
 
+The Trodain scene adapter keeps the seagull GLB's local bind scales on its
+child bones when an older animation export repeats its inherited body scale.
+The birds retain their routes and wing motion without obscuring the board.
+
 The importer writes a local resource index and decoded files under `.runtime/`.
 The source assets and generated graphics stay on the machine that ran it.
 For the 18 standard English-language boards, the scene files provide model
@@ -222,7 +226,14 @@ Dolphin tests the assembled presentation.
 ### Playable Castle Trodain
 
 The 3D renderer identifies Castle Trodain by the 29 square IDs, positions,
-types and suits in the converted board. The supplied `torodeen.frb` matches
+types and suits in the converted board. When a mod replaces a tile in place,
+its `custom_vars.presentation_base_type` names the original square type.
+The 3D renderer checks the original ID and coordinates before accepting the
+replacement. Closing Bell uses the imported special-tile foundation and shadow
+with its own enamel face and brass bell model. Its minimap icon sits in the
+same grid as the imported icons.
+
+The supplied `torodeen.frb` matches
 the conversion fixture byte for byte. Its grid aligns the town scene
 (`bg101`) at web coordinates (16, 0, 16). The scene carries its own root
 translation of (0, −60, −110) in Wii units. The English background archive

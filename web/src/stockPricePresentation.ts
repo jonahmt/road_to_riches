@@ -11,6 +11,7 @@ export interface StockPriceChangeFacts {
   newPrice: number;
   delta: number;
   holdings: StockHoldingImpact[];
+  bonusShares?: number;
 }
 
 function finiteInteger(value: unknown, fallback: number): number {
@@ -46,7 +47,9 @@ export function stockPriceChangeFacts(
 ): StockPriceChangeFacts {
   const oldPrice = Math.max(0, finiteInteger(data.old_price, 0));
   const newPrice = Math.max(0, finiteInteger(data.new_price, oldPrice));
+  const bonusShares = finiteInteger(data.bonus_shares, 0);
   return {
+    ...(bonusShares > 0 ? { bonusShares } : {}),
     playerId: finiteInteger(data.player_id, fallbackPlayerId),
     districtId: finiteInteger(data.district_id, -1),
     oldPrice,

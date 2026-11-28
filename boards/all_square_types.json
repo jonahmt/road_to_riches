@@ -18,8 +18,8 @@
       "type": "BANK",
       "position": [0, 0],
       "waypoints": [
-        {"from_id": 19, "to_ids": [1]},
-        {"from_id": 1, "to_ids": [19]}
+        {"from_id": 20, "to_ids": [1]},
+        {"from_id": 1, "to_ids": [20]}
       ]
     },
     {
@@ -208,8 +208,17 @@
       "position": [0, 4],
       "custom_vars": {"showcase": true},
       "waypoints": [
-        {"from_id": 18, "to_ids": [0]},
-        {"from_id": 0, "to_ids": [18]}
+        {"from_id": 18, "to_ids": [20]},
+        {"from_id": 20, "to_ids": [18]}
+      ]
+    },
+    {
+      "id": 20,
+      "type": "CLOSING_BELL",
+      "position": [-4, 4],
+      "waypoints": [
+        {"from_id": 19, "to_ids": [0]},
+        {"from_id": 0, "to_ids": [19]}
       ]
     }
   ],
@@ -356,6 +365,13 @@
           "id": 19,
           "position": [
             20,
+            4
+          ]
+        },
+        {
+          "id": 20,
+          "position": [
+            24,
             4
           ]
         }

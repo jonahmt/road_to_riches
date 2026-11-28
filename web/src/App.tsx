@@ -8,9 +8,12 @@ import "./FinanceDecisions.css";
 import { NativeTradeExchange } from "./NativeTradeExchange";
 import { NativeCounterOffer, NativeOfferResponse } from "./NativeOfferDecision";
 import { NativeRemoteAmount, NativeRemotePartner } from "./NativeRemoteShopOffer";
+import { NativeInvestment } from "./NativeInvestment";
 import { NativeFinanceSquarePicker } from "./NativeFinanceSquarePicker";
 import { nativeDieCenter, nativeMovementDiePhase, NATIVE_DIE_DOCK_MS } from "./board3d/fortuneStreetDieMotion";
 import { FortuneStreetShopPanel, hasFortuneStreetShopPanel } from "./FortuneStreetShopPanel";
+import { ClosingBellIcon } from "./ClosingBellIcon";
+import { ringClosingBell } from "./closingBellAudio";
 import { FortuneStreetMinimap, hasFortuneStreetMinimap } from "./FortuneStreetMinimap";
 import { fortuneStreetShopRank, isCastleTrodain, TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import { playbackNow } from "./playback";
@@ -139,6 +142,7 @@ import { createSquareCursor, type BoardSquareSelection, type SquareCursorControl
 import { renderToStaticMarkup } from "react-dom/server";
 import "./board3d/theme.css";
 import "./board3d/presentation.css";
+import "./closingBellShowcase.css";
 import type { TileArtwork } from "./board3d/BoardScene";
 import { type BoardProjector } from "./board3d/geometry";
 
@@ -146,6 +150,15 @@ const BoardScene = lazy(() => import("./board3d/BoardScene"));
 const PhysicalDie = lazy(() => import("./board3d/PhysicalDie"));
 
 const DEFAULT_URI = import.meta.env.VITE_GAME_SERVER_URL ?? "ws://localhost:8765";
+const CLOSING_BELL_PORTS = { mod: 19936, original: 19937 } as const;
+
+function closingBellShowcase() {
+  if (window.location.port !== "15237" || window.location.hostname !== "127.0.0.1") return null;
+  const mode = new URLSearchParams(window.location.search).get("closing-bell");
+  if (mode !== "mod" && mode !== "original") return null;
+  return { mode, uri: `ws://127.0.0.1:${CLOSING_BELL_PORTS[mode]}` };
+}
+
 const DEFAULT_BACKSTREET_COLOR = "#56cfff";
 
 const SUIT_ORDER = ["SPADE", "HEART", "DIAMOND", "CLUB"];
@@ -620,6 +633,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     window.addEventListener("keydown", suppressRepeatedConfirm, true);
     return () => window.removeEventListener("keydown", suppressRepeatedConfirm, true);
   }, []);
+  const [showcase] = useState(closingBellShowcase);
+  const automaticUri = autoConnect ? "ws://review-scene.invalid" : showcase?.uri;
   const [boardReady, setBoardReady] = useState(false);
   const [nativeTrodainBoard, setNativeTrodain] = useState(false);
   const nativeTrodain = nativeTrodainBoard && !usesLocalTrodainBackdrop;
@@ -639,9 +654,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     clearReportSubmission,
     acknowledgePresentation,
     dismissPresentation,
-  } = useGameClient(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI, boardReady, nativeTrodainBoard);
-  const [uri, setUri] = useState(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI);
-  const autoConnectStarted = useRef(false);
+  } = useGameClient(automaticUri ?? DEFAULT_URI, boardReady, nativeTrodainBoard);
+  const [uri, setUri] = useState(automaticUri ?? DEFAULT_URI);
   const shopDesign = useShopDesignSelection();
   const [localShopNames, setLocalShopNames] = useState<Record<string, string>>();
   useEffect(() => {
@@ -654,11 +668,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     return () => request.abort();
   }, []);
   useEffect(() => {
-    if (!autoConnect || autoConnectStarted.current) return;
-    autoConnectStarted.current = true;
-    connect("ws://review-scene.invalid");
-    return () => { autoConnectStarted.current = false; };
-  }, [autoConnect, connect]);
+    if (automaticUri) void connect(automaticUri);
+  }, [automaticUri, connect]);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
   const [reporterOpen, setReporterOpen] = useState(false);
   const [selectedSquareId, setSelectedSquareId] = useState<number | null>(null);
@@ -960,7 +971,16 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
   const pickerBack = liquidationRequest ? () => { setSelectedSquareId(null); setLiquidationAssetMode("choose"); }
     : tradeRequest ? () => { setSelectedSquareId(null); setTradePhase(tradePhase === "request" ? "offer" : "target"); }
     : simpleSquareRequest?.type === "CHOOSE_ANY_SQUARE" ? null : () => { submitResponse(null); };
-  const pickerTitle = investmentRequest ? "Pick a shop to invest in."
+  const bonusShareStep = asNumber(investmentRequest?.data.bonus_share_step);
+  const bellRequestId = investmentRequest?.data.bonus_request_id;
+  const bellPlayerId = investmentRequest?.player_id;
+  useEffect(() => {
+    if (bonusShareStep > 0 && typeof bellRequestId === "string" && bellPlayerId === clientState.playerId) {
+      ringClosingBell(bellRequestId);
+    }
+  }, [bellRequestId, bellPlayerId, bonusShareStep, clientState.playerId]);
+  const pickerTitle = bonusShareStep > 0 ? "Closing Bell · Optional investment"
+    : investmentRequest ? "Pick a shop to invest in."
     : buyShopRequest ? "Pick a property to buy." : sellShopRequest ? "Pick a property to sell."
     : tradeRequest ? (tradePhase === "offer" ? "Pick one or two properties to offer." : "Pick one or two properties to request.")
     : liquidationRequest ? "Pick a shop to sell to the bank."
@@ -1012,6 +1032,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
 
   const PromotionOverlay = nativeTrodain ? FortuneStreetPromotion : PromotionCeremony;
   const TradeWidget = nativeTrodain ? NativeTradeExchange : TradeExchangeWidget;
+  const nativeInvestmentAmount = nativeTrodain && investmentRequest && confirmedInvestmentSquareId !== null;
   const nativeShopPicker = nativeTrodain && squareSelection !== null && selectedSquare?.type === "SHOP" && Boolean(
     investmentRequest || buyShopRequest || sellShopRequest || tradeRequest ||
     (liquidationRequest && liquidationAssetMode === "shop") ||
@@ -1032,6 +1053,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       data-native-ui={nativeTrodain || undefined}
       data-project-layout={projectTrodain || undefined}
       data-native-shop-picker={nativeShopPicker || undefined}
+      data-native-investment={nativeInvestmentAmount || undefined}
       data-local-playback={playback.local && clientState.status === "connected" && clientState.gameState !== null
         && clientState.gameOverWinner === undefined && !reporterOpen && !devPanelOpen || undefined}
       data-match-controls={matchControls || undefined}
@@ -1045,6 +1067,19 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       className={`app-shell theme-tabletop layout-immersive ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""} ${squareSelection ? "is-square-picking" : ""}`}
     >
       <UiKeyboardNavigation onToggleSpeed={togglePlaybackSpeed} />
+      {showcase && !activePresentation && !browsingBoard && !squareSelection &&
+        (!clientState.pendingRequest || clientState.pendingRequest.type === "PRE_ROLL") && (
+          <details className="closing-bell-showcase">
+            <summary>{showcase.mode === "mod" ? "Closing Bell" : "Original rules"}</summary>
+            <div className="closing-bell-showcase-options">
+              <span>First two rolls fixed at 1.</span>
+              <a href={`/play/${showcase.mode}`}>Replay opening</a>
+              <a href={showcase.mode === "mod" ? "/play/original" : "/play/mod"}>
+                {showcase.mode === "mod" ? "Play original" : "Play Closing Bell"}
+              </a>
+            </div>
+          </details>
+        )}
       {!autoConnect && nativeTrodain && <button className="native-match-options" type="button" aria-label="Match controls"
         aria-expanded={matchControls} title="Match controls" onClick={() => setMatchControls(open => !open)}>•••</button>}
       {browsingBoard && <div className="native-view-back" role="dialog" aria-modal="true" aria-label="View board">
@@ -1107,6 +1142,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
               playerId={originalPurchaseDecision.request.player_id} projectVariant={shopDesign.variant} />
             : purchaseSquare && !projectTrodain
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={purchaseSquare} playerId={activeDecision?.request.player_id ?? purchaseResult?.property_owner ?? null} />
+            : nativeInvestmentAmount
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={investmentRequest.player_id} summary="investment" />
             : nativeTrodain && liquidationRequest && liquidationAssetMode === "choose"
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={liquidationRequest.player_id}/>
             : <PlayerHud state={clientState.gameState} assignedPlayerId={clientState.playerId}
@@ -1301,6 +1338,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
           {squareSelection && <SquarePickerSurface
             cursor={squareCursor.current} snapAll={simpleSquareRequest?.type === "CHOOSE_ANY_SQUARE"}
             state={clientState.gameState} selection={squareSelection} title={pickerTitle}
+            description={bonusShareStep > 0 ? `Pick a shop in a district where you hold stock. Invest up to 999G and get 1 free share per full ${bonusShareStep}G.` : undefined}
             playerId={clientState.playerId} projector={boardProjector} suspended={reporterOpen || clientState.responsePending}
             onSelect={setSelectedSquareId} onBack={pickerBack}
             confirmLabel={tradeRequest ? (tradeChosenSquareIds.has(selectedSquareId ?? -1) ? "Remove property" : "Include property")
@@ -1451,7 +1489,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
         onSubmitRaw={submitResponse}
       />
 
-      {!autoConnect && clientState.status === "connected" && clientState.gameState && (
+      {!autoConnect && !showcase && clientState.status === "connected" && clientState.gameState && (
         <BugReportControl
           submission={clientState.reportSubmission}
           onSubmit={submitReport}
@@ -1696,6 +1734,7 @@ function boardTileArtwork(square: SquareInfo, state: GameState): TileArtwork {
     : isVentureIconSquare(square) ? <VentureIcon x={0} y={0} />
     : isBoonIconSquare(square) ? <BoonIcon x={0} y={0} />
     : isBoomIconSquare(square) ? <BoomIcon x={0} y={0} />
+    : square.type === "CLOSING_BELL" ? <ClosingBellFloorIcon x={0} y={0} />
     : isTakeABreakIconSquare(square) ? <TakeABreakIcon x={0} y={0} />
     : isArcadeIconSquare(square) ? <ArcadeIcon x={0} y={0} />
     : isRollOnIconSquare(square) ? <RollOnIcon x={0} y={0} />
@@ -1712,6 +1751,8 @@ function boardTileArtwork(square: SquareInfo, state: GameState): TileArtwork {
       label={square.type} x={0} y={2.82} />;
   } else if (object) {
     icon = <SquareIconLabel label={square.type.replaceAll("_", " ")} x={0} y={2.82} />;
+  } else if (square.type === "CLOSING_BELL") {
+    icon = <SquareIconLabel label="CLOSING BELL" x={0} y={2.82} />;
   } else if (uprightSuit) {
     icon = <>
       <SquareIconLabel label={suitLabel(square.suit)} x={0} y={2.82} />
@@ -2391,6 +2432,8 @@ function SvgBoardPanel({
                   <BoonIcon x={square.position[0]} y={square.position[1]} />
                 ) : shouldRenderBoomIcon ? (
                   <BoomIcon x={square.position[0]} y={square.position[1]} />
+                ) : square.type === "CLOSING_BELL" ? (
+                  <ClosingBellFloorIcon x={square.position[0]} y={square.position[1]} />
                 ) : shouldRenderTakeABreakIcon ? (
                   <TakeABreakIcon x={square.position[0]} y={square.position[1]} />
                 ) : shouldRenderArcadeIcon ? (
@@ -2890,6 +2933,7 @@ function isStockbrokerIconSquare(square: SquareInfo): boolean {
 
 function isMinimapIconSquare(square: SquareInfo): boolean {
   return (
+    square.type === "CLOSING_BELL" ||
     isSuitIconSquare(square) ||
     isBankIconSquare(square) ||
     isVentureIconSquare(square) ||
@@ -2911,7 +2955,19 @@ function isMinimapShopLikeSquare(square: SquareInfo): boolean {
   return ["SHOP", "VACANT_PLOT", "VP_CHECKPOINT", "VP_TAX_OFFICE"].includes(square.type);
 }
 
+function ClosingBellFloorIcon({ x, y }: { x: number; y: number }) {
+  return <g transform={`translate(${x} ${y})`}>
+    <SquareIconLabel label="CLOSING BELL" x={0} y={-1.05} />
+    <g transform="translate(0 .38) scale(.12)"><ClosingBellIcon /></g>
+  </g>;
+}
+
 function MinimapSquareIcon({ square, x, y }: { square: SquareInfo; x: number; y: number }) {
+  if (square.type === "CLOSING_BELL") {
+    return <g className="minimap-square-icon" transform={`translate(${x} ${y}) scale(.15)`}>
+      <ClosingBellIcon />
+    </g>;
+  }
   if (isSuitIconSquare(square)) {
     return (
       <g className="minimap-square-icon" transform={`translate(${x} ${y})`} aria-hidden="true">
@@ -4090,6 +4146,13 @@ function TurnPanel({
 }
 
 function SquarePanel({ square, state, native }: { square: SquareInfo | null; state: GameState | null; native: boolean }) {
+  if (native && square?.type === "CLOSING_BELL") {
+    return <section className="panel square-panel closing-bell-inspector" aria-label="Closing Bell">
+      <h2><NativeBitmapText text="Closing Bell" referenceHeight={18} /></h2>
+      <p><NativeBitmapText text="Invest in a district where you hold stock." referenceHeight={12} /></p>
+      <p><NativeBitmapText text="Get 1 free share per full 100G invested." referenceHeight={12} /></p>
+    </section>;
+  }
   if (native && hasFortuneStreetShopPanel && square?.type === "SHOP" && state) {
     return <FortuneStreetShopPanel square={square} price={currentShopRent(state, square)} capital={remainingShopCapital(state, square)} />;
   }
@@ -5192,7 +5255,7 @@ function LegacyStockPriceChangeOverlay({
   const isRise = change.delta > 0;
   const isOwner = !presentation.requiresAcknowledgment || presentation.playerId === assignedPlayerId;
   const canContinue = isOwner && !presentation.acknowledgmentPending && presentation.canContinue !== false;
-  const title = `${districtLabel(change.districtId)} stock price ${isRise ? "rises" : "falls"}!`;
+  const title = change.delta === 0 ? "Closing Bell" : `${districtLabel(change.districtId)} stock price ${isRise ? "rises" : "falls"}!`;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -5226,6 +5289,7 @@ function LegacyStockPriceChangeOverlay({
         <header>
           <span>Market update</span>
           <h2 id="stock-price-change-title">{title}</h2>
+          {change.bonusShares && <p>+{change.bonusShares} {districtLabel(change.districtId)} {change.bonusShares === 1 ? "share" : "shares"}</p>}
         </header>
 
         <div
@@ -5233,8 +5297,8 @@ function LegacyStockPriceChangeOverlay({
           aria-label={`${formatGold(change.oldPrice)} to ${formatGold(change.newPrice)}`}
         >
           <strong>{formatGold(change.oldPrice)}</strong>
-          <span aria-hidden="true">→</span>
-          <strong>{formatGold(change.newPrice)}</strong>
+          {change.delta !== 0 && <><span aria-hidden="true">→</span>
+            <strong>{formatGold(change.newPrice)}</strong></>}
         </div>
 
         <div className={`stock-price-impact-grid ${presentation.coordinated && (presentation.elapsed ?? 0) < 1000 ? "pacing-unrevealed" : ""}`} aria-label="Player stock value changes">
@@ -5514,6 +5578,8 @@ function InvestmentWidget({
   const maximum = confirmedChoice ? maximumInvestment(confirmedChoice, spendableCash) : 0;
   const [amount, setAmount] = useState("1");
   const normalizedAmount = clampInvestmentAmount(Number(amount), maximum);
+  const bonusShareStep = asNumber(request.data.bonus_share_step);
+  const bonusShares = bonusShareStep > 0 ? Math.floor(normalizedAmount / bonusShareStep) : 0;
   const investor = state.players.find((player) => player.player_id === request.player_id) ?? null;
   const districtStock = confirmedChoice?.districtId == null
     ? null
@@ -5529,6 +5595,7 @@ function InvestmentWidget({
   }, [confirmedChoice?.squareId, maximum, spendableCash]);
 
   useEffect(() => {
+    if (native && confirmedChoice) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || responsePending || isTypingTarget(event.target)) {
         return;
@@ -5543,10 +5610,9 @@ function InvestmentWidget({
     }
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [confirmedChoice, onChangeSquare, onSubmit, responsePending]);
+  }, [confirmedChoice, native, onChangeSquare, onSubmit, responsePending]);
 
-  function submitInvestment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function submitInvestment() {
     if (!confirmedChoice || normalizedAmount <= 0 || responsePending) {
       return;
     }
@@ -5584,6 +5650,23 @@ function InvestmentWidget({
     );
   }
 
+  const square = state.board.squares.find((candidate) => candidate.id === confirmedChoice.squareId);
+  if (native && square) {
+    const currentRent = currentShopRent(state, square);
+    const projectedSquare = { ...square, shop_current_value: confirmedChoice.currentValue + normalizedAmount };
+    return <NativeInvestment
+      key={square.id} square={square} amount={amount} setAmount={setAmount} maximum={maximum}
+      normalizedAmount={normalizedAmount} currentRent={currentRent} pending={responsePending}
+      values={[
+        { label: "Shop value", before: confirmedChoice.currentValue, after: projectedSquare.shop_current_value },
+        { label: "Shop prices", before: currentRent, after: currentShopRent(state, projectedSquare) },
+        { label: "Max. capital", before: remainingShopCapital(state, square), after: remainingShopCapital(state, projectedSquare) },
+      ]}
+      bonusShares={bonusShareStep > 0 ? bonusShares : null}
+      onChangeShop={onChangeSquare} onCancel={() => onSubmit(null)} onSubmit={submitInvestment}
+    />;
+  }
+
   return (
     <section
       className={`panel action-panel investment-widget is-amount ${native ? "is-native-investment" : ""} ${responsePending ? "is-resolving" : ""}`}
@@ -5592,11 +5675,11 @@ function InvestmentWidget({
       <header className="panel-header prompt-header">
         <div>
           <p className="eyebrow">Invest · Shop #{confirmedChoice.squareId}</p>
-          <h2>{native ? "Invest in this shop" : "Choose Amount"}</h2>
+          <h2>{bonusShareStep > 0 ? "Closing Bell" : native ? "Invest in this shop" : "Choose Amount"}</h2>
           <p>{native ? "Choose how much capital to invest." : "Enter how much capital to add to this shop."}</p>
         </div>
       </header>
-      <form onSubmit={submitInvestment}>
+      <form onSubmit={(event) => { event.preventDefault(); submitInvestment(); }}>
         <dl className="investment-summary">
           <div>
             <dt>Shop value</dt>
@@ -5615,6 +5698,10 @@ function InvestmentWidget({
           {native && districtStock && <div className="native-investment-stock">
             <dt>{districtLabel(confirmedChoice.districtId!)} stock</dt>
             <dd>{districtShares} × {formatGold(stockPrice(districtStock))}</dd>
+          </div>}
+          {bonusShareStep > 0 && <div className="native-investment-stock">
+            <dt>Bonus shares · 1 per {bonusShareStep}G</dt>
+            <dd aria-live="polite">+{bonusShares}</dd>
           </div>}
         </dl>
         <label className="investment-amount-input">

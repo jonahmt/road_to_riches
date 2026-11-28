@@ -1,3 +1,4 @@
+import { ClosingBellIcon } from "./ClosingBellIcon";
 import { useId } from "react";
 import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import type { GameState, SquareInfo } from "./protocol";
@@ -29,6 +30,12 @@ export function FortuneStreetMinimap({ state, viewBox, onViewBoard }: { state: G
     <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Miniature board and player locations">
       <defs><image id={imageId} href={atlas} width={96} height={132} /></defs>
       {state.board.squares.map(square => {
+        if (square.type === "CLOSING_BELL") return <svg key={square.id} x={square.position[0] - 2} y={square.position[1] - 2}
+          width={4} height={4} viewBox="0 0 12 12" data-square-id={square.id}>
+          <title>Closing Bell</title>
+          <rect x=".5" y=".5" width="11" height="11" rx="1" fill="#473c6b" stroke="#d4af70" />
+          <g transform="translate(6 5.8) scale(.48)"><ClosingBellIcon /></g>
+        </svg>;
         const [c, r] = cell(square);
         return <svg key={square.id} x={square.position[0] - 2} y={square.position[1] - 2}
           width={4} height={4} viewBox={`${c * 12} ${r * 12} 12 12`} data-square-id={square.id}>

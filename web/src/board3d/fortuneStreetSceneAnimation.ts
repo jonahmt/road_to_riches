@@ -1,4 +1,15 @@
-import { Color, Material, Matrix3, Mesh, Object3D, RawShaderMaterial, SRGBColorSpace, Texture, Vector4 } from "three";
+import { AnimationClip, Color, Material, Matrix3, Mesh, Object3D, RawShaderMaterial, SRGBColorSpace, Texture, Vector4 } from "three";
+
+export function sceneClipWithLocalScales(model: string, clip: AnimationClip): AnimationClip {
+  if (model !== "gim_bg001_kamome01") return clip;
+  const wingScale = clip.tracks.find(({ name }) => name === "joint2.scale");
+  if (!wingScale?.values.every((value) => value === 5)) return clip;
+
+  // The older seagull export repeats its body's inherited 5× scale in every
+  // wing segment. Preserve the GLB's local bind scale on those child bones.
+  return new AnimationClip(clip.name, clip.duration,
+    clip.tracks.filter(({ name }) => !/^joint[2-9]\.scale$/.test(name)), clip.blendMode);
+}
 
 type Curve = number | [frame: number, value: number, tangent: number][];
 type SrtChannels = [Curve, Curve, Curve, Curve, Curve];

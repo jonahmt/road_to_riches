@@ -155,3 +155,17 @@ body:has(.app-shell[data-native-ui="true"] .tile-decision) .ui-navigation-help {
     top: 12%; width: 36% !important;
   }
 }
+
+.app-shell.theme-tabletop.layout-immersive[data-native-ui] .square-panel.closing-bell-inspector {
+  padding: .7vh 1.2vw .9vh;
+  border-block: .75vh solid #dedbcc;
+  border-radius: 0;
+  background: linear-gradient(270deg, #050503e8, #080707c9 92%, #08080840);
+  color: #fff;
+}
+
+.closing-bell-inspector h2,
+.closing-bell-inspector p {
+  margin: 0;
+  line-height: 1.25;
+}

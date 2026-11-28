@@ -103,3 +103,7 @@
     bottom: clamp(146px, 22vh, 184px);
   }
 }
+
+.purchase-assets[data-summary="investment"] .purchase-buyer { height: 13.5%; }
+.purchase-assets[data-summary="investment"] .purchase-buyer-name { height: 38%; }
+.purchase-assets[data-summary="investment"] .purchase-buyer dl { height: 62%; grid-template-rows: repeat(2, 1fr); }
