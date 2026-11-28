@@ -1,0 +1,223 @@
+.original-shop-deed {
+  position: fixed;
+  z-index: 56;
+  inset: 0;
+  pointer-events: none;
+}
+
+.original-shop-deed :is(h2, h3, dl, dt, dd) { margin: 0; }
+
+.original-shop-deed :is(.deed-question, .deed-actions, .deed-owner, .deed-property, .deed-cash) {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.original-shop-deed .deed-question {
+  top: 7%;
+  left: 6.6%;
+  width: 35.5%;
+  padding: .37em .62em .42em;
+  color: var(--game-ui-ink);
+  font: 690 clamp(19px, 3.85vh, 41px)/1.06 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+
+.original-shop-deed :is(.deed-actions, .deed-owner) {
+  top: 16.4%;
+  left: 6.6%;
+  width: 29%;
+  padding: .34em;
+}
+
+.deed-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .22em;
+  pointer-events: auto;
+}
+
+.original-shop-deed .deed-property {
+  top: 18.2%;
+  right: 6.5%;
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  column-gap: .6em;
+  width: 25.8%;
+  min-width: 193px;
+  overflow: hidden;
+}
+
+.deed-property-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25em .5em;
+  padding: .48em .55em;
+  border-bottom: 1px solid var(--game-ui-rule);
+  background: var(--game-ui-header);
+}
+
+.deed-property-heading > span {
+  flex-shrink: 0;
+  color: var(--game-ui-label);
+  font-size: .8em;
+  font-weight: 750;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.original-shop-deed .deed-property-heading h3 {
+  color: var(--game-ui-ink);
+  font: 690 1.12em/1.1 system-ui, sans-serif;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.deed-storefront {
+  display: grid;
+  place-items: center;
+  min-height: clamp(89px, 19vh, 190px);
+  position: relative;
+  isolation: isolate;
+}
+
+.deed-storefront::before {
+  position: absolute;
+  z-index: -1;
+  inset: 21% 1% 9%;
+  background: radial-gradient(ellipse, #96bfa252, transparent 70%);
+  content: "";
+}
+
+.deed-storefront img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(89px, 19vh, 190px);
+  padding: 5px 0 5px 5px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px #060a0bc2);
+}
+
+.deed-facts {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding: .45em .56em .52em 0;
+}
+
+.deed-facts > div {
+  min-width: 0;
+  padding: .3em .37em;
+  border-bottom: 1px solid var(--game-ui-rule);
+  background: #0b11156b;
+  text-align: right;
+}
+
+.deed-facts > div:last-child { border: 0; }
+.original-shop-deed dt { color: var(--game-ui-label); font-size: .81em; }
+.deed-facts dd { font-size: 1.17em; font-weight: 710; }
+
+.deed-price dd {
+  color: var(--game-ui-ink);
+  font-size: 1.86em;
+  font-weight: 790;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+
+.deed-gold .original-currency-token {
+  margin-inline-start: .28em;
+  font-size: .7em;
+}
+
+.original-shop-deed .deed-cash {
+  right: 6.5%;
+  bottom: 13.2%;
+  width: 22%;
+  min-width: 164px;
+  padding: .28em .38em;
+}
+
+.deed-cash > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3em;
+  padding: .23em .32em;
+  background: #0b11156b;
+}
+
+.deed-cash > div + div { border-top: 1px solid var(--game-ui-rule); }
+.deed-cash dd { font-size: 1.15em; font-weight: 760; white-space: nowrap; }
+.deed-cash > div:last-child :is(dt, dd) { color: var(--game-ui-mint); }
+
+.original-shop-deed .deed-owner {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: .55em;
+  padding: .48em .6em;
+}
+
+.original-shop-deed .deed-owner dt { color: var(--game-ui-mint); }
+.original-shop-deed .deed-owner dd { font-size: 1.15em; font-weight: 740; }
+.deed-owner .original-ownership-mark { font-size: 1.24em; }
+
+.deed-shop-mark {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: min(80%, 4.7em);
+  aspect-ratio: 1;
+  color: var(--game-ui-mint);
+}
+
+.deed-shop-mark-awning {
+  box-sizing: border-box;
+  width: 89%;
+  height: 1.3em;
+  border: 2px solid currentColor;
+  border-radius: 3px 3px 6px 6px;
+  transform: perspective(3em) rotateX(26deg);
+  transform-origin: bottom;
+  background: repeating-linear-gradient(90deg, #497d69 0 15%, #efd392 15% 31%);
+}
+
+.deed-shop-mark-building {
+  box-sizing: border-box;
+  width: 77%;
+  height: 2.65em;
+  border: 2px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  background:
+    linear-gradient(currentColor, currentColor) center 29% / 60% 2px no-repeat,
+    linear-gradient(#163b38, #163b38) 79% 100% / 32% 68% no-repeat,
+    linear-gradient(#2b504c, #2b504c);
+}
+
+@media (max-width: 580px) {
+  .original-shop-deed {
+    inset: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-rows: auto auto minmax(12px, 1fr) auto auto;
+    align-items: start;
+    gap: 5px;
+  }
+
+  .original-shop-deed :is(.deed-question, .deed-actions, .deed-owner, .deed-property, .deed-cash) {
+    position: static;
+    width: 100%;
+  }
+
+  .original-shop-deed .deed-question { grid-row: 1; font-size: clamp(19px, 4.6vw, 29px); }
+  .original-shop-deed :is(.deed-actions, .deed-owner) { grid-row: 2; }
+  .original-shop-deed .deed-actions { grid-template-columns: 1fr 1fr; }
+  .app-shell .original-shop-deed .deed-actions > button { min-height: 40px; font-size: clamp(15px, 3.9vw, 23px); }
+  .original-shop-deed .deed-property { grid-row: 4; }
+  .original-shop-deed .deed-cash { grid-row: 5; }
+  .deed-storefront,
+  .deed-storefront img { min-height: 68px; height: min(14vh, 102px); }
+}

@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect } from "react";
 import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { formatGold } from "./format";
+import { squareName } from "./format";
 import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import { NativeBitmapText } from "./NativeBitmapText";
@@ -12,6 +13,9 @@ import { districtLabel } from "./stockOverlay";
 import type { PresentationState } from "./useGameClient";
 import { PACING } from "./presentationTiming";
 import "./financePresentation.css";
+import { OriginalRentReceipt } from "./OriginalGameOverlays";
+import { packMeta } from "./assets/gameAssetPack";
+import { useShopDesignSelection } from "./shopDesignSelection";
 
 import { FinanceCanvas, FinanceArrow, FinanceConfirm, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
 
@@ -67,10 +71,19 @@ function GoldAmount({ amount, size }: { amount: number; size: number }) {
 }
 
 export function RentPaymentOverlay(props: ResultProps) {
-  const { presentation } = props;
+  const { presentation, state } = props;
   const payment = rentPaymentFacts(presentation.data, presentation.playerId);
   const controls = useResultControls(props);
+  const shopDesign = useShopDesignSelection();
   const showDividends = payment.dividends.length > 0 && (!presentation.coordinated || (presentation.elapsed ?? 0) >= PACING.dividends);
+  if (packMeta.id === "project") {
+    const shop = state?.board.squares.find(square => square.id === payment.squareId);
+    return <OriginalRentReceipt variant={shopDesign.variant} payer={identity(payment.payerId).name}
+      owner={identity(payment.ownerId).name} shopName={shop ? squareName(shop) : undefined}
+      amount={payment.rentAmount} controls={controls}
+      dividends={showDividends ? payment.dividends.map(item => ({name:identity(item.playerId).name,
+        amount:item.amount,color:identity(item.playerId).color})) : undefined}/>;
+  }
   return <FinanceCanvas className="finance-payment-overlay" layout="ui_game_016.brlyt" label="Shop payment">
     <section className="finance-receipt native-finance-frame" style={nativeFrameStyle(13)}>
       <div className="finance-payer"><NativeBitmapText text={identity(payment.payerId).name} size={16}/></div>

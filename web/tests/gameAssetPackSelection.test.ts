@@ -5,7 +5,7 @@ import test from "node:test";
 import { selectGameAssetPack } from "../assetPackSelection.js";
 
 test("asset pack selection defaults to reference and accepts isolated packs", () => {
-  assert.equal(selectGameAssetPack(undefined), "reference");
+  assert.equal(selectGameAssetPack(undefined), "project");
   assert.equal(selectGameAssetPack("project"), "project");
   assert.equal(selectGameAssetPack("none"), "none");
 });

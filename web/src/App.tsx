@@ -79,6 +79,8 @@ import {
 } from "./playerStatusPresentation";
 import { getPromptHelp, getPromptTitle } from "./promptMetadata";
 import { ShopDecision } from "./ShopDecision";
+import { OriginalShopTransaction } from "./OriginalShopTransaction";
+import { useShopDesignSelection } from "./shopDesignSelection";
 import { CannonTargetChoice, SpecialDecisionChoice } from "./SpecialDecisionChoice";
 import { StopConfirmationControls } from "./StopConfirmationControls";
 import { TurnMenu } from "./TurnMenu";
@@ -90,7 +92,7 @@ import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { UiKeyboardNavigation } from "./KeyboardNavigation";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { getRollPhaseVisibility } from "./rollPhaseVisibility";
-import { shopRankArt, suitIcon, uiAsset } from "./assets/gameAssetPack";
+import { packMeta, shopRankArt, suitIcon, uiAsset } from "./assets/gameAssetPack";
 import {
   boardSelectionScrimPath,
   clampInvestmentAmount,
@@ -604,7 +606,7 @@ function isGameplayHotkeySuppressed(): boolean {
   return document.body.dataset.gameplayHotkeysSuppressed === "true";
 }
 
-function App() {
+function App({ autoConnect = false }: { autoConnect?: boolean }) {
   useEffect(() => {
     const suppressRepeatedConfirm = (event: KeyboardEvent) => {
       if (!event.repeat || !["Enter", " "].includes(event.key) || isGameplayHotkeySuppressed()) return;
@@ -635,8 +637,16 @@ function App() {
     clearReportSubmission,
     acknowledgePresentation,
     dismissPresentation,
-  } = useGameClient(DEFAULT_URI, boardReady, nativeTrodain);
-  const [uri, setUri] = useState(DEFAULT_URI);
+  } = useGameClient(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI, boardReady, nativeTrodain);
+  const [uri, setUri] = useState(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI);
+  const autoConnectStarted = useRef(false);
+  const shopDesign = useShopDesignSelection();
+  useEffect(() => {
+    if (!autoConnect || autoConnectStarted.current) return;
+    autoConnectStarted.current = true;
+    connect("ws://review-scene.invalid");
+    return () => { autoConnectStarted.current = false; };
+  }, [autoConnect, connect]);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
   const [reporterOpen, setReporterOpen] = useState(false);
   const [selectedSquareId, setSelectedSquareId] = useState<number | null>(null);
@@ -964,7 +974,8 @@ function App() {
     return clientState.gameState.board.squares.find((square) => square.id === selectedSquareId) ?? null;
   }, [clientState.gameState, selectedSquareId]);
 
-  const decisionRequest = nativeTrodain && !blockingPresentationActive &&
+  const projectTrodain = packMeta.id === "project" && Boolean(clientState.gameState && isCastleTrodain(clientState.gameState.board));
+  const decisionRequest = (nativeTrodain || projectTrodain) && !blockingPresentationActive &&
     clientState.pendingRequest && ["CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(clientState.pendingRequest.type)
       ? clientState.pendingRequest : null;
   const decisionSquare = decisionRequest && clientState.gameState?.board.squares.find(
@@ -973,7 +984,18 @@ function App() {
   const activeDecision = decisionSquare && decisionRequest ? { square: decisionSquare, request: decisionRequest } : null;
   const auctionSquare = nativeTrodain && clientState.pendingRequest?.type === "AUCTION_BID"
     ? clientState.gameState?.board.squares.find(square => square.id === clientState.pendingRequest?.data.square_id) : null;
-  const purchaseResult = nativeTrodain ? purchasedShop(activePresentation) : null;
+  const purchaseResult = nativeTrodain || projectTrodain ? purchasedShop(activePresentation) : null;
+  const originalShopMode = projectTrodain;
+  const originalPurchaseDecision = originalShopMode && activeDecision?.request.type === "BUY_SHOP"
+    ? activeDecision : null;
+  const purchaseBuyerBefore = purchaseResult && activePresentation?.before
+    ? activePresentation.before.players.find(player => player.player_id === purchaseResult.property_owner) : null;
+  const purchaseBuyerAfter = purchaseResult && activePresentation?.after
+    ? activePresentation.after.players.find(player => player.player_id === purchaseResult.property_owner) : null;
+  const originalPurchaseSettlement = originalShopMode && purchaseResult && purchaseBuyerBefore && purchaseBuyerAfter
+    ? { square: purchaseResult, actorId: purchaseBuyerAfter.player_id,
+      price: purchaseBuyerBefore.ready_cash - purchaseBuyerAfter.ready_cash,
+      cashBefore: purchaseBuyerBefore.ready_cash, cashAfter: purchaseBuyerAfter.ready_cash } : null;
   const purchaseSquare = activeDecision && ["BUY_SHOP", "FORCED_BUYOUT"].includes(activeDecision.request.type)
     ? activeDecision.square : purchaseResult;
   const focusSquare = activeDecision?.square ?? purchaseResult ?? (
@@ -1075,7 +1097,7 @@ function App() {
         />
       ) : (
         <>
-          {purchaseSquare
+          {originalPurchaseDecision || originalPurchaseSettlement ? null : purchaseSquare && !originalShopMode
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={purchaseSquare} playerId={activeDecision?.request.player_id ?? purchaseResult?.property_owner ?? null} />
             : nativeTrodain && liquidationRequest && liquidationAssetMode === "choose"
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={liquidationRequest.player_id}/>
@@ -1252,14 +1274,24 @@ function App() {
                     request={clientState.pendingRequest}
                     state={clientState.gameState}
                     nativeTrodain={nativeTrodain}
+                    projectOriginal={projectTrodain}
                     onSubmit={submitResponse}
                     connected={clientState.status === "connected"}
                     responsePending={clientState.responsePending}
                   />
                 ))}
-              <SquarePanel native={nativeTrodain} square={focusSquare} state={clientState.gameState} />
+              {!originalPurchaseDecision && !originalPurchaseSettlement && <SquarePanel native={nativeTrodain} square={focusSquare} state={clientState.gameState} />}
             </aside>
-            {activeDecision && <ShopDecision key={`${activeDecision.request.type}:${activeDecision.square.id}`}
+            {originalPurchaseDecision ? <OriginalShopTransaction variant={shopDesign.variant} art={shopDesign.artwork}
+              state={clientState.gameState} square={originalPurchaseDecision.square} actorId={originalPurchaseDecision.request.player_id}
+              price={Number(originalPurchaseDecision.request.data.cost ?? originalPurchaseDecision.square.shop_current_value ?? originalPurchaseDecision.square.shop_base_value ?? 0)}
+              responsePending={clientState.responsePending} onDecision={submitResponse}/>
+            : originalPurchaseSettlement ? <OriginalShopTransaction variant={shopDesign.variant} art={shopDesign.artwork}
+              state={clientState.gameState} square={originalPurchaseSettlement.square} actorId={originalPurchaseSettlement.actorId}
+              price={originalPurchaseSettlement.price} visitingFee={currentShopRent(clientState.gameState, originalPurchaseSettlement.square)}
+              responsePending={false} onDecision={() => undefined}
+              settled={{ownerName:`Player ${originalPurchaseSettlement.actorId + 1}`,cashBefore:originalPurchaseSettlement.cashBefore,cashAfter:originalPurchaseSettlement.cashAfter}}/>
+            : activeDecision && <ShopDecision key={`${activeDecision.request.type}:${activeDecision.square.id}`}
               request={activeDecision.request} square={activeDecision.square}
               pending={clientState.responsePending} onSubmit={submitResponse} />}
           </section>
@@ -1349,7 +1381,7 @@ function App() {
       )}
 
       {activePresentation?.type === "rent_payment" && (
-        nativeTrodain ? <RentPaymentOverlay
+        nativeTrodain || projectTrodain ? <RentPaymentOverlay
           presentation={activePresentation}
           state={clientState.gameState}
           assignedPlayerId={clientState.playerId}
@@ -1613,7 +1645,7 @@ type BoardPanelProps = Parameters<typeof SvgBoardPanel>[0] & {
 
 function BoardPanel(props: BoardPanelProps) {
   const [threeDimensional, setThreeDimensional] = useState(
-    () => new URLSearchParams(window.location.search).get("renderer") !== "2d",
+    () => window.location.pathname !== "/review-scene" && new URLSearchParams(window.location.search).get("renderer") !== "2d",
   );
   useEffect(() => { if (!threeDimensional && props.state) props.onReady(); }, [threeDimensional, props.state]);
   const artwork = useMemo(() => {
@@ -6637,6 +6669,7 @@ function PromptPanel({
   request,
   state,
   nativeTrodain,
+  projectOriginal,
   onViewBoard,
   onSubmit,
   connected,
@@ -6645,6 +6678,7 @@ function PromptPanel({
   request: InputRequest | null;
   state: GameState | null;
   nativeTrodain: boolean;
+  projectOriginal: boolean;
   onViewBoard: () => void;
   onSubmit: (value: unknown) => void;
   connected: boolean;
@@ -6679,6 +6713,7 @@ function PromptPanel({
           request={request}
           state={state}
           nativeTrodain={nativeTrodain}
+          projectOriginal={projectOriginal}
           amount={amount}
           amountNumber={amountNumber}
           responsePending={responsePending}
@@ -6699,6 +6734,7 @@ function PromptControls({
   request,
   state,
   nativeTrodain,
+  projectOriginal,
   onViewBoard,
   amount,
   amountNumber,
@@ -6709,6 +6745,7 @@ function PromptControls({
   request: InputRequest;
   state: GameState | null;
   nativeTrodain: boolean;
+  projectOriginal: boolean;
   onViewBoard: () => void;
   amount: string;
   amountNumber: number;
@@ -6719,7 +6756,7 @@ function PromptControls({
   const data = request.data;
 
   if (request.type === "PRE_ROLL") {
-    return <TurnMenu onViewBoard={onViewBoard} nativeTrodain={nativeTrodain} responsePending={responsePending} onSubmit={onSubmit} />;
+    return <TurnMenu onViewBoard={onViewBoard} nativeTrodain={nativeTrodain} projectOriginal={projectOriginal} responsePending={responsePending} onSubmit={onSubmit} />;
   }
 
   if (request.type === "CHOOSE_PATH") {

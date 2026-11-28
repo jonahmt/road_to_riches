@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { NativeBitmapText } from "./NativeBitmapText";
+import { OriginalTurnActions } from "./OriginalGameOverlays";
+import { packMeta } from "./assets/gameAssetPack";
+import { useShopDesignSelection } from "./shopDesignSelection";
 import "./TurnMenu.css";
 
 const ACTIONS = [
@@ -13,13 +16,15 @@ const ACTIONS = [
 
 type Action = (typeof ACTIONS)[number][0];
 
-export function TurnMenu({ nativeTrodain, responsePending, onSubmit, onViewBoard }: {
+export function TurnMenu({ nativeTrodain, projectOriginal = false, responsePending, onSubmit, onViewBoard }: {
   nativeTrodain: boolean;
+  projectOriginal?: boolean;
   responsePending: boolean;
   onSubmit: (value: unknown) => void;
   onViewBoard?: () => void;
 }) {
   const [submenu, setSubmenu] = useState<"root" | "shops" | "other">("root");
+  const shopDesign = useShopDesignSelection();
   const text = (label: string, size = 15) => nativeTrodain ? <NativeBitmapText text={label} size={size} /> : label;
   const actionButton = (value: Action, label: string) => <button key={value} type="button"
     className="secondary native-turn-action" data-turn-action={value} aria-label={label}
@@ -39,6 +44,21 @@ export function TurnMenu({ nativeTrodain, responsePending, onSubmit, onViewBoard
     </button>
     {(submenu === "shops" ? ACTIONS.slice(2, 4) : ACTIONS.slice(4)).map(([value, label]) => actionButton(value, label))}
   </>;
+
+  if (projectOriginal && packMeta.id === "project") {
+    const entries = submenu === "root" ? [
+      {key:"roll",label:"Roll",onSelect:()=>onSubmit("roll")},
+      {key:"view_board",label:"View board",onSelect:()=>onViewBoard?.(),disabled:!onViewBoard},
+      {key:"sell_stock",label:"Sell stocks",onSelect:()=>onSubmit("sell_stock")},
+      {key:"manage_shops",label:"Manage shops",onSelect:()=>setSubmenu("shops"),expanded:false},
+      {key:"other",label:"Other",onSelect:()=>setSubmenu("other"),expanded:false},
+    ] : [
+      {key:"back",label:"‹ Back",onSelect:()=>setSubmenu("root"),back:true},
+      ...(submenu === "shops" ? ACTIONS.slice(2,4) : ACTIONS.slice(4)).map(([key,label]) => ({key,label,onSelect:()=>onSubmit(key)})),
+    ];
+    return <OriginalTurnActions variant={shopDesign.variant} entries={entries.map(entry => ({...entry,
+      disabled:responsePending || ("disabled" in entry && Boolean(entry.disabled))}))}/>;
+  }
 
   return (
     <div className={`turn-menu native-turn-menu${nativeTrodain ? " is-native-trodain" : ""}`} role="group"

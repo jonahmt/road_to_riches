@@ -4,6 +4,9 @@ import App from "./App";
 import "./styles.css";
 import "./polish.css";
 import "./NativeGameUi.css";
+import { installReviewSceneTransport } from "./reviewSceneTransport";
+
+installReviewSceneTransport();
 
 const root = document.getElementById("root");
 
@@ -13,6 +16,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App autoConnect={window.location.pathname === "/review-scene"} />
   </StrictMode>,
 );

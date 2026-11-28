@@ -24,6 +24,36 @@ experimental branch, so the tag remains a stable comparison and recovery point.
 
 ## Original Wii graphics import
 
+### Project-original transaction style slice
+
+The `codex/original-shop-ui` slice replaces the reference-only shop transaction
+presentation with project-owned artwork while keeping the established board,
+camera context, input values, and presentation boundaries. The visual brief stays
+close to the readable Fortune Street composition—board visible behind a compact
+property deed, strong purchase amount, cash before/after, and an explicit two-choice
+decision—but uses bespoke merchant-led illustration, color, type, and emblem details.
+It does not copy Nintendo art. The stable style IDs are `merchant` and `midnight`;
+the stable project-art IDs are `storefront` and `mark`. Merchant/storefront is the
+default. Both style choices use the same actor, camera, authoritative fixture, and
+board framing so review comparisons measure the UI rather than different scenes.
+
+The same selected style applies to the local pre-roll action menu, ordinary shop
+purchase and settlement, and the rent receipt. Existing server responses remain
+unchanged: purchase sends the existing boolean, turn actions send their existing
+values, and rent uses the existing owner acknowledgment. The project pack is now
+the normal no-environment build; explicit `reference` and `none` builds remain
+available. Missing project imagery falls back to the project-owned shop mark and
+state-derived text, never to reference assets.
+
+`/review-scene` is an explicit embeddable design-review entry, separate from live
+games. It renders the production App and components over one deterministic Trodain
+snapshot through a private in-browser transport. Stable stages are `turn-menu`,
+`purchase`, `settled`, and `rent`; query parameters and the
+`rtr:shop-review-selection` postMessage select the stage/style/art. The review
+service persists the selection through `/api/design-review/v1/selection`. Ordinary
+games opportunistically read that server-owned selection and safely use defaults
+when the review service is absent. Review fixtures never enter a live match.
+
 The `codex/fortune-street-graphics` branch starts from the 3D experiment at
 `ed8e1e8`. Its target is a 1:1 recreation of the Wii presentation, including the in-game
 HUD and menus, models, textures, shading, animation, camera and effects.

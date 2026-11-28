@@ -21,6 +21,7 @@ export type UiAssetRole =
 export const uiAsset = (role: UiAssetRole): string | undefined => asset(role);
 export const ventureCardFace = (id: number): string | undefined => asset(`venture.card.${id}`);
 export const shopRankArt = (rank: number): string | undefined => asset(`shop.rank.${rank}`);
+export const originalShopStorefrontArt = (): string | undefined => asset("shop.purchase.illustration");
 export const financeWindow = (frame: number): string | undefined => asset(`finance.window.${frame}`);
 export const seatPortrait = (key: string | undefined): string | undefined => key ? asset(`portrait.${key}`) : undefined;
 export const suitIcon = (suit: string): string | undefined => asset(`suit.${suit.toLowerCase()}`);
