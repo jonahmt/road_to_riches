@@ -27,12 +27,14 @@ def count_owned_in_district(board: BoardState, district_id: int, owner_id: int) 
     )
 
 
-def current_rent(board: BoardState, square: SquareInfo) -> int:
+def current_rent(
+    board: BoardState, square: SquareInfo, *, owned_count: int | None = None
+) -> int:
     """Calculate current rent for a shop.
 
     Formula: LUT * base_rent * (2 * current_value - base_value) / base_value
     """
-    if square.property_owner is None:
+    if owned_count is None and square.property_owner is None:
         return 0
     if square.shop_base_rent is None or square.shop_base_value is None:
         return 0
@@ -41,7 +43,10 @@ def current_rent(board: BoardState, square: SquareInfo) -> int:
 
     district_id = square.property_district
     num_total = count_district_shops(board, district_id)
-    num_owned = count_owned_in_district(board, district_id, square.property_owner)
+    num_owned = owned_count
+    if num_owned is None:
+        assert square.property_owner is not None
+        num_owned = count_owned_in_district(board, district_id, square.property_owner)
 
     lut = rent_multiplier(num_owned, num_total)
     base_rent = square.shop_base_rent
@@ -52,13 +57,15 @@ def current_rent(board: BoardState, square: SquareInfo) -> int:
     return int(rent)
 
 
-def max_capital(board: BoardState, square: SquareInfo) -> int:
+def max_capital(
+    board: BoardState, square: SquareInfo, *, owned_count: int | None = None
+) -> int:
     """Calculate max remaining investment capacity for a shop.
 
     Formula: LUT * base_value - current_value
     Result is clamped to >= 0.
     """
-    if square.property_owner is None:
+    if owned_count is None and square.property_owner is None:
         return 0
     if square.shop_base_value is None or square.shop_current_value is None:
         return 0
@@ -67,7 +74,10 @@ def max_capital(board: BoardState, square: SquareInfo) -> int:
 
     district_id = square.property_district
     num_total = count_district_shops(board, district_id)
-    num_owned = count_owned_in_district(board, district_id, square.property_owner)
+    num_owned = owned_count
+    if num_owned is None:
+        assert square.property_owner is not None
+        num_owned = count_owned_in_district(board, district_id, square.property_owner)
 
     lut = max_cap_multiplier(num_owned, num_total)
     cap = lut * square.shop_base_value - square.shop_current_value

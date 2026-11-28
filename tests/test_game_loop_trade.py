@@ -34,7 +34,9 @@ def _give_shop(state: GameState, player_id: int, square_id: int) -> None:
 
 def _drain(loop: GameLoop) -> None:
     while not loop.pipeline.is_empty:
-        loop.pipeline.process_next(loop.state)
+        event = loop.pipeline.process_next(loop.state)
+        assert event is not None
+        loop._dispatch(event)
 
 
 class TestHandleTrade:
@@ -223,3 +225,33 @@ class TestExecuteTrade:
         _drain(loop)
         assert loop.state.players[0].ready_cash == 2000 + 400
         assert loop.state.players[1].ready_cash == 2000 - 400
+
+
+    def test_same_district_swap_does_not_present_a_transient_gain(self):
+        loop = _make_loop()
+        _give_shop(loop.state, 0, 1)
+        _give_shop(loop.state, 1, 2)
+        loop._execute_trade(0, 1, [1], [2], 25)
+        _drain(loop)
+        loop.input.show_district_shop_expansion.assert_not_called()
+
+    def test_net_gain_presents_only_after_the_full_trade_and_gold(self):
+        loop = _make_loop()
+        _give_shop(loop.state, 0, 1)
+        _give_shop(loop.state, 1, 2)
+        _give_shop(loop.state, 1, 4)
+        at_presentation = []
+        loop.input.show_district_shop_expansion.side_effect = (
+            lambda state, data: at_presentation.append((state.players[0].ready_cash, data))
+        )
+        loop._execute_trade(0, 1, [1], [2, 4], 250)
+        _drain(loop)
+
+        assert len(at_presentation) == 1
+        cash, data = at_presentation[0]
+        assert cash == 1750
+        assert data["player_id"] == 0
+        assert data["previous_owned_count"] == 1
+        assert data["owned_count"] == 2
+        assert [shop["square_id"] for shop in data["shops"]] == [2, 4]
+        assert [shop["old_owned_count"] for shop in data["shops"]] == [1, 1]

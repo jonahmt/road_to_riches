@@ -11,7 +11,8 @@ from unittest.mock import Mock
 import pytest
 
 from road_to_riches.board import load_board
-from road_to_riches.engine.game_loop import GameLog
+from road_to_riches.engine.game_loop import GameConfig, GameLog, GameLoop
+from road_to_riches.events.game_events import BuyShopEvent
 from road_to_riches.models.game_state import GameState
 from road_to_riches.models.player_state import PlayerState
 from road_to_riches.protocol import (
@@ -550,3 +551,49 @@ def test_venture_cell_response_keeps_prompt_open_after_illegal_claim(player_inpu
     assert player_input.receive_response((0, 1), ws, player_id=1)
     assert not player_input.receive_response((0, 2), ws, player_id=1)
     assert player_input._response == (0, 1)
+
+
+def test_district_growth_orders_receipt_confirmations_overview_and_stock_reveal(
+    player_input, monkeypatch
+):
+    state = _make_state()
+    BuyShopEvent(player_id=0, square_id=1).execute(state)
+    BuyShopEvent(player_id=0, square_id=2).execute(state)
+    state.stock.get_price(0).value_component = 4
+    player_input._send_state(state)
+    player_input.pacer.enabled = True
+    beats = []
+
+    def record_beat(after, kind, data, owner, *, request_id=None, confirmation=None):
+        beats.append((
+            kind, data, owner, request_id, confirmation is not None,
+            after["stock"]["stocks"][0]["value_component"],
+        ))
+        player_input.pacer.published = after
+
+    monkeypatch.setattr(player_input.pacer, "run", record_beat)
+    loop = GameLoop(GameConfig(board_path="boards/test_board.json"), player_input, state)
+    loop._execute_event(BuyShopEvent(player_id=0, square_id=4))
+
+    assert beats[0][0] == "state_changed"
+    assert beats[0][1]["district_shop_expansion"]["acquired_square_id"] == 4
+    assert [beat[1]["stage"] for beat in beats[1:-1]] == [
+        "intro", "monopoly", "overview", "shop", "shop", "shop", "return",
+    ]
+    assert [beat[1]["shop_index"] for beat in beats[1:-1]] == [-1, -1, -1, 0, 1, 2, -1]
+    assert [beat[4] for beat in beats[1:-1]] == [True, True, False, True, True, True, False]
+    assert len({beat[3] for beat in beats if beat[4]}) == 6
+    assert all(beat[5] == 4 for beat in beats[:-1])
+    assert beats[-1][0] == "stock_price_changed"
+    assert beats[-1][5] == state.stock.get_price(0).value_component
+
+
+def test_non_pacing_clients_do_not_get_a_blocking_district_growth(player_input, monkeypatch):
+    run = Mock()
+    monkeypatch.setattr(player_input.pacer, "run", run)
+    state = _make_state()
+    loop = GameLoop(GameConfig(board_path="boards/test_board.json"), player_input, state)
+    loop._execute_event(BuyShopEvent(player_id=0, square_id=1))
+    loop._execute_event(BuyShopEvent(player_id=0, square_id=2))
+    run.assert_not_called()
+    assert player_input._pending_presentation is None

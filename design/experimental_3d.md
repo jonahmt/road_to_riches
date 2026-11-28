@@ -1459,3 +1459,29 @@ Production dice result-to-movement times measured 2615ms at 1×, 1773ms at 1.5×
 and 1317ms at 2×. Each four-second spinning sample rendered 241 frames, with
 median 16.7ms and p95 at most 16.8ms. These are local measurements, not a guarantee
 for other devices. Evidence remains in the ignored `.runtime/reviews/polish/`.
+
+### District shop expansion
+
+The browser uses an ordered presentation sequence after buying or receiving
+enough shops to increase the player's ownership in a district. A landed
+purchase announces the new shop count. A complete district gets its own
+domination notice, followed by a wider oblique overview with shop highlights
+and hidden board characters. Every affected shop gets a camera stop in board
+order. The normal purchase state and status totals are applied immediately.
+The shop signs and native models read the prior shop price until their
+individual stops, including the acquired shop's standalone price. The
+shop-price increase and resulting maximum capital come from the server.
+Unowned shops and other players' shops have no camera stops.
+
+Each camera stop settles before it reveals the new sign and building tier.
+The board stays lit behind the silver message frame. A short lift, gold ring,
+and sparks mark the price reveal. The owner advances each notice with the Wii
+confirm control, Enter, or Space. Observers follow the same server stages and
+AI stages run automatically. A separate return stage restores the pre-tour
+camera before the next gameplay input. The 2D renderer pans to the same
+squares and updates the same sign values.
+
+The [Wii reference's negotiated second and third acquisitions](https://www.youtube.com/watch?v=X2qSb8pwSMM&t=174s)
+show the stage-by-stage shop prices. The [landed fourth acquisition](https://www.youtube.com/watch?v=X2qSb8pwSMM&t=199s)
+shows the count notice, domination notice, overview, and four stops. In that
+sequence the acquired Bakery is the third stop in board order.

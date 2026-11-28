@@ -11,10 +11,14 @@ import json
 import threading
 from unittest.mock import create_autospec
 
+import pytest
+
 from road_to_riches.board import load_board
+from road_to_riches.engine.bankruptcy import LiquidationAuctionSellEvent
 from road_to_riches.engine.game_loop import GameConfig, GameLog, GameLoop, PlayerInput
 from road_to_riches.events.event import GameEvent
 from road_to_riches.events.game_events import (
+    AuctionSellEvent,
     BuyShopEvent,
     BuyStockEvent,
     BuyVacantPlotEvent,
@@ -25,6 +29,7 @@ from road_to_riches.events.game_events import (
     PresentationBarrierEvent,
     RenovatePropertyEvent,
     SellStockEvent,
+    TransferPropertyEvent,
     WarpEvent,
 )
 from road_to_riches.events.pipeline import EventPipeline
@@ -726,6 +731,64 @@ class TestEndTurnEvent:
         assert TickStatusesEvent in queued_types
         assert GameOverCheckEvent in queued_types
         assert AdvanceTurnEvent in queued_types
+
+
+class TestDistrictShopExpansion:
+    def test_first_shop_stays_quiet_then_second_and_third_use_settled_metrics(self):
+        loop = _make_loop()
+        loop._execute_event(BuyShopEvent(player_id=0, square_id=4))
+        loop.input.show_district_shop_expansion.assert_not_called()
+        loop._execute_event(BuyShopEvent(player_id=0, square_id=1))
+
+        data = loop.input.show_district_shop_expansion.call_args.args[1]
+        assert data == {
+            "player_id": 0,
+            "district_id": 0,
+            "acquired_square_id": 1,
+            "previous_owned_count": 1,
+            "owned_count": 2,
+            "total_shops": 3,
+            "shops": [
+                {"square_id": 1, "old_owned_count": 1, "old_rent": 30, "new_rent": 45,
+                 "old_max_capital": 100, "new_max_capital": 250},
+                {"square_id": 4, "old_owned_count": 1, "old_rent": 26, "new_rent": 39,
+                 "old_max_capital": 90, "new_max_capital": 225},
+            ],
+            "cause_event": "BuyShopEvent",
+        }
+        loop._execute_event(BuyShopEvent(player_id=0, square_id=2))
+        data = loop.input.show_district_shop_expansion.call_args.args[1]
+        assert data["owned_count"] == 3
+        assert [shop["square_id"] for shop in data["shops"]] == [1, 2, 4]
+        assert [shop["old_owned_count"] for shop in data["shops"]] == [2, 1, 2]
+        assert [shop["new_rent"] for shop in data["shops"]] == [112, 165, 97]
+        assert [shop["new_max_capital"] for shop in data["shops"]] == [1000, 1300, 900]
+
+        loop._execute_event(InvestInShopEvent(player_id=0, square_id=1, amount=10))
+        loop.input.notify(loop.state, loop.log)
+        assert loop.input.show_district_shop_expansion.call_count == 2
+
+    @pytest.mark.parametrize(("event", "previous_owner"), [
+        (ForcedBuyoutEvent(buyer_id=1, square_id=2), 0),
+        (TransferPropertyEvent(from_player_id=0, to_player_id=1, square_id=2, price=300), 0),
+        (AuctionSellEvent(seller_id=0, square_id=2, winner_id=1, winning_bid=300), 0),
+        (LiquidationAuctionSellEvent(square_id=2, winner_id=1, winning_bid=300), None),
+    ])
+    def test_transfer_expands_the_actual_buyer_district(self, event, previous_owner):
+        loop = _make_loop()
+        loop._execute_event(BuyShopEvent(player_id=1, square_id=1))
+        if previous_owner is not None:
+            loop._execute_event(BuyShopEvent(player_id=previous_owner, square_id=2))
+        loop._execute_event(event)
+
+        data = loop.input.show_district_shop_expansion.call_args.args[1]
+        assert data["player_id"] == 1
+        assert data["owned_count"] == 2
+        assert data["cause_event"] == event.event_type
+        assert data["shops"][1] == {
+            "square_id": 2, "old_owned_count": 1, "old_rent": 44, "new_rent": 66,
+            "old_max_capital": 130, "new_max_capital": 325,
+        }
 
 
 class TestStockPricePresentations:

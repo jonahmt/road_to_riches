@@ -339,6 +339,7 @@ export function useGameClient(defaultUri: string, rendererReady = true, nativeBo
               pendingInputType.current = isAssignedPrompt ? request.type : null;
               return {
                 ...current,
+                presentations: current.presentations.filter(item => !item.serverResolved || !item.localComplete),
                 pendingRequest: isAssignedPrompt ? request : request.type === "AUCTION_BID"
                   ? { ...request, data: { ...request.data, observing: true } } : null,
                 responsePending: false,

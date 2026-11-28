@@ -327,6 +327,9 @@ class PlayerInput(ABC):
     def show_auction_result(self, state: GameState, data: dict) -> None:
         """Present a completed auction using the settled board and cash balances."""
 
+    def show_district_shop_expansion(self, state: GameState, data: dict) -> None:
+        """Present a settled district expansion when visual pacing is supported."""
+
     def notify_ui(self, notification_type: str, data: dict[str, Any] | None = None) -> None:
         """Notify the UI about semantic, non-log presentation metadata.
 
@@ -570,12 +573,15 @@ class GameLoop:
                     )
                 )
             case AuctionSellEvent() | LiquidationAuctionSellEvent():
-                self.input.show_auction_result(self.state, {
+                receipt = {
                     "square_id": event.square_id,
                     "winner_id": event.winner_id,
                     "winning_bid": event.winning_bid,
                     "seller_id": event.seller_id if isinstance(event, AuctionSellEvent) else None,
-                })
+                }
+                if event._district_shop_expansions:
+                    receipt["district_shop_expansion"] = event._district_shop_expansions[0]
+                self.input.show_auction_result(self.state, receipt)
             case VictoryEvent():
                 # Control flow: must set game_over on the loop instance.
                 self.game_over = True
@@ -588,6 +594,8 @@ class GameLoop:
         # TransferPropertyEvent, TransferCashEvent, ScriptEvent,
         # CloseShopsEvent, GainCommissionEvent, etc.) return None
         # from log_message() and produce no output.
+        for expansion in event._district_shop_expansions:
+            self.input.show_district_shop_expansion(self.state, expansion)
         self._present_stock_price_changes(event)
 
     def _present_stock_price_changes(self, event: GameEvent) -> None:
@@ -1901,9 +1909,7 @@ class GameLoop:
                     amount=-gold_offer,
                 )
             )
-        # enqueue_front in reverse to preserve order
-        for evt in reversed(events):
-            self.pipeline.enqueue_front(evt)
+        self.pipeline.enqueue_trade(self.state, events)
 
     # ------------------------------------------------------------------
     # Validation helpers

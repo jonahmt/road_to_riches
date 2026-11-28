@@ -18,6 +18,10 @@ class GameEvent(ABC):
         repr=False,
     )
 
+    _district_shop_expansions: list[dict[str, Any]] = field(
+        default_factory=list, init=False, repr=False
+    )
+
     @property
     def event_type(self) -> str:
         return self.__class__.__name__

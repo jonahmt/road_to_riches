@@ -6,6 +6,7 @@ import { fortuneStreetShopRank, TRODAIN_PLAYER_PALETTES } from "../fortuneStreet
 import type { SquareInfo } from "../protocol";
 import { applyFortuneStreetMaterials, type FortuneStreetMaterialManifest } from "./FortuneStreetMaterial";
 import { ClosingBell, ClosingBellFace } from "./ClosingBell";
+import { playbackNow } from "../playback";
 import { TILE_TOP } from "./geometry";
 import { TextureReadinessContext } from "./textures";
 import { boardMaterialManifest, boardObjectMaterialKey, boardObjectModel, loadPackJson, type BoardModelRole } from "../assets/board3dAssetPack";
@@ -97,8 +98,8 @@ function priceDigits(model: Group, amount: number) {
   return ownedGeometry;
 }
 
-export function NativeBoardTile({ square, price, occupied, reduced, anchor, fallback, storefront }: {
-  square: SquareInfo; price: number; occupied: boolean; reduced: boolean;
+export function NativeBoardTile({ square, price, occupied, reduced, anchor, fallback, storefront, rise }: {
+  square: SquareInfo; price: number; occupied: boolean; reduced: boolean; rise?: string;
   anchor: () => HTMLSpanElement | undefined; fallback: ReactNode; storefront?: ReactNode;
 }) {
   const [floor = "", nativeObject = "", digits = ""] = squareModels(square, price);
@@ -110,6 +111,9 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
   const owner = square.property_owner ?? -1, district = square.property_district ?? -1;
   const [loaded, setLoaded] = useState<{ floor?: Group; object?: Group; digits?: Group; closedSign?: Group }>();
   const mark = useRef<Group>(null);
+  const storefrontGroup = useRef<Group>(null);
+  const riseStart = useRef(0);
+  useEffect(() => { if (rise) riseStart.current = playbackNow(); }, [rise]);
   const point = useMemo(() => new Vector3(), []);
   useEffect(() => {
     if (!floorAvailable && !object) { setLoaded(undefined); return; }
@@ -134,7 +138,11 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
   useEffect(() => () => priceModel?.geometries.forEach(g => g.dispose()), [priceModel]);
   const rotates = object.startsWith("marker.") || object.endsWith(".marker");
   useFrame(({ clock, camera, size }) => {
+    const progress = rise && !reduced ? Math.min(1, Math.max(0, (playbackNow() - riseStart.current) / 620)) : 1;
+    const lift = Math.sin(progress * Math.PI) * .62;
+    if (storefrontGroup.current) storefrontGroup.current.position.y = lift;
     if (!mark.current) return;
+    mark.current.position.y = lift / .4;
     if (rotates && !reduced) mark.current.rotation.y = clock.elapsedTime * 1.5;
     const element = anchor();
     if (!element) return;
@@ -155,6 +163,6 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
       {loaded.closedSign && <primitive object={loaded.closedSign} />}
       {priceModel && <primitive object={priceModel.mesh} />}
     </group>
-    {loaded.floor && storefront}
+    {loaded.floor && storefront && <group ref={storefrontGroup}>{storefront}</group>}
   </>;
 }

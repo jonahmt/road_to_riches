@@ -12,6 +12,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { PLAYER_COLORS } from "../boardColors";
 import { adjacentStepAnimationDuration } from "../cameraTiming";
 import { PresentationMotionContext } from "../usePresentationDirector";
+import { DISTRICT_SHOP_CAMERA_MS, districtShopStage, districtShopExpansion, districtShopCameraTarget } from "../districtShopExpansion";
 import { NATIVE_TRODAIN_STEP_MS } from "../presentationTiming";
 import type { GameState, InputRequest, SquareInfo } from "../protocol";
 import type { ShopUiVariant } from "../shopDesignSelection";
@@ -34,6 +35,7 @@ import {
   fortuneStreetGameCameraBlend, fortuneStreetGameCameraPose, type FortuneStreetGameCameraMode,
 } from "./fortuneStreetGameCamera";
 import { FortuneStreetHeart, hasLocalFortuneStreetHeartAssets } from "./FortuneStreetHeart";
+import { DistrictShopRise } from "./DistrictShopRise";
 import { ClosingBell } from "./ClosingBell";
 import { NativeBoardTile, hasNativeBoardObjects } from "./FortuneStreetBoardObjects";
 import { FortuneStreetBoardEnvironment, hasFortuneStreetBoardEnvironment } from "./FortuneStreetBoardEnvironment";
@@ -103,6 +105,12 @@ function useReducedMotion() {
 }
 
 export default function BoardScene(props: SceneProps) {
+  const { beat } = useContext(PresentationMotionContext);
+  const tourStage = districtShopStage(beat);
+  const tour = districtShopExpansion(beat);
+  const overview = tourStage?.type === "overview";
+  const tourSquareId = districtShopCameraTarget(beat);
+  const growthVisible = tourStage?.type === "shop" && beat?.phase !== "enter";
   const pendingTextures = useRef(new Set<object>());
   const [free, setFree] = useState(Boolean(props.reviewOrbit));
   const [command, setCommand] = useState({ id: 0, action: "reset" });
@@ -141,6 +149,7 @@ export default function BoardScene(props: SceneProps) {
   const isFree = free || props.temporaryFreeCamera;
   const shadowRadius = Math.hypot(extent.width, extent.depth) / 2 + 3;
   const select = (id: number, confirm = false) => {
+    if (tourStage) return;
     if (props.selection) {
       const square = props.state.board.squares.find((square) => square.id === id);
       if (square) { props.squareCursor.jumpTo = square.position; props.squareCursor.reframe = true; }
@@ -165,7 +174,7 @@ export default function BoardScene(props: SceneProps) {
   }, []);
   return <div className="board3d-root" ref={root} data-native-board={nativeBoard && !usesLocalTrodainBackdrop ? "trodain" : undefined}
     data-local-trodain-backdrop={nativeBoard && usesLocalTrodainBackdrop ? "true" : undefined}
-    data-storefront-variant={props.storefrontVariant} data-camera-mode={props.selection ? "selection" : isFree ? "free" : "follow"}>
+    data-storefront-variant={props.storefrontVariant} data-camera-mode={(tourStage?.type === "shop" || overview) ? "district-shop-expansion" : props.selection ? "selection" : isFree ? "free" : "follow"}>
     <RendererBoundary onFallback={props.onFallback}>
       <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.1, far: 1500, position: FOLLOW_CAMERA_OFFSET }}
         gl={{ antialias: true, powerPreference: "high-performance", toneMapping: NeutralToneMapping, toneMappingExposure: 1.08 }}
@@ -194,9 +203,15 @@ export default function BoardScene(props: SceneProps) {
           focused={props.focusDistrictId !== null && square.property_district === props.focusDistrictId}
           activeOccupant={pieces.some((piece) => piece.active && piece.player.position === square.id)
             && pieces.filter((piece) => piece.player.position === square.id).length <= 4}
+          rise={growthVisible && square.id === tourSquareId ? beat?.requestId : undefined}
           reduced={reduced} anchors={anchors.current} onSelect={select} />)}
-        {pieces.map((piece) => <PlayerPiece key={piece.player.player_id} {...piece} native={nativeCharacters} nativeTiming={nativeBoard}
+        {!overview && pieces.map((piece) => <PlayerPiece key={piece.player.player_id} {...piece} native={nativeCharacters} nativeTiming={nativeBoard}
           assignedPlayerId={props.assignedPlayerId} reduced={reduced} anchors={anchors.current} />)}
+        {props.state.board.squares.filter(square =>
+          (growthVisible && square.id === tourSquareId) ||
+          (overview && tour?.shops.some(shop => shop.squareId === square.id)),
+        ).map(square => <DistrictShopRise key={`${beat?.requestId}:${square.id}`}
+          position={square.position} reduced={reduced} />)}
         <SquareAnchors squares={props.state.board.squares} artwork={props.artwork} anchors={anchors.current} />
         {props.selection && <SelectionCursor squares={props.state.board.squares} selection={props.selection}
           cursor={props.squareCursor} onSnap={props.onCursorSquareChange} reduced={reduced} element={selectionCursor} controlsRef={controls} />}
@@ -213,7 +228,8 @@ export default function BoardScene(props: SceneProps) {
     </div>}
     <div className="board3d-anchors" aria-hidden="true">
       {props.state.board.squares.map((square) => <span key={square.id} className="board-square-tile"
-        data-square-id={square.id} data-storefront-model={storefrontForSquare(square)} ref={(node) => {
+        data-square-id={square.id} data-shop-rent={square.type === "SHOP" && square.property_owner !== null
+          ? props.artwork.get(square.id)?.price : undefined} data-storefront-model={storefrontForSquare(square)} ref={(node) => {
           if (node) anchors.current.set(`square:${square.id}`, node);
           else anchors.current.delete(`square:${square.id}`);
         }} />)}
@@ -225,7 +241,7 @@ export default function BoardScene(props: SceneProps) {
     </div>
     {contextLost && <div className="board3d-error" role="alert">The browser lost its 3D graphics context.
       <button onClick={props.onFallback}>Use 2D view</button></div>}
-    <div className="board3d-controls" aria-label="3D board camera">
+    {!tourStage && <div className="board3d-controls" aria-label="3D board camera">
       <div className="board3d-camera-row">
         <button aria-label="Zoom out" onClick={() => sendCommand("out")}>−</button>
         <button onClick={() => sendCommand("reset")}>Reset</button>
@@ -250,7 +266,7 @@ export default function BoardScene(props: SceneProps) {
           !props.selection.eligibleSquareIds.has(props.selectedSquareId)}
           onClick={() => props.selectedSquareId !== null && select(props.selectedSquareId, true)}>Confirm square</button>}
       </details>
-    </div>
+    </div>}
   </div>;
 }
 
@@ -276,6 +292,17 @@ function CameraRig({ nativeBoard, reviewOrbit, stockOpen, state, free, focusDist
   const presentation = useContext(PresentationMotionContext);
   const { camera, gl, size } = useThree();
   const picking = selection !== null;
+  const stage = districtShopStage(presentation.beat);
+  const tourIdKey = stage?.type === "shop" || stage?.type === "overview" || stage?.type === "return"
+    ? presentation.beat?.requestId ?? null : null;
+  const tourId = districtShopCameraTarget(presentation.beat);
+  const tourSquare = tourId === null ? null : state.board.squares.find(square => square.id === tourId);
+  const overviewDistrict = stage?.type === "overview" ? districtShopExpansion(presentation.beat)?.districtId : undefined;
+  const tourView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
+  const tourMotion = useRef<{
+    id: string;
+    from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; start: number;
+  } | null>(null);
   const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const pickerMotion = useRef<{ from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; start: number; duration: number } | null>(null);
   const intro = !nativeBoard && presentation.beat?.type === "turn_started";
@@ -382,6 +409,7 @@ function CameraRig({ nativeBoard, reviewOrbit, stockOpen, state, free, focusDist
   useEffect(() => {
     const orbit = controlsRef.current;
     if (!orbit) return;
+    orbit.enabled = !stage;
     orbit.enableRotate = free && !picking;
     orbit.maxPolarAngle = free && !picking ? Math.PI / 2 - 0.09 : Math.PI / 2.8;
     orbit.enablePan = free && !picking;
@@ -393,7 +421,7 @@ function CameraRig({ nativeBoard, reviewOrbit, stockOpen, state, free, focusDist
       orbit.update();
     }
     previousFree.current = free;
-  }, [free, picking, camera, controlsRef, reduced]);
+  }, [free, picking, camera, controlsRef, reduced, Boolean(stage)]);
   useEffect(() => {
     const orbit = controlsRef.current;
     if (!orbit) return;
@@ -432,6 +460,49 @@ function CameraRig({ nativeBoard, reviewOrbit, stockOpen, state, free, focusDist
   useFrame((_, delta) => {
     const orbit = controlsRef.current;
     if (!orbit || !initialized.current) return;
+    if (tourIdKey !== null) {
+      if (!tourView.current) {
+        tourView.current = { position: camera.position.clone(), target: orbit.target.clone() };
+      }
+      let motion = tourMotion.current;
+      if (motion?.id !== tourIdKey) {
+        const overviewSquares = overviewDistrict === undefined ? [] : state.board.squares.filter(
+          square => square.type === "SHOP" && square.property_district === overviewDistrict,
+        );
+        let toTarget = tourView.current.target;
+        let to = tourView.current.position;
+        if (tourSquare) {
+          const pose = fortuneStreetGameCameraPose("avatar", boardPoint(tourSquare.position));
+          toTarget = new Vector3(...pose.target);
+          to = new Vector3(...pose.eye);
+        } else if (overviewSquares.length) {
+          const bounds = boardExtent(overviewSquares);
+          toTarget = new Vector3(...bounds.center);
+          const span = Math.max(bounds.width, bounds.depth, bounds.width * size.height / size.width);
+          const chase = new Vector3(-.38, .86, .46).normalize().multiplyScalar(Math.max(42, span * 2.2));
+          to = toTarget.clone().add(chase);
+        }
+        motion = {
+          id: tourIdKey,
+          from: camera.position.clone(), fromTarget: orbit.target.clone(), to, toTarget, start: playbackNow(),
+        };
+        tourMotion.current = motion;
+      }
+      const progress = reduced ? 1 : Math.min(1, (playbackNow() - motion.start) / DISTRICT_SHOP_CAMERA_MS);
+      const blend = progress * progress * (3 - 2 * progress);
+      camera.position.lerpVectors(motion.from, motion.to, blend);
+      orbit.target.lerpVectors(motion.fromTarget, motion.toTarget, blend);
+      orbit.update(delta);
+      if (progress >= 1) presentation.complete("district-shop-camera", tourIdKey);
+      return;
+    }
+    if (tourView.current) {
+      camera.position.copy(tourView.current.position);
+      orbit.target.copy(tourView.current.target);
+      orbit.update(delta);
+      tourView.current = null;
+      tourMotion.current = null;
+    }
     if (picking && !savedView.current) {
       savedView.current = { position: camera.position.clone(), target: orbit.target.clone() };
     }
@@ -568,9 +639,9 @@ function SelectionCursor({ squares, selection, cursor, onSnap, reduced, element,
   return null;
 }
 
-function BoardTile({ square, nativeBoard, storefrontVariant, artwork, selected, chosen, eligible, focused, activeOccupant, reduced, anchors, onSelect }: {
+function BoardTile({ square, nativeBoard, storefrontVariant, artwork, selected, chosen, eligible, focused, activeOccupant, reduced, rise, anchors, onSelect }: {
   square: SquareInfo; nativeBoard: boolean; storefrontVariant?: ShopUiVariant; artwork: TileArtwork; selected: boolean; chosen: boolean;
-  eligible: boolean; focused: boolean; activeOccupant: boolean; reduced: boolean; onSelect: (id: number, confirm: boolean) => void;
+  eligible: boolean; focused: boolean; activeOccupant: boolean; reduced: boolean; rise?: string; onSelect: (id: number, confirm: boolean) => void;
   anchors: Map<string, HTMLSpanElement>;
 }) {
   const tile = useRef<Group>(null);
@@ -653,7 +724,7 @@ function BoardTile({ square, nativeBoard, storefrontVariant, artwork, selected, 
     onClick={(event) => click(event, false)} onDoubleClick={(event) => click(event, true)}
     onPointerOver={(event) => { event.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
     {nativeBoard ? <NativeBoardTile square={square} price={artwork.price} reduced={reduced} occupied={activeOccupant}
-      anchor={() => anchors.get(`square:${square.id}`)} fallback={legacyArtwork} storefront={storefront} /> : legacyArtwork}
+      anchor={() => anchors.get(`square:${square.id}`)} fallback={legacyArtwork} storefront={storefront} rise={rise} /> : legacyArtwork}
     {eligible && (selected || chosen || (nativeBoard && focused)) && <group position={[0, 0.46, 0]}>
       {[[-1.84, 0, 0], [1.84, 0, 0], [0, 0, -1.84], [0, 0, 1.84]].map((position, index) =>
         <mesh key={index} position={position as Point3}>

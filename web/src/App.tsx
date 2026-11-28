@@ -1,3 +1,5 @@
+import { DistrictShopExpansionPopup } from "./DistrictShopExpansionPopup";
+import { DISTRICT_SHOP_EXPANDED, DISTRICT_SHOP_CAMERA_MS, districtShopAwaitingReprice, districtShopCameraTarget, districtShopExpansion, districtShopStage } from "./districtShopExpansion";
 import "./gameModalScrim.css";
 import { currentShopRent, remainingShopCapital } from "./shopEconomics";
 import { FinanceCanvas, financeConfirmArt, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
@@ -1073,6 +1075,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={liquidationRequest.player_id}/>
             : <PlayerHud state={clientState.gameState} assignedPlayerId={clientState.playerId}
               cashDeltas={paymentCashDeltas} dividendDeltas={paymentDividendDeltas} nativeTrodain={nativeTrodain || projectTrodain}
+              singlePlayerId={migratedGameplay && activePresentation?.type === DISTRICT_SHOP_EXPANDED &&
+                activePresentation.data.cause_event === "BuyShopEvent" ? activePresentation.playerId : undefined}
               projectVariant={projectTrodain ? shopDesign.variant : undefined} />}
           <section className="game-layout">
             <BoardPanel native={nativeTrodain} onViewBoard={keyboardRequest && ["PRE_ROLL", "CHOOSE_PATH"].includes(keyboardRequest.type) ? () => setBoardOverview(true) : undefined} onNativeBoardChange={setNativeTrodain} stockOpen={Boolean(browsingBoard || stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))} onReady={() => setBoardReady(true)}
@@ -1369,6 +1373,11 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
           onContinue={() => activePresentation.requiresAcknowledgment ? acknowledgePresentation(activePresentation.requestId) : dismissPresentation(activePresentation.requestId)} />
       )}
 
+      {activePresentation?.type === DISTRICT_SHOP_EXPANDED && (
+        <DistrictShopExpansionPopup presentation={activePresentation} assignedPlayerId={clientState.playerId}
+          onContinue={() => acknowledgePresentation(activePresentation.requestId)} />
+      )}
+
       {activePresentation?.type === "stock_price_changed" && (
         nativeTrodain ? <StockPriceChangeOverlay
           presentation={activePresentation}
@@ -1389,7 +1398,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
           "venture_card_revealed", "lucky_roll_result", "venture_card_result", "arcade_intro", "arcade_result",
           "promotion_completed",
           "rent_payment",
-          "stock_price_changed",
+          "stock_price_changed", DISTRICT_SHOP_EXPANDED,
           "suit_collected",
           "dice_rolled", "dice_spinning",
           "turn_started", "piece_moved", "venture_selected", "state_changed",
@@ -1629,14 +1638,17 @@ type BoardPanelProps = Parameters<typeof SvgBoardPanel>[0] & {
 };
 
 function BoardPanel(props: BoardPanelProps) {
+  const { beat } = useContext(PresentationMotionContext);
+  const heldPrices = useMemo(() => new Map(districtShopAwaitingReprice(beat).map(shop => [shop.squareId, shop.oldRent])),
+    [beat?.requestId, beat?.phase]);
   const [threeDimensional, setThreeDimensional] = useState(
     () => window.location.pathname === "/review-scene" || new URLSearchParams(window.location.search).get("renderer") !== "2d",
   );
   useEffect(() => { if (!threeDimensional && props.state) props.onReady(); }, [threeDimensional, props.state]);
   const artwork = useMemo(() => {
     if (!props.state) return new Map<number, TileArtwork>();
-    return new Map(props.state.board.squares.map((square) => [square.id, boardTileArtwork(square, props.state!)]));
-  }, [props.state]);
+    return new Map(props.state.board.squares.map((square) => [square.id, boardTileArtwork(square, props.state!, heldPrices.get(square.id))]));
+  }, [props.state, heldPrices]);
   const bounds = props.state ? getBoardBounds(props.state) : null;
   return <>
     {threeDimensional && props.state && bounds ? <section className="board-panel" aria-label="3D game board">
@@ -1663,7 +1675,8 @@ function BoardPanel(props: BoardPanelProps) {
 
 // Render the existing SVG components into local tile textures. Geometry and game
 // values share the production artwork and formulas rather than a second ruleset.
-function boardTileArtwork(square: SquareInfo, state: GameState): TileArtwork {
+function boardTileArtwork(square: SquareInfo, state: GameState, heldRent?: number): TileArtwork {
+  const displayRent = heldRent ?? (isShopSquare(square) ? currentShopRent(state, square) : 0);
   const shop = isShopSquare(square);
   const object: TileArtwork["object"] = square.type === "CANNON" ? "cannon"
     : square.type === "ROLL_ON" ? "die" : square.type === "SWITCH" ? "switch" : null;
@@ -1723,7 +1736,7 @@ function boardTileArtwork(square: SquareInfo, state: GameState): TileArtwork {
     </svg>,
   ) : null;
   const rentPlaque = shop && square.property_owner !== null ? renderToStaticMarkup(
-    <ShopRentLabel rent={currentShopRent(state, square)} closedTurns={closedShopTurns(square.statuses)} />,
+    <ShopRentLabel rent={displayRent} closedTurns={closedShopTurns(square.statuses)} />,
   ) : null;
   const content = shop ? null
     : icon ?? <><text className="square-type" x={0} y={-0.5}>{labelForSquare(square)}</text>
@@ -1757,7 +1770,7 @@ function boardTileArtwork(square: SquareInfo, state: GameState): TileArtwork {
     <rect x={-1.94} y={-1.94} width={3.88} height={3.88} rx={0.1} fill="none"
       stroke={shop ? "#0b2038" : "#cfc6ad"} strokeOpacity=".45" strokeWidth={0.045} />
   </svg>);
-  return { price: (square.property_owner === null ? square.shop_current_value ?? square.shop_base_value : currentShopRent(state, square)) ?? 0, object, uprightSuit, surface, symbol, sign, rentPlaque, border, description: `Square ${square.id}: ${displayTypeForSquare(square)}` };
+  return { price: (square.property_owner === null ? square.shop_current_value ?? square.shop_base_value : displayRent) ?? 0, object, uprightSuit, surface, symbol, sign, rentPlaque, border, description: `Square ${square.id}: ${displayTypeForSquare(square)}` };
 }
 
 function SvgBoardPanel({
@@ -1806,6 +1819,15 @@ function SvgBoardPanel({
     raf = requestAnimationFrame(check);
     return () => cancelAnimationFrame(raf);
   }, [presentation.beat?.requestId]);
+  const tourStage = districtShopStage(presentation.beat);
+  const heldPrices = useMemo(() => new Map(districtShopAwaitingReprice(presentation.beat)
+    .map(shop => [shop.squareId, shop.oldRent])), [presentation.beat?.requestId, presentation.beat?.phase]);
+  const tourTargetId = districtShopCameraTarget(presentation.beat);
+  const tourFocus = state?.board.squares.find(square => square.id === tourTargetId);
+  const overview = tourStage?.type === "overview" ? districtShopExpansion(presentation.beat) : null;
+  const tourMoving = tourStage?.type === "shop" || tourStage?.type === "overview" || tourStage?.type === "return";
+  const tourRequestId = tourMoving ? presentation.beat?.requestId : undefined;
+  const savedTourView = useRef<BoardCamera | null>(null);
   const temporaryAutoFreeRef = useRef(false);
   const [cameraMode, setCameraMode] = useState<BoardCameraMode>("follow");
   const [isDragging, setIsDragging] = useState(false);
@@ -1818,9 +1840,9 @@ function SvgBoardPanel({
       : null;
   const activePositionKey = activeSquare ? `${activeSquare.position[0]}:${activeSquare.position[1]}` : "";
   const focusedDistrictSquares =
-    state && focusDistrictId !== null
+    state && (focusDistrictId !== null || overview)
       ? state.board.squares.filter(
-          (square) => square.type === "SHOP" && square.property_district === focusDistrictId,
+          (square) => square.type === "SHOP" && square.property_district === (overview?.districtId ?? focusDistrictId),
         )
       : [];
   const focusedDistrictCenter =
@@ -1838,7 +1860,7 @@ function SvgBoardPanel({
     ? `${focusDistrictId}:${focusedDistrictCenter.x}:${focusedDistrictCenter.y}`
     : "";
   const followCenter =
-    focusedDistrictCenter ??
+    (tourFocus ? { x: tourFocus.position[0], y: tourFocus.position[1] } : null) ?? focusedDistrictCenter ??
     (activeSquare
       ? { x: activeSquare.position[0], y: activeSquare.position[1] }
       : boardBounds
@@ -1904,18 +1926,27 @@ function SvgBoardPanel({
       followZoomScaleRef.current = 1;
     }
     svg.dataset.cameraMode = cameraMode;
-    if (cameraMode === "follow") {
-      const target = centeredBoardCamera(
+    if (cameraMode === "follow" || tourMoving || savedTourView.current) {
+      if (tourMoving && !savedTourView.current) savedTourView.current = { ...cameraRef.current };
+      const restoring = tourStage?.type === "return" || (!tourStage && savedTourView.current);
+      const target = (restoring && savedTourView.current) || centeredBoardCamera(
         boardBounds,
-        clampBoardZoom(getFollowBoardZoom(boardBounds) * followZoomScaleRef.current),
+        clampBoardZoom(getFollowBoardZoom(boardBounds) * (overview ? .63 : tourMoving ? 1 : followZoomScaleRef.current)),
         followCenter ?? {
           x: boardBounds.minX + boardBounds.width / 2,
           y: boardBounds.minY + boardBounds.height / 2,
         },
       );
+      if (restoring && !tourMoving) savedTourView.current = null;
+      const animationDuration = tourMoving ? DISTRICT_SHOP_CAMERA_MS : automaticAnimationDuration;
+      const animationCurve = tourMoving ? "cubic" : automaticAnimationCurve;
+      const finishTourMove = () => {
+        if (tourRequestId) presentation.complete("district-shop-camera", tourRequestId);
+      };
       const from = { ...cameraRef.current };
       const shouldAnimate =
         cameraReadyRef.current &&
+        !(tourMoving && window.matchMedia("(prefers-reduced-motion: reduce)").matches) &&
         !boundsChanged &&
         (Math.abs(from.zoom - target.zoom) > 0.0001 ||
           Math.abs(from.minX - target.minX) > 0.0001 ||
@@ -1923,15 +1954,15 @@ function SvgBoardPanel({
 
       if (shouldAnimate) {
         svg.dataset.cameraAnimating = "true";
-        svg.dataset.cameraAnimationCurve = automaticAnimationCurve;
-        svg.dataset.cameraAnimationDuration = String(automaticAnimationDuration);
+        svg.dataset.cameraAnimationCurve = animationCurve;
+        svg.dataset.cameraAnimationDuration = String(animationDuration);
         const startedAt = playbackNow();
         const animate = (timestamp: number) => {
-          const progress = Math.min(1, (playbackNow(timestamp) - startedAt) / automaticAnimationDuration);
+          const progress = Math.min(1, (playbackNow(timestamp) - startedAt) / animationDuration);
           cameraRef.current = interpolateBoardCamera(
             from,
             target,
-            animationProgress(progress, automaticAnimationCurve),
+            animationProgress(progress, animationCurve),
           );
           applyBoardCamera(svg, cameraRef.current, boardBounds);
           if (progress < 1) {
@@ -1940,6 +1971,7 @@ function SvgBoardPanel({
             cameraRef.current = target;
             cameraAnimationFrameRef.current = null;
             svg.dataset.cameraAnimating = "false";
+            finishTourMove();
           }
         };
         cameraAnimationFrameRef.current = window.requestAnimationFrame(animate);
@@ -1947,6 +1979,11 @@ function SvgBoardPanel({
         cameraRef.current = target;
         svg.dataset.cameraAnimating = "false";
         applyBoardCamera(svg, cameraRef.current, boardBounds);
+        // The director installs the new request clock after this layout effect.
+        if (tourRequestId) cameraAnimationFrameRef.current = requestAnimationFrame(() => {
+          cameraAnimationFrameRef.current = null;
+          finishTourMove();
+        });
       }
     } else {
       svg.dataset.cameraAnimating = "false";
@@ -1968,6 +2005,7 @@ function SvgBoardPanel({
     automaticAnimationCurve,
     automaticAnimationDuration,
     districtFocusKey,
+    tourRequestId,
   ]);
 
   useEffect(() => {
@@ -1981,6 +2019,7 @@ function SvgBoardPanel({
 
     function handleWheel(event: WheelEvent) {
       event.preventDefault();
+      if (tourStage) return;
       const factor = Math.exp(-event.deltaY * BOARD_WHEEL_ZOOM_SPEED);
       if (cameraMode === "follow") {
         if (!followCenter) {
@@ -2012,7 +2051,7 @@ function SvgBoardPanel({
 
     canvas.addEventListener("wheel", handleWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", handleWheel);
-  }, [activePositionKey, boundsKey, cameraMode, districtFocusKey]);
+  }, [activePositionKey, boundsKey, cameraMode, districtFocusKey, tourStage?.type, tourRequestId]);
 
   useLayoutEffect(() => {
     if (tokenAnimationFrameRef.current !== null) {
@@ -2352,6 +2391,8 @@ function SvgBoardPanel({
                 <rect
                   className="board-square-tile"
                   data-square-id={square.id}
+                  data-shop-rent={shouldRenderShopTile && square.property_owner !== null
+                    ? heldPrices.get(square.id) ?? currentShopRent(state, square) : undefined}
                   x={square.position[0] - BOARD_TILE_RADIUS + BOARD_TILE_STROKE_INSET}
                   y={square.position[1] - BOARD_TILE_RADIUS + BOARD_TILE_STROKE_INSET}
                   width={BOARD_TILE_DRAW_SIZE}
@@ -2399,6 +2440,7 @@ function SvgBoardPanel({
                     x={square.position[0]}
                     y={square.position[1]}
                     closedTurns={closedTurns}
+                    heldRent={heldPrices.get(square.id)}
                   />
                 ) : (
                   <text
@@ -2468,7 +2510,7 @@ function SvgBoardPanel({
             />
           )}
           <g className="player-token-layer" aria-label="Player positions">
-            {playerTokens.map((token) => {
+            {!overview && playerTokens.map((token) => {
               const renderedVisual = tokenVisualsRef.current.get(token.player.player_id) ?? token;
               return (
                 <g
@@ -3045,15 +3087,17 @@ function ShopTile({
   x,
   y,
   closedTurns,
+  heldRent,
 }: {
   square: SquareInfo;
   state: GameState;
   x: number;
   y: number;
   closedTurns: number | null;
+  heldRent?: number;
 }) {
   const value = square.shop_current_value ?? square.shop_base_value;
-  const rent = currentShopRent(state, square);
+  const rent = heldRent ?? currentShopRent(state, square);
 
   if (square.property_owner === null) {
     return (
@@ -3801,8 +3845,10 @@ function PlayerHud({
   dividendDeltas,
   nativeTrodain,
   projectVariant,
+  singlePlayerId,
 }: {
   state: GameState | null;
+  singlePlayerId?: number;
   assignedPlayerId: number | null;
   projectVariant?: ShopUiVariant;
   cashDeltas: ReadonlyMap<number, number> | null;
@@ -3822,7 +3868,7 @@ function PlayerHud({
 
     >
       <div className="hud-match-goal" aria-label="Match goal"><span>Target net worth</span><strong>{formatGold(state.board.target_networth)}</strong><small>Reach the target, then return to the bank</small></div>
-      {state.players.map((player) => {
+      {state.players.filter(player => singlePlayerId === undefined || player.player_id === singlePlayerId).map((player) => {
         const isCurrent = state.players[state.current_player_index]?.player_id === player.player_id;
         const isAssigned = assignedPlayerId === player.player_id;
         const cashDelta = cashDeltas?.get(player.player_id) ?? 0;

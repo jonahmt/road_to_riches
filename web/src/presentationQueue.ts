@@ -1,3 +1,4 @@
+import { districtShopExpansion, districtShopStage } from "./districtShopExpansion.ts";
 import type { GameState } from "./protocol";
 
 export interface PresentationState {
@@ -29,9 +30,10 @@ export function enqueuePresentation(
   // Fast AI movement can collect several suits before their effects finish.
   // Those transient effects must not hide a server-paced card or payout, which
   // could otherwise resolve before ever reaching the front of this queue.
+  const pending = queue.filter((item) => !(item.serverResolved && item.localComplete && continuesShopExpansion(item)));
   const remaining = presentation.requiresAcknowledgment && !presentation.coordinated
-    ? queue.filter((item) => item.requiresAcknowledgment || item.type !== "suit_collected")
-    : queue;
+    ? pending.filter((item) => item.requiresAcknowledgment || item.type !== "suit_collected")
+    : pending;
   return [...remaining, presentation];
 }
 
@@ -44,17 +46,26 @@ export function markPresentationAcknowledging(
   );
 }
 
+function continuesShopExpansion(item: PresentationState) {
+  const stage = districtShopStage(item);
+  if (!item.coordinated) return false;
+  // Retain the last visual endpoints between consecutive WebSocket packets.
+  return stage ? stage.type !== "return" : districtShopExpansion(item) !== null;
+}
+
 export function resolvePresentation(
   queue: PresentationState[],
   requestId: string,
 ): PresentationState[] {
-  return queue.flatMap((item) => item.requestId !== requestId ? [item]
-    : item.coordinated && !item.localComplete ? [{ ...item, serverResolved: true }] : []);
+  return queue.flatMap((item, index) => item.requestId !== requestId ? [item]
+    : item.coordinated && (!item.localComplete || (continuesShopExpansion(item) && index === queue.length - 1))
+      ? [{ ...item, serverResolved: true }] : []);
 }
 
 export function completePresentation(queue: PresentationState[], requestId: string): PresentationState[] {
-  return queue.flatMap((item) => item.requestId !== requestId ? [item]
-    : item.serverResolved ? [] : [{ ...item, localComplete: true }]);
+  return queue.flatMap((item, index) => item.requestId !== requestId ? [item]
+    : item.serverResolved && !(continuesShopExpansion(item) && index === queue.length - 1)
+      ? [] : [{ ...item, localComplete: true }]);
 }
 
 export function dismissNonblockingPresentation(

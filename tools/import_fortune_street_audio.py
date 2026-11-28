@@ -22,6 +22,7 @@ CUES = {
     "shop-buy": "SE_BUY_SHOP",
     "shop-sell": "SE_SELL_SHOP",
     "shop-invest": "SE_ZOUSHI",
+    "shop-price-up": "SE_SHOP_PRICE_UP",
     "stock-price-up": "SE_STK_PRICE_UP",
     "stock-price-down": "SE_STK_PRICE_DOWN",
     "venture-window": "SE_CHANCE_WINDOW",

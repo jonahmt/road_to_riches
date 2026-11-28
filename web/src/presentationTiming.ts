@@ -1,5 +1,6 @@
 import type { PresentationState } from "./presentationQueue";
 import type { GameState } from "./protocol";
+import { DISTRICT_SHOP_EXPANDED, districtShopExpansion, districtShopStage } from "./districtShopExpansion.ts";
 
 export const PACING = {
   step: 300, arrival: 400, turn: 900, exit: 250,
@@ -32,6 +33,13 @@ export function beatTiming(beat: PresentationState, nativeBoard = false) {
     return { reveal: 46 * 1000 / 60, human: 0, auto: 43 * 1000 / 60, exit: 0, motion: [] };
   }
   switch (beat.type) {
+    case DISTRICT_SHOP_EXPANDED: {
+      const stage = districtShopStage(beat);
+      if (stage?.type === "return") return { reveal: 0, human: 0, auto: 0, exit: 0, motion: ["district-shop-camera"] };
+      if (stage?.type === "overview") return { reveal: 600, human: 0, auto: 700, exit: 0, motion: ["district-shop-camera"] };
+      return { reveal: 180, human: 180, auto: 1050, exit: 70,
+        motion: stage?.type === "shop" ? ["district-shop-camera"] : [] };
+    }
     case "piece_moved": {
       const arrived = beat.data.remaining === 0;
       // The follow camera keeps easing as the player heads into the next hop.
@@ -70,7 +78,7 @@ export function presentedState(beat: PresentationState, elapsed: number, nativeB
   if (!before || !after) return after;
   if (["piece_moved", "turn_started"].includes(beat.type)) return after;
   if (beat.type === "dice_rolled" || beat.type === "dice_spinning") return before;
-  if (beat.type === "suit_collected") return after;
+  if (beat.type === "suit_collected" || beat.type === DISTRICT_SHOP_EXPANDED && districtShopExpansion(beat)) return after;
   const purchase = nativeBoard && Boolean(purchasedShop(beat));
   const release = purchase ? 0 : beat.type === "arcade_result" ? 2200 : beat.type === "promotion_completed" ? 900 : beat.type === "stock_price_changed" ? 1000 : 550;
   const result = elapsed >= release ? after : before;

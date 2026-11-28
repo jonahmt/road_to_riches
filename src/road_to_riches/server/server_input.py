@@ -401,7 +401,11 @@ class WebSocketPlayerInput(PlayerInput):
 
     def _send_state(self, state: GameState) -> None:
         """Send full game state to all clients."""
-        after = copy.deepcopy(game_state_to_dict(state))
+        self._publish_state(copy.deepcopy(game_state_to_dict(state)))
+
+    def _publish_state(
+        self, after: dict, *, district_expansion: dict | None = None
+    ) -> None:
         beat = state_beat(self.pacer.published, after) if self.pacer.published else None
         if self.pacer.enabled and beat:
             kind, data = beat
@@ -409,6 +413,8 @@ class WebSocketPlayerInput(PlayerInput):
                 data["remaining"] = self._last_dice[1] if self._last_dice else None
             if kind == "turn_started":
                 self._introduced_player = data["player_id"]
+            if kind == "state_changed" and district_expansion:
+                data["district_shop_expansion"] = district_expansion
             self.pacer.run(after, kind, data, data["player_id"])
         self.pacer.published = after
         self._broadcast(msg_state_sync(after, game_id=self._game_id))
@@ -955,13 +961,55 @@ class WebSocketPlayerInput(PlayerInput):
             )
         )
 
+    def _settlement_before_stock_reveal(self, state: GameState) -> dict:
+        snapshot = copy.deepcopy(game_state_to_dict(state))
+        if self.pacer.published is not None:
+            snapshot["stock"]["stocks"] = self.pacer.published["stock"]["stocks"]
+        return snapshot
+
     def show_auction_result(self, state: GameState, data: dict) -> None:
         if self.pacer.enabled:
-            after = copy.deepcopy(game_state_to_dict(state))
+            receipt = dict(data)
+            expansion = receipt.pop("district_shop_expansion", None)
+            beat_data = {"auction_result": receipt}
+            if expansion:
+                beat_data["district_shop_expansion"] = expansion
             self.pacer.run(
-                after, "state_changed", {"auction_result": data}, state.current_player.player_id
+                self._settlement_before_stock_reveal(state),
+                "state_changed",
+                beat_data,
+                state.current_player.player_id,
             )
-            self.pacer.published = after
+
+    def show_district_shop_expansion(self, state: GameState, data: dict) -> None:
+        if not self.pacer.enabled:
+            return
+        settlement = self._settlement_before_stock_reveal(state)
+        # An auction already published its receipt through show_auction_result.
+        self._publish_state(settlement, district_expansion=data)
+        stages = []
+        if data["cause_event"] == "BuyShopEvent":
+            stages.append(("intro", -1))
+        if data["owned_count"] == data["total_shops"]:
+            stages.extend((("monopoly", -1), ("overview", -1)))
+        stages.extend(("shop", i) for i in range(len(data["shops"])))
+        stages.append(("return", -1))
+        for stage, shop_index in stages:
+            stage_data = {**data, "stage": stage, "shop_index": shop_index}
+            if stage in {"overview", "return"}:
+                self.pacer.run(
+                    settlement, "district_shop_expanded", stage_data, data["player_id"]
+                )
+                continue
+            self.present(
+                state,
+                PresentationRequest(
+                    request_id=uuid4().hex,
+                    presentation_type="district_shop_expanded",
+                    player_id=data["player_id"],
+                    data=stage_data,
+                ),
+            )
 
     def notify_ui(self, notification_type: str, data: dict[str, Any] | None = None) -> None:
         if notification_type == "suit_collected":
@@ -976,7 +1024,10 @@ class WebSocketPlayerInput(PlayerInput):
             legacy = msg_presentation_request(request, game_id=self._game_id)
             legacy["coordinated"] = True
             self._broadcast(legacy)
-            after = copy.deepcopy(game_state_to_dict(state))
+            if request.presentation_type == "district_shop_expanded":
+                after = self._settlement_before_stock_reveal(state)
+            else:
+                after = copy.deepcopy(game_state_to_dict(state))
             if request.presentation_type == "stock_price_changed" and self.pacer.published:
                 # An engine event can change several districts at once. Reveal
                 # only this district; later barriers carry their own endpoints.

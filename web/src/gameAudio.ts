@@ -4,6 +4,7 @@ export type GameSound =
   | "menu-confirm" | "menu-cancel" | "menu-cursor"
   | "dice-shake" | "dice-throw" | "dice-roll" | "piece-step" | "suit-collect"
   | "rent-pay" | "shop-buy" | "shop-sell" | "shop-invest" | "stock-price-up" | "stock-price-down"
+  | "shop-price-up"
   | "venture-window" | "venture-cursor" | "venture-reveal";
 
 let context: AudioContext | undefined;

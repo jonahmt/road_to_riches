@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { NATIVE_DIE_TUMBLE_MS } from "./board3d/fortuneStreetDieMotion";
+import { DISTRICT_SHOP_EXPANDED, districtShopExpansion, districtShopStage } from "./districtShopExpansion";
 import { gameAudioAvailable, playGameSound, prepareGameAudio, type GameSound } from "./gameAudio";
 import { PACING, purchasedShop } from "./presentationTiming";
 import type { PresentationState } from "./presentationQueue";
@@ -38,6 +39,12 @@ function presentationSounds(beat: PresentationState, nativeBoard: boolean): Read
     }
     case "rent_payment": return [["rent-pay", beat.coordinated ? PACING.rentTransfer : 0]];
     case "venture_card_revealed": return [["venture-reveal", 0]];
+    case DISTRICT_SHOP_EXPANDED: {
+      if (beat.phase !== "readable") return [];
+      const stage = districtShopStage(beat);
+      const shop = stage?.type === "shop" ? districtShopExpansion(beat)?.shops[stage.index] : undefined;
+      return shop && shop.newRent > shop.oldRent ? [["shop-price-up", 0]] : [];
+    }
     case "stock_price_changed": {
       const delta = Number(beat.data.delta ?? 0);
       return delta ? [[delta > 0 ? "stock-price-up" : "stock-price-down", 0]] : [];

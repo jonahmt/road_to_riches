@@ -6,8 +6,10 @@ import struct
 import wave
 from pathlib import Path
 
+import pytest
 
-def synthetic_archive():
+
+def synthetic_archive(second_symbol):
     blob = bytearray(0x400)
 
     def words(offset, *values):
@@ -25,7 +27,7 @@ def synthetic_archive():
     words(0x10, 0x40, 0, 0x80)
     section(0x40, b"SYMB")
     words(0x48, 4, 2, 16, 24)
-    section(0x58, b"SE_WALK\0SE_DECIDE\0")
+    section(0x58, b"SE_WALK\0" + second_symbol.encode("ascii") + b"\0")
     section(0x80, b"INFO")
     # INFO sound table lists the identifiers in reverse symbol order.
     words(0x8C, 0x28)
@@ -72,27 +74,31 @@ def synthetic_archive():
     return blob
 
 
-def test_source_symbols_resolve_to_correct_adpcm_wave(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("role", "symbol"), [
+    ("menu-confirm", "SE_DECIDE"),
+    ("shop-price-up", "SE_SHOP_PRICE_UP"),
+])
+def test_source_symbols_resolve_to_correct_adpcm_wave(tmp_path, monkeypatch, role, symbol):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
     importer = importlib.import_module("import_fortune_street_audio")
     monkeypatch.setattr(importer, "CUES", {
-        role: importer.CUES[role] for role in ("piece-step", "menu-confirm")
+        key: importer.CUES[key] for key in ("piece-step", role)
     })
     dump = tmp_path / "dump"
     archive = dump / "files/sound/Itast.brsar"
     archive.parent.mkdir(parents=True)
-    archive.write_bytes(synthetic_archive())
+    archive.write_bytes(synthetic_archive(symbol))
     output = tmp_path / "output"
 
     importer.export_audio(dump, output)
 
-    for role, sample in (("piece-step", 6), ("menu-confirm", 14)):
-        with wave.open(str(output / f"{role}.wav")) as sound:
+    for key, sample in (("piece-step", 6), (role, 14)):
+        with wave.open(str(output / f"{key}.wav")) as sound:
             assert sound.getframerate() == 32000
             assert sound.getnframes() == 3
             assert struct.unpack("<3h", sound.readframes(3)) == (sample, 0, -2)
     manifest = json.loads((output / "manifest.json").read_text())
     assert manifest["cues"]["piece-step"]["symbol"] == "SE_WALK"
     assert manifest["cues"]["piece-step"]["volume"] == 8 / 127
-    assert manifest["cues"]["menu-confirm"]["symbol"] == "SE_DECIDE"
-    assert manifest["cues"]["menu-confirm"]["loopStart"] == 0
+    assert manifest["cues"][role]["symbol"] == symbol
+    assert manifest["cues"][role]["loopStart"] == 0

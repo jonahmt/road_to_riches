@@ -1,0 +1,52 @@
+.district-shop-expansion {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: start center;
+  padding-top: 7vh;
+  pointer-events: auto;
+}
+
+.app-shell.theme-tabletop.layout-immersive .district-shop-expansion .district-shop-message {
+  min-height: 17vh;
+  max-width: calc(100vw - 1rem);
+  padding: .55vh clamp(1rem, 4.5vw, 4rem) 1.4vh;
+  box-shadow: 0 3px 2px #18212b66;
+}
+
+.app-shell.theme-tabletop.layout-immersive .district-shop-expansion .district-shop-message[data-message-frame] {
+  border-image-width: clamp(13px, 3.2vh, 28px);
+}
+
+.district-shop-message-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  white-space: pre;
+}
+
+.district-shop-message-line .district-shop-gold {
+  color: #a8650c;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .district-shop-message-line { zoom: .8; }
+
+  .app-shell.theme-tabletop.layout-immersive .district-shop-expansion .district-shop-message {
+    width: 94vw;
+    min-height: 13vh;
+    padding-inline: .4rem;
+  }
+}
+
+.district-shop-expansion:has(.district-shop-message:is(.is-intro, .is-monopoly)) {
+  place-items: center;
+  padding-top: 0;
+}
+
+.district-shop-expansion .native-message-confirm-glyph.is-fallback {
+  display: grid;
+  place-items: center;
+  font-size: clamp(18px, 3.6vh, 32px);
+}
