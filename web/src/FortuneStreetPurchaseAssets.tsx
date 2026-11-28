@@ -7,10 +7,9 @@ import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import { stockPrice, type GameState, type SquareInfo } from "./protocol";
 import { districtLabel } from "./stockOverlay";
 import "./fortuneStreetPurchaseAssets.css";
+import { uiAsset } from "./assets/gameAssetPack";
 
-const certificate = Object.values(import.meta.glob<string>("../../.runtime/fortune-street-game-art/stock-certificate.png", {
-  eager: true, query: "?url", import: "default",
-}))[0];
+const certificate = uiAsset("stock.certificate");
 
 function seatIdentity(playerId: number) {
   const character = characterForPlayer(playerId);

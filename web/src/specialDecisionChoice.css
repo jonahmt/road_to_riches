@@ -1,0 +1,40 @@
+.native-special-choice-context {
+  box-sizing: border-box; width: 80%; margin: .65vh 0 0; padding: .35vh 1vw;
+  color: #fff; background: linear-gradient(90deg, #0005, #050505c9 8% 94%, #0005);
+  text-shadow: 0 .2vh .35vh #000;
+}
+
+.app-shell[data-native-ui] .native-cannon-choice {
+  position: fixed; z-index: 44; inset: 6.7% auto auto 6.4%; width: 42%; pointer-events: auto;
+}
+.native-cannon-choice .wii-message-strip { width: 85%; }
+.native-cannon-targets {
+  position: fixed; z-index: 45; left: 50%; top: 46.9%; display: flex; gap: 0;
+  transform: translate(-50%, -50%);
+}
+.native-cannon-targets button {
+  position: relative; box-sizing: border-box; width: 21.56vw; max-width: 276px;
+  height: 16.25vh; max-height: 117px; margin: 0; padding: 5.5vh .8vw .5vh;
+  border: .45vh solid #d8d6c8; border-radius: 1.2vh; color: #fff;
+  background: linear-gradient(#07070ad9, #17161be8); box-shadow: inset 0 0 0 .35vh #55524a, 0 .5vh .8vh #0009;
+  text-align: center; text-shadow: 0 .2vh .35vh #000;
+}
+.native-cannon-targets button + button { margin-left: .12vw; }
+.native-cannon-targets button:is(:focus-visible, [data-ui-selected="true"]),
+.native-cannon-targets:not(:has(button:focus-visible, button[data-ui-selected="true"])) button:first-child {
+  border-color: #fff0a0; background: linear-gradient(#cf7200, #ffbf16 35%, #d78000);
+  color: #231700; text-shadow: none; outline: 0;
+}
+.native-cannon-portrait {
+  position: absolute; left: 50%; top: -4.8vh; display: grid; place-items: center;
+  width: 7.2vh; height: 7.2vh; transform: translateX(-50%); overflow: hidden;
+  border: .42vh solid #eee9d6; border-radius: 50%; background: #20202a; box-shadow: 0 .35vh .45vh #0008;
+}
+.native-cannon-portrait img, .native-cannon-portrait svg { width: 100%; height: 100%; object-fit: cover; }
+.native-cannon-targets strong, .native-cannon-targets small { display: block; white-space: nowrap; }
+.native-cannon-targets small { margin-top: .5vh; opacity: .92; }
+
+@media (max-width: 820px), (max-height: 520px) {
+  .native-cannon-targets button { width: 21.56vw; height: 16.25vh; padding-top: 5vh; }
+  .native-cannon-portrait { top: -4vh; width: 7vh; height: 7vh; }
+}

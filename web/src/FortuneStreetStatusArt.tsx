@@ -1,12 +1,12 @@
 import { useId, type ReactNode } from "react";
 import { formatGold } from "./format";
 import { NativeBitmapText } from "./NativeBitmapText";
-import { nativeUiTexture } from "./nativeGameUiAssets";
+import { statusTexture, suitIcon } from "./assets/gameAssetPack";
 
 /** ui_game_003 renders balances as cells of a vertical IA8 texture, with
  * different pane scales and a fixed right edge for each balance. */
 function Balance({ value, cash }: { value: number; cash: boolean }) {
-  const atlas = nativeUiTexture("ui_number01.png");
+  const atlas = statusTexture("numberAtlas");
   const text = String(value);
   const right = cash ? 122.5 : 226;
   const width = cash ? 14 : 16.5;
@@ -37,11 +37,11 @@ export function FortuneStreetStatusArt({ seat, name, portrait, portraitFallback,
   const id = useId().replace(/:/g, "");
   const color = seatColors[seat % seatColors.length];
   const [px, py, pw, ph] = portraitFrames[seat % portraitFrames.length];
-  const art = (key: string, x: number, y: number, width: number, height: number) => {
-    const url = nativeUiTexture(key + ".png");
+  const art = (key: "strip.left"|"strip.right"|"cursor"|"coin"|"suitBack", x: number, y: number, width: number, height: number) => {
+    const url = statusTexture(key);
     return url && <image href={url} x={x} y={y} width={width} height={height} preserveAspectRatio="none" />;
   };
-  const hasStrip = Boolean(nativeUiTexture("ui_st_01b.png"));
+  const hasStrip = Boolean(statusTexture("strip.right"));
   return <svg className="trodain-status-art" viewBox="0 0 230 37" preserveAspectRatio="none">
     <defs>
       <clipPath id={id + "-portrait"}><rect x={1} y={0.5} width={36} height={35} rx={3} /></clipPath>
@@ -51,7 +51,7 @@ export function FortuneStreetStatusArt({ seat, name, portrait, portraitFallback,
         <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
       </filter>
       <mask id={id + "-cursor"} maskUnits="userSpaceOnUse" x="-22" y="0" width="23" height="36">
-        {art("ui_ya09", -24, 2.2, 24, 30)}
+        {art("cursor", -24, 2.2, 24, 30)}
       </mask>
     </defs>
     {current && <g aria-hidden="true">
@@ -61,17 +61,17 @@ export function FortuneStreetStatusArt({ seat, name, portrait, portraitFallback,
     <rect x={0} y={0.3} width={230} height={35.8} rx={4.3} fill={color} />
     <rect x={0.7} y={0.65} width={228.6} height={35} rx={4} fill="none" stroke="white" strokeOpacity=".24" strokeWidth={1} />
     {hasStrip ? <>
-      {art("ui_st_01a", 34.2, -0.2, 94, 37)}
-      {art("ui_st_01b", 125.8, -0.2, 106, 37)}
+      {art("strip.left", 34.2, -0.2, 94, 37)}
+      {art("strip.right", 125.8, -0.2, 106, 37)}
     </> : <path d="M38 19H126L140 3H227V34H38Z" fill="#080829" />}
     {portrait
       ? <image href={portrait} x={px} y={py} width={pw} height={ph} preserveAspectRatio="none" clipPath={`url(#${id}-portrait)`}/>
       : <foreignObject x={2} y={1} width={34} height={34}>{portraitFallback}</foreignObject>}
-    {art("ui_coin_02", 40.2, 20.3, 12, 12.9)}
+    {art("coin", 40.2, 20.3, 12, 12.9)}
     <g aria-label={suits.map(s => s.suit.toLowerCase() + (s.owned ? " owned" : " missing")).join(", ")} role="img">
-      {art("ui_mark_back2", 159.1, 2.3, 68, 15.2)}
+      {art("suitBack", 159.1, 2.3, 68, 15.2)}
       {suits.map(({ suit, owned }, i) => owned &&
-        <g key={suit}>{art("ui_" + suit.toLowerCase() + "2", 159.4 + i * 16.9, 2.6, 16.6, 14.5)}</g>)}
+        <g key={suit}>{suitIcon(suit) ? <image href={suitIcon(suit)} x={159.4 + i * 16.9} y={2.6} width={16.6} height={14.5} /> : null}</g>)}
     </g>
     <foreignObject x={37.1} y={1.9} width={121} height={19.6} filter={`url(#${id}-stroke)`}>
       <div className="trodain-status-name"><NativeBitmapText text={name} size={11.2} />{indicators}</div>

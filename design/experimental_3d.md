@@ -193,10 +193,33 @@ material and 152 use the primary texture as a fallback.
 
 The English board layout supplies the four-player HUD and the shop inspector.
 The map, dice, route arrows, shop-rank art and venture illustrations use original
-resources. Input menus retain the actions provided by our server. For example,
+resources. This is the reference-comparison phase; a future art pass will replace
+them with project-original assets without changing the established UI geometry.
+Input menus retain the actions provided by our server. For example,
 our fifth venture card grants a Suit Yourself card, so its illustration comes
 from Wii card 89. Our arcade, financial choices and victory conditions follow
 the existing server rules.
+
+### Selectable asset packs
+
+The web build selects exactly one asset provider with
+`VITE_GAME_ASSET_PACK=reference|project|none`; omitting the variable selects the
+reference comparison pack. An unknown explicit value fails the build instead of
+silently packaging reference material. The compile-time Vite alias makes the
+unselected providers unreachable, so a project or no-art release does not bundle
+files from the local reference extraction even when that extraction exists.
+
+UI code requests typed semantic roles such as `venture.back`, `shop.rank.3`,
+`portrait.birdo`, `suit.heart`, `finance.confirm`, and font-sheet or manifest
+roles. Only the reference provider knows the extracted Wii filenames. A custom
+pack is data-driven: place files below `web/src/assets/project-pack/`, map roles
+to relative custom filenames in `manifest.json`, and select `project`; no
+TypeScript edit is required. Text resources such as font metrics and shop names
+may be supplied inline in `texts` or as relative JSON/TXT paths in `textFiles`;
+scene and material JSON used by the 3D adapter are ordinary URL-backed `assets`.
+The project pack has no
+implicit reference fallback. The `none` provider returns missing assets so the
+same UI logic exercises its CSS, SVG, and text safety fallbacks.
 
 From the worktree root, install the web dependencies and the pinned, MIT-licensed
 weighted-model converter once. The importer uses Python 3 and Node.js. It reads
@@ -938,6 +961,15 @@ five-cell district strip yield to the selected shop card and the current
 player's compact asset summary, matching the source picker composition. The
 explicit cycle, confirm, and keyboard-help controls remain operable with a
 subdued treatment and regain full contrast on pointer hover or keyboard focus.
+
+Cannon targeting follows the dedicated `ui_game_030` composition: up to three
+portrait-led target cards sit at the authored -138, 0, and +138 horizontal
+anchors beneath the English `Target who?` prompt. Vacant-plot construction and
+renovation use the archive's `Build what?`, `Renovate into what?`, and canonical
+building names while preserving the server-provided option set and values.
+`SCRIPT_DECISION` is a Road to Riches extension with no one-to-one Fortune
+Street layout or message ID; it deliberately uses the same native message and
+choice-strip language while displaying the server-authored prompt and labels.
 
 On desktop windows at most 820 pixels high, the exchange review uses tighter
 spacing and places Back, Send Exchange, and Cancel Exchange in one row. Its

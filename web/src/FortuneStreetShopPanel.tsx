@@ -2,16 +2,10 @@ import { fortuneStreetShopRank } from "./fortuneStreetBoard";
 import type { CSSProperties } from "react";
 import type { SquareInfo } from "./protocol";
 import "./fortuneStreetShopPanel.css";
+import { shopRankArt, shopNames, uiAsset } from "./assets/gameAssetPack";
 
-const images = import.meta.glob<string>("../../.runtime/fortune-street-game-art/{shop-*,rank}.png", {
-  eager: true, query: "?url", import: "default",
-});
-const files = new Map(Object.entries(images).map(([path, image]) => [path.split("/").at(-1), image]));
-const dictionaries = import.meta.glob<Record<string, string>>("../../.runtime/fortune-street-game-art/shop-names.json", {
-  eager: true, import: "default",
-});
-const names = Object.values(dictionaries).at(0);
-export const hasFortuneStreetShopPanel = !!names && files.has("shop-1.png");
+const names = shopNames();
+export const hasFortuneStreetShopPanel = !!names && !!shopRankArt(1);
 
 export function FortuneStreetShopPanel({ square, price, capital }: { square: SquareInfo; price: number; capital: number }) {
   const rank = fortuneStreetShopRank(price);
@@ -24,8 +18,8 @@ export function FortuneStreetShopPanel({ square, price, capital }: { square: Squ
     <div className="original-shop-district">District {district}</div>
     <div className="original-shop-information">
       <div className="original-shop-model">
-        <div className="original-shop-rank" style={{ backgroundImage: `url("${files.get("rank.png")}")` }} aria-label={`Rank ${rank}`}>{"★".repeat(rank)}</div>
-        <img src={files.get(`shop-${rank}.png`)} alt="" />
+        <div className="original-shop-rank" style={uiAsset("shop.rank.frame") ? { backgroundImage: `url("${uiAsset("shop.rank.frame")}")` } : undefined} aria-label={`Rank ${rank}`}>{"★".repeat(rank)}</div>
+        {shopRankArt(rank) ? <img src={shopRankArt(rank)} alt="" /> : null}
       </div>
       <div className="original-shop-values"><div>{name}</div><dl>
         <dt>Shop value</dt><dd>{square.shop_current_value}<small>G</small></dd>

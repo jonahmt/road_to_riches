@@ -2,11 +2,9 @@ import { useId } from "react";
 import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
 import type { GameState, SquareInfo } from "./protocol";
 import "./fortuneStreetMinimap.css";
+import { uiAsset } from "./assets/gameAssetPack";
 
-const images = import.meta.glob<string>("../../.runtime/fortune-street-game-art/minimap.png", {
-  eager: true, import: "default", query: "?url",
-});
-const atlas = Object.values(images).at(0);
+const atlas = uiAsset("map.minimap");
 export const hasFortuneStreetMinimap = !!atlas;
 
 type Cell = [column: number, row: number];

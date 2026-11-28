@@ -9,6 +9,7 @@ import { NATIVE_DIE_TUMBLE_MS } from "./fortuneStreetDieMotion";
 import { DIE_FACES, physicalDieFaceValue, physicalDieRotation, physicalDieSpin } from "./dieGeometry";
 
 import { hasNativeBoardObjects, nativeBoardModel } from "./FortuneStreetBoardObjects";
+import { boardObjectModel } from "../assets/board3dAssetPack";
 
 interface DieProps {
   native: boolean;
@@ -63,9 +64,9 @@ function DieMesh({ native, value, rolling, startedAt, spinning }: Omit<DieProps,
   const geometry = useMemo(() => new RoundedBoxGeometry(2, 2, 2, 5, 0.10), []);
   const [source, setSource] = useState<Group>();
   useEffect(() => {
-    if (!native || !hasNativeBoardObjects) { setSource(undefined); return; }
+    if (!native || !hasNativeBoardObjects || !boardObjectModel("die")) { setSource(undefined); return; }
     let active = true;
-    nativeBoardModel("obj_dice01").then(model => { if (active) setSource(model); })
+    nativeBoardModel("die").then(model => { if (active) setSource(model); })
       .catch(error => console.warn("Native die unavailable", error));
     return () => { active = false; };
   }, [native]);

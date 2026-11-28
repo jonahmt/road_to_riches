@@ -1,12 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
-
-const textures = import.meta.glob<string>("../../.runtime/fortune-street-game-art/{finance-window-*,ui_levelup01_ja,ui_ya_06,ui_botan_01,ui_botan_02}.png", {
-  eager: true, query: "?url", import: "default",
-});
-export const financeArt = Object.fromEntries(Object.entries(textures).map(([path, url]) => [path.split("/").pop()!, url]));
+import { financeWindow, uiAsset } from "./assets/gameAssetPack";
+export const financeConfirmArt = uiAsset("finance.confirm");
+export const promotionBannerArt = uiAsset("promotion.banner");
 
 export function nativeFrameStyle(frame: number): CSSProperties | undefined {
-  const source = financeArt[`finance-window-${frame}.png`];
+  const source = financeWindow(frame);
   return source ? { borderImageSource: `url("${source}")` } : undefined;
 }
 
@@ -20,12 +18,12 @@ export function FinanceCanvas({ layout, label, className, children }: {
 }
 
 export function FinanceConfirm({ owner, ready, onClick }: { owner: boolean; ready: boolean; onClick: () => void }) {
-  const button = financeArt["ui_botan_02.png"];
+  const button = financeConfirmArt;
   return <button type="button" className="native-finance-confirm" aria-label={owner ? "Continue" : "Waiting for player"}
     disabled={!ready} onClick={onClick} style={button ? {backgroundImage:`url("${button}")`} : undefined}>{button ? null : "2"}</button>;
 }
 
 export function FinanceArrow({ className }: { className: string }) {
-  return financeArt["ui_ya_06.png"] ? <img className={className} src={financeArt["ui_ya_06.png"]} alt="to" />
+  return uiAsset("finance.arrow") ? <img className={className} src={uiAsset("finance.arrow")} alt="to" />
     : <span className={className}>→</span>;
 }

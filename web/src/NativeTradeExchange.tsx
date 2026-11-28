@@ -5,14 +5,17 @@ import type { GameState, InputRequest } from "./protocol";
 import { FinanceCanvas, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
 import { formatGold, readableType } from "./format";
 import { fortuneStreetShopRank } from "./fortuneStreetBoard";
+import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
+import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import "./nativeTradeExchange.css";
+import { shopRankArt } from "./assets/gameAssetPack";
 
 export type NativeTradePhase = "target" | "offer" | "request" | "terms";
 const seatNames = ["Guest B", "Diddy Kong", "Birdo", "Donkey Kong"];
 const seatName = (id: number) => seatNames[id] ?? `Player ${id + 1}`;
+const seatPortrait = (id: number) => nativePlayerPortrait(characterForPlayer(id)?.portraitKey);
 
-const shopArt = Object.fromEntries(Object.entries(import.meta.glob<string>("../../.runtime/fortune-street-game-art/shop-{1,2,3,4,5,6,7}.png", {eager:true,query:"?url",import:"default"})).map(([path,url])=>[path.split("/").at(-1)!,url]));
-function nativeShop(shop: BuyShopChoice) { return shopArt[`shop-${fortuneStreetShopRank(shop.currentValue)}.png`]; }
+function nativeShop(shop: BuyShopChoice) { return shopRankArt(fortuneStreetShopRank(shop.currentValue)); }
 function shopName(shop: BuyShopChoice, state: GameState) { const square=state.board.squares.find(item=>item.id===shop.squareId); return `${readableType(square?.type ?? shop.squareType)} #${shop.squareId}`; }
 function ShopSlot({ shop, state, selected, disabled, onClick }: { shop: BuyShopChoice; state: GameState; selected: boolean; disabled: boolean; onClick: () => void }) {
   const art=nativeShop(shop);
@@ -57,15 +60,16 @@ export function NativeTradeExchange({ request, state, phase, players, proposerPr
     </nav>
 
     {phase === "target" && <section className="native-trade-player-window native-finance-frame" style={nativeFrameStyle(13)}>
-      <h2>Choose a player to negotiate with.</h2>
+      <h2>Exchange shops with whom?</h2>
       <div>{players.map((player) => <button key={player.playerId} disabled={responsePending} onClick={() => onChooseTarget(player.playerId)}>
+        <span className="native-trade-player-portrait">{seatPortrait(player.playerId) ? <img src={seatPortrait(player.playerId)} alt="" /> : null}</span>
         <strong>{seatName(player.playerId)}</strong><span>{player.properties.length} shops</span><small>{formatGold(player.readyCash)}</small>
       </button>)}</div>
       <button className="native-trade-cancel" disabled={responsePending} onClick={() => onSubmit(null)}>Cancel</button>
     </section>}
 
     {(phase === "offer" || phase === "request") && <section className="native-trade-pick-window native-finance-frame" style={nativeFrameStyle(13)}>
-      <h2>{phase === "offer" ? "Pick one or two of your shops to exchange." : `Pick one or two of ${seatName(targetPlayer?.playerId ?? 0)}'s shops.`}</h2>
+      <h2>{phase === "offer" ? "Choose which of your shops to exchange." : "Choose which of the other party's shops to exchange for."}</h2>
       <div className="native-trade-shop-grid">{phaseShops.map((shop) => <ShopSlot key={shop.squareId} shop={shop} state={state}
         selected={selected.includes(shop.squareId)} disabled={responsePending || (!selected.includes(shop.squareId) && selected.length >= 2)} onClick={() => onToggleSquare(shop.squareId)} />)}</div>
       <div className="native-trade-actions"><button disabled={responsePending} onClick={() => onPhaseChange(phase === "offer" ? "target" : "offer")}>Back</button>
@@ -75,9 +79,9 @@ export function NativeTradeExchange({ request, state, phase, players, proposerPr
     {phase === "terms" && <form className="native-trade-terms" onSubmit={(event) => { event.preventDefault(); if (!targetPlayer || !isCompleteShopExchange(offeredSquareIds, requestedSquareIds) || (goldMode !== "none" && !normalizedGold)) return; onSubmit({target_player_id:targetPlayer.playerId,offer_shops:offeredSquareIds,request_shops:requestedSquareIds,gold_offer:goldOffer}); }}>
       <div className="native-trade-condition"><ChosenSide title={`${seatName(request.player_id)} gives`} shops={offered} gold={goldOffer > 0 ? goldOffer : 0} state={state} />
         <span className="native-trade-swap">⇄</span><ChosenSide title={`${seatName(targetPlayer?.playerId ?? 0)} gives`} shops={requested} gold={goldOffer < 0 ? -goldOffer : 0} state={state} /></div>
-      <fieldset disabled={responsePending}><legend>Ready cash</legend>{(["none","offer","request"] as const).map((mode) => <button key={mode} type="button" className={goldMode === mode ? "is-selected" : ""} onClick={() => {setGoldMode(mode);if(mode!=="none"&&!normalizedGold)setGoldAmount("1");}}>{mode === "none" ? "No gold" : mode === "offer" ? "You add gold" : "Request gold"}</button>)}
+      <fieldset disabled={responsePending}><legend>Supplementary funds</legend>{(["none","offer","request"] as const).map((mode) => <button key={mode} type="button" className={goldMode === mode ? "is-selected" : ""} onClick={() => {setGoldMode(mode);if(mode!=="none"&&!normalizedGold)setGoldAmount("1");}}>{mode === "none" ? "No gold" : mode === "offer" ? "Pay gold" : "Request gold"}</button>)}
         {goldMode !== "none" && <input aria-label="Gold amount" type="number" min="1" step="1" value={goldAmount} onChange={(e) => setGoldAmount(e.target.value)} />}</fieldset>
-      <div className="native-trade-actions"><button type="button" disabled={responsePending} onClick={() => onPhaseChange("request")}>Back</button><button type="button" disabled={responsePending} onClick={() => onSubmit(null)}>Cancel</button><button type="submit" disabled={responsePending || (goldMode !== "none" && !normalizedGold)}>Propose exchange</button></div>
+      <div className="native-trade-actions"><button type="button" disabled={responsePending} onClick={() => onPhaseChange("request")}>Back</button><button type="button" disabled={responsePending} onClick={() => onSubmit(null)}>Cancel</button><button type="submit" aria-label="Propose exchange" disabled={responsePending || (goldMode !== "none" && !normalizedGold)}>Negotiate with these terms</button></div>
     </form>}
   </FinanceCanvas>;
 }

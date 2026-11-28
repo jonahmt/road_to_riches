@@ -3,19 +3,10 @@ import type { GameState } from "./protocol";
 import type { PresentationState } from "./presentationQueue";
 import { PLAYER_COLORS } from "./boardColors";
 import "./venturePresentation.css";
+import { uiAsset, ventureCardFace } from "./assets/gameAssetPack";
 
-const originalCards = import.meta.glob<string>("../../.runtime/fortune-street-game-art/card-*.png", {
-  query: "?url", eager: true, import: "default",
-});
-const cardUrl = new Map(Object.entries(originalCards).map(([path, url]) =>
-  [Number(path.match(/card-(\d+)\.png$/)?.[1]), url]));
-
-const nativeBack = Object.values(import.meta.glob<string>("../../.runtime/fortune-street-game-art/venture-back.png", {
-  query: "?url", eager: true, import: "default",
-}))[0];
-const nativeGridFrame = Object.values(import.meta.glob<string>("../../.runtime/fortune-street-game-art/venture-frame.png", {
-  query: "?url", eager: true, import: "default",
-}))[0];
+const nativeBack = uiAsset("venture.back");
+const nativeGridFrame = uiAsset("venture.frame");
 
 function gridCells(state?: GameState): (number | null)[][] {
   return (state?.venture_grid as {cells?: (number | null)[][]} | undefined)?.cells ?? [];
@@ -68,9 +59,9 @@ export function VentureCardReveal({presentation,assignedPlayerId,onContinue,nati
     <BackdropGrid presentation={presentation} reveal/>
     <article className="venture-tall-card" style={{"--card-player":PLAYER_COLORS[presentation.playerId%PLAYER_COLORS.length]} as CSSProperties}>
       <div className="venture-number-ribbon">Card No. <strong>{Number.isFinite(id)?id:"?"}</strong></div>
-      {native && cardUrl.has(id)
+      {native && ventureCardFace(id)
         ? <div className={`venture-card-art original-card-art ${id === 5 ? "wild-suit-art" : ""}`}>
-          <img src={cardUrl.get(id)} alt="" /></div>
+          <img src={ventureCardFace(id)} alt="" /></div>
         : <CardArt id={id}/>}<strong id="venture-card-title">{String(presentation.data.name??"Venture Card")}</strong>
       <span className="venture-card-recipient">Player {presentation.playerId}</span>
     </article>

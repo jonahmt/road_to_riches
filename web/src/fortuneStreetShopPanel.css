@@ -24,6 +24,9 @@
   position: fixed; z-index: 32; top: 6.7%; left: 6.4%; width: 35.7%;
   color: white; pointer-events: auto; font: 3.45vh/1.12 "Arial Narrow", Arial, sans-serif;
 }
+/* Native stop/purchase panes already carry their complete controller
+   affordance; the browser-focus footer is absent from the source UI. */
+body:has(.app-shell[data-native-ui="true"] .tile-decision) .ui-navigation-help { display: none; }
 .app-shell[data-native-ui] .wii-message-strip {
   box-sizing: border-box; margin: 0; padding: .9vh 1.4vw; min-height: 8.3vh;
   border: 0; border-block: .8vh solid; border-image: linear-gradient(#ecebd9, #7b786d 47%, #2a271f) 1;

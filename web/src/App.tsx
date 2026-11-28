@@ -1,4 +1,4 @@
-import { FinanceCanvas, financeArt, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
+import { FinanceCanvas, financeConfirmArt, nativeFrameStyle } from "./FortuneStreetFinanceFrame";
 import { purchasedShop } from "./presentationTiming";
 import { FinanceChoice, NativeAuctionBid } from "./FortuneStreetFinanceChoice";
 import { FortuneStreetPromotion } from "./FortuneStreetPromotion";
@@ -90,6 +90,7 @@ import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { UiKeyboardNavigation } from "./KeyboardNavigation";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { getRollPhaseVisibility } from "./rollPhaseVisibility";
+import { shopRankArt, suitIcon, uiAsset } from "./assets/gameAssetPack";
 import {
   boardSelectionScrimPath,
   clampInvestmentAmount,
@@ -144,23 +145,8 @@ const PhysicalDie = lazy(() => import("./board3d/PhysicalDie"));
 const DEFAULT_URI = import.meta.env.VITE_GAME_SERVER_URL ?? "ws://localhost:8765";
 const DEFAULT_BACKSTREET_COLOR = "#56cfff";
 
-const nativeStockShopModules = import.meta.glob<string>(
-  "../../.runtime/fortune-street-game-art/shop-{1,2,3,4,5,6,7}.png",
-  { eager: true, query: "?url", import: "default" },
-);
-const nativeStockShopArt = new Map(
-  Object.entries(nativeStockShopModules).map(([path, url]) => [path.split("/").at(-1), url]),
-);
-
 const SUIT_ORDER = ["SPADE", "HEART", "DIAMOND", "CLUB"];
-const localHudSuitIconModules = import.meta.glob<string>("../../.runtime/fortune-street-ui/{ui_heart2,ui_spade2,ui_diamond2,ui_club2}.png", {
-  query: "?url", import: "default", eager: true,
-});
-const localHudSuitIconUrls: Record<string, string> = {};
-for (const [path, url] of Object.entries(localHudSuitIconModules)) {
-  const suit = path.match(/ui_(heart|spade|diamond|club)2\.png$/)?.[1];
-  if (suit) localHudSuitIconUrls[suit.toUpperCase()] = url;
-}
+const localHudSuitIconUrls = Object.fromEntries(SUIT_ORDER.flatMap(suit => suitIcon(suit) ? [[suit, suitIcon(suit)!]] : []));
 const RENT_MULTIPLIERS: Record<string, number> = {
   "1:1": 1,
   "1:2": 1,
@@ -990,7 +976,7 @@ function App() {
   const purchaseResult = nativeTrodain ? purchasedShop(activePresentation) : null;
   const purchaseSquare = activeDecision && ["BUY_SHOP", "FORCED_BUYOUT"].includes(activeDecision.request.type)
     ? activeDecision.square : purchaseResult;
-  const focusSquare = activeDecision?.square ?? purchaseResult ?? auctionSquare ?? (
+  const focusSquare = activeDecision?.square ?? purchaseResult ?? (
     (stopConfirmationActive && currentPlayer
       ? clientState.gameState?.board.squares.find((square) => square.id === currentPlayer.position)
       : selectedSquare) ??
@@ -1025,7 +1011,7 @@ function App() {
       data-browsing-board={browsingBoard || undefined}
       data-tools-open={devPanelOpen}
       data-request={clientState.pendingRequest?.type ?? ""}
-      data-inspecting={selectedSquareId !== null || activeDecision?.square.type === "SHOP" || !!auctionSquare || !!purchaseResult}
+      data-inspecting={selectedSquareId !== null || activeDecision?.square.type === "SHOP" || !!purchaseResult}
       data-pacing-type={activePresentation?.type}
       data-pacing-phase={activePresentation?.phase}
       data-pacing-id={activePresentation?.requestId}
@@ -1247,7 +1233,7 @@ function App() {
                     onSubmit={submitResponse}
                   />
                 ) : cannonRequest ? (
-                  <CannonTargetChoice request={cannonRequest} pending={clientState.responsePending} submit={submitResponse} />
+                  <CannonTargetChoice request={cannonRequest} state={clientState.gameState} pending={clientState.responsePending} submit={submitResponse} />
                 ) : simpleSquareRequest ? (
                   <SquareChoiceWidget native={nativeTrodain}
                     request={simpleSquareRequest}
@@ -1498,8 +1484,8 @@ function StateChangeResult({ native, presentation }: { native: boolean; presenta
     if (stockLines.length && !shop) return <FinanceCanvas layout="ui_game_002.brlyt" className="native-stock-confirmation" label="Stock transaction">
       <section className="native-stock-sale-message native-finance-frame" style={nativeFrameStyle(13)} role="status">
         {lines.map(line => <NativeBitmapText key={line} text={line} size={16}/>)}
-        {financeArt["ui_botan_02.png"] && <span className="native-confirm-symbol" aria-hidden="true"
-          style={{backgroundImage:`url("${financeArt["ui_botan_02.png"]}")`}}/>}
+        {financeConfirmArt && <span className="native-confirm-symbol" aria-hidden="true"
+          style={{backgroundImage:`url("${financeConfirmArt}")`}}/>}
       </section></FinanceCanvas>;
     if (lines.length) return <div className="native-finance-message wii-message-strip" role="status">
       {lines.map(line => <span key={line}><NativeBitmapText text={line} referenceHeight={20}/></span>)}</div>;
@@ -2573,13 +2559,9 @@ function DieFace({ value, side }: { value: number; side: string }) {
   );
 }
 
-const dieEffects = import.meta.glob<string>("../../.runtime/fortune-street-game-art/{die-glint,die-star}.png", {
-  eager: true, query: "?url", import: "default",
-});
 function NativeDieSparkles() {
-  const files = Object.entries(dieEffects);
-  const star = files.find(([name]) => name.endsWith("/die-star.png"))?.[1];
-  const glint = files.find(([name]) => name.endsWith("/die-glint.png"))?.[1];
+  const star = uiAsset("die.star");
+  const glint = uiAsset("die.glint");
   if (!star || !glint) return null;
   return <div aria-hidden="true" className="die-sparkles">
     {["#ff8eae", "#94efc7", "#fffbc1", "#89e0ff"].map((color, i) =>
@@ -4738,7 +4720,7 @@ function StockOverlay({
         const rank = fortuneStreetShopRank(rent);
         return {
           id: shop.id,
-          art: nativeStockShopArt.get(`shop-${rank}.png`),
+          art: shopRankArt(rank),
           rank,
           value: shop.shop_current_value ?? shop.shop_base_value ?? 0,
           rent,
@@ -6674,7 +6656,10 @@ function PromptPanel({
 
   if (nativeTrodain && request?.type === "AUCTION_BID") {
     return <NativeAuctionBid key={`${request.player_id}:${request.data.square_id}:${request.data.min_bid}`}
-      request={request} pending={responsePending} submit={onSubmit}/>;
+      request={request} state={state} pending={responsePending} submit={onSubmit}/>;
+  }
+  if (nativeTrodain && request && ["VACANT_PLOT_TYPE", "RENOVATE", "SCRIPT_DECISION"].includes(request.type)) {
+    return <SpecialDecisionChoice request={request} pending={responsePending} submit={onSubmit}/>;
   }
 
   return (
@@ -6817,10 +6802,6 @@ function PromptControls({
         </button>
       </div>
     );
-  }
-
-  if (["VACANT_PLOT_TYPE", "RENOVATE", "SCRIPT_DECISION"].includes(request.type) && nativeTrodain) {
-    return <SpecialDecisionChoice request={request} pending={responsePending} submit={onSubmit} />;
   }
 
   if (["CANNON_TARGET", "CHOOSE_ANY_SQUARE", "CHOOSE_SHOP_AUCTION"].includes(request.type)) {

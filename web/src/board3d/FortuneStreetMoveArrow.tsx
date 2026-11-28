@@ -5,22 +5,16 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { TRODAIN_PLAYER_PALETTES } from "../fortuneStreetBoard";
 import { playbackSpeed } from "../playback";
+import { movementArrowModel, movementArrowPalette } from "../assets/board3dAssetPack";
 
-const models = import.meta.glob<string>("../../../.runtime/fortune-street-trodain/obj_ui_game_039.glb", {
-  query: "?url", eager: true, import: "default",
-});
-const colors = import.meta.glob<string>("../../../.runtime/fortune-street-trodain/obj_ui_cursor_*.png", {
-  query: "?url", eager: true, import: "default",
-});
-const modelUrl = Object.values(models).at(0);
-const paletteUrls = new Map(Object.entries(colors).map(([path, url]) => [path.split("/").at(-1), url]));
+const modelUrl = movementArrowModel();
 const modelsByPalette = new Map<number, ReturnType<typeof loadArrow>>();
 const loader = new GLTFLoader();
 const textures = new TextureLoader();
 let source: ReturnType<GLTFLoader["loadAsync"]> | undefined;
 
 async function loadArrow(palette: number) {
-  const textureUrl = paletteUrls.get(`obj_ui_cursor_${String(palette).padStart(2, "0")}.png`);
+  const textureUrl = movementArrowPalette(palette);
   if (!modelUrl || !textureUrl) throw new Error("Missing local movement arrow");
   source ??= loader.loadAsync(modelUrl).catch(error => { source = undefined; throw error; });
   const [gltf, map] = await Promise.all([source, textures.loadAsync(textureUrl)]);

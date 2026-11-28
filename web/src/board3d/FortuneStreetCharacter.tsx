@@ -6,30 +6,23 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { playbackSpeed as matchPlaybackSpeed } from "../playback";
 import { chooseCharacterAction } from "./characterAnimation";
 import { TextureReadinessContext } from "./textures";
+import { characterBody, characterHead } from "../assets/board3dAssetPack";
 import {
-  CASTLE_TRODAIN_CHARACTER_ROSTER,
+  DEFAULT_CHARACTER_ROSTER,
   characterForPlayer,
   type FortuneStreetSeat,
 } from "./fortuneStreetCharacterRoster";
 
 // Eager URL modules avoid Vite's dev-server MIME issue with lazy GLB module imports.
 // The binary remains lazy: GLTFLoader fetches it only after the component is mounted.
-const characterUrls = import.meta.glob<string>(
-  "../../../.runtime/fortune-street-characters/{ch_mii_01,ch_nt_ddk,ch_nt_ctr,ch_nt_dkk}.glb",
-  { eager: true, query: "?url", import: "default" },
-);
-const headUrls = import.meta.glob<string>(
-  "../../../.runtime/fortune-street-characters/guest-b-head.glb",
-  { eager: true, query: "?url", import: "default" },
-);
-const defaultRoster = CASTLE_TRODAIN_CHARACTER_ROSTER;
+const defaultRoster = DEFAULT_CHARACTER_ROSTER;
 const loader = new GLTFLoader();
 
 export const fortuneStreetCharacterAssetsAvailable = (
   roster: readonly FortuneStreetSeat[] = defaultRoster,
 ) => roster.every(({ character }) => {
-  const bodyExists = Object.keys(characterUrls).some((path) => path.endsWith(`/${character.modelKey}.glb`));
-  const headExists = !character.headModelKey || Object.keys(headUrls).some((path) => path.endsWith(`/${character.headModelKey}.glb`));
+  const bodyExists = Boolean(characterBody(character.assetId ?? character.modelKey));
+  const headExists = !character.headModelKey || Boolean(characterHead(character.headAssetId ?? character.headModelKey));
   return bodyExists && headExists;
 });
 
@@ -61,12 +54,8 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
 
   useEffect(() => {
     if (!character) return;
-    const path = Object.keys(characterUrls).find((candidate) => candidate.endsWith(`/${character.modelKey}.glb`));
-    const url = path ? characterUrls[path] : undefined;
-    const headPath = character.headModelKey
-      ? Object.keys(headUrls).find((candidate) => candidate.endsWith(`/${character.headModelKey}.glb`))
-      : undefined;
-    const headUrl = headPath ? headUrls[headPath] : undefined;
+    const url = characterBody(character.assetId ?? character.modelKey);
+    const headUrl = character.headModelKey ? characterHead(character.headAssetId ?? character.headModelKey) : undefined;
     if (!url || (character.headModelKey && !headUrl)) return;
 
     setIsLoaded(false);
@@ -156,7 +145,7 @@ export function FortuneStreetCharacter({ playerId, stride, action, reduced, fall
       releaseTicket();
       if (nativeRoot.current) nativeRoot.current.clear();
     };
-  }, [character?.modelKey, character?.scale, character?.headModelKey, character?.headBone,
+  }, [character?.modelKey, character?.assetId, character?.scale, character?.headModelKey, character?.headAssetId, character?.headBone,
     character?.headScale, character?.headPosition, pending]);
 
   useFrame((_, delta) => {

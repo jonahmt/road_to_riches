@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { fontSheet, nativeUiManifestText } from "./assets/gameAssetPack";
 
 type Glyph = {
   page: number;
@@ -16,20 +17,7 @@ type FontManifest = {
 };
 type UiManifest = { fonts?: Record<string, FontManifest> };
 
-const manifestModules = import.meta.glob<string>(
-  "../../.runtime/fortune-street-ui-native/manifest.json",
-  { query: "?raw", import: "default", eager: true },
-);
-const sheetModules = import.meta.glob<string>(
-  "../../.runtime/fortune-street-ui-native/fonts/*.png",
-  { query: "?url", import: "default", eager: true },
-);
-const uiManifest = JSON.parse(
-  Object.values(manifestModules)[0] ?? "{}",
-) as UiManifest;
-const sheetUrls = Object.fromEntries(
-  Object.entries(sheetModules).map(([path, url]) => [path.split("/").pop(), url]),
-);
+const uiManifest = JSON.parse(nativeUiManifestText() ?? "{}") as UiManifest;
 
 export function NativeBitmapText({
   text,
@@ -68,7 +56,7 @@ export function NativeBitmapText({
               const entry = glyph!;
               const page = font!.pages[entry.page];
               const pageName = page?.split("/").pop();
-              const url = pageName ? sheetUrls[pageName] : undefined;
+              const url = pageName ? fontSheet(pageName) : undefined;
               if (!url) return <span key={`${index}-${text[index]}`}>{text[index]}</span>;
               const position = `${-(entry.x * scale)}${unit} ${-(entry.y * scale)}${unit}`;
               const glyphStyle: CSSProperties = {

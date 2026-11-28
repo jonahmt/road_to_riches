@@ -5,7 +5,7 @@ import { playbackNow } from "./playback";
 import type { PresentationState } from "./presentationQueue";
 import "./fortuneStreetPromotion.css";
 
-import { financeArt as art, nativeFrameStyle as frameStyle, FinanceCanvas, FinanceConfirm, FinanceArrow } from "./FortuneStreetFinanceFrame";
+import { promotionBannerArt, nativeFrameStyle as frameStyle, FinanceCanvas, FinanceConfirm, FinanceArrow } from "./FortuneStreetFinanceFrame";
 
 // ui_game_028_Tag00.brlan, the scale and opacity keys for n_levelup.
 const bannerScale = [[45, 4.571], [57, 1.017], [64, 1.08], [70, .98], [77, 1.03], [83, 1]];
@@ -64,7 +64,7 @@ export function FortuneStreetPromotion({ presentation, assignedPlayerId, onConti
         {!level && !salary && <div className="promotion-native-banner" style={{
           opacity: sample([[44, 0], [54, 1], [90, 1], [95, 0]], frame),
           transform: `translate(-50%, -50%) scale(${sample(bannerScale, frame)})`,
-        }}>{art["ui_levelup01_ja.png"] ? <img src={art["ui_levelup01_ja.png"]} alt="Promotion!" /> : "Promotion!"}</div>}
+        }}>{promotionBannerArt ? <img src={promotionBannerArt} alt="Promotion!" /> : "Promotion!"}</div>}
         {level && <div className="promotion-native-level native-finance-frame" style={frameStyle(13)}>
           <div className="promotion-native-suits">{["SPADE","HEART","DIAMOND","CLUB"].map((suit, i) =>
             suits[suit] ? <img key={suit} src={suits[suit]} alt={suit.toLowerCase()} /> : <span key={suit}>{["♠","♥","♦","♣"][i]}</span>)}</div>

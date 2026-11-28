@@ -9,6 +9,7 @@ import { bindSceneMaterialAnimations, type SceneMaterialAnimations } from "./for
 import { applyFortuneStreetMaterials, type FortuneStreetMaterialManifest } from "./FortuneStreetMaterial";
 import type { Point3 } from "./geometry";
 import { TextureReadinessContext } from "./textures";
+import { loadPackJson, sceneManifest, sceneMaterialManifest, sceneModel } from "../assets/board3dAssetPack";
 
 interface Transform {
   position: Point3;
@@ -40,22 +41,9 @@ interface SceneManifest extends SceneMaterialAnimations {
   animationFrameRate: number;
 }
 
-const manifests = import.meta.glob<SceneManifest>(
-  "../../../.runtime/fortune-street-board-scene/scene.json",
-  { import: "default" },
-);
-const materialManifests = import.meta.glob<FortuneStreetMaterialManifest>(
-  "../../../.runtime/fortune-street-board-scene/materials.json",
-  { import: "default" },
-);
-const urls = import.meta.glob<string>(
-  "../../../.runtime/fortune-street-board-scene/model-*.glb",
-  { query: "?url", import: "default", eager: true },
-);
-const readManifest: (() => Promise<SceneManifest>) | undefined = Object.values(manifests).at(0);
-const modelUrls = new Map(Object.entries(urls).map(([path, url]) => [path.split("/").at(-1), url]));
+const manifestUrl = sceneManifest();
 
-export const hasFortuneStreetBoardEnvironment = Boolean(readManifest && modelUrls.size);
+export const hasFortuneStreetBoardEnvironment = Boolean(manifestUrl);
 
 interface Environment {
   manifest: SceneManifest;
@@ -65,21 +53,21 @@ interface Environment {
 let environmentPromise: Promise<Environment> | undefined;
 
 function loadEnvironment() {
-  if (!readManifest) return Promise.reject(new Error("Local scene manifest is unavailable"));
+  if (!manifestUrl) return Promise.reject(new Error("Asset-pack scene manifest is unavailable"));
   if (!environmentPromise) {
     environmentPromise = (async () => {
-      const manifest = await readManifest();
+      const manifest = await loadPackJson<SceneManifest>(manifestUrl);
       if (manifest.schemaVersion !== 1 || !manifest.objects.length) {
         throw new Error("Unsupported Fortune Street scene manifest");
       }
       const loader = new GLTFLoader();
       const entries = await Promise.all([...new Set(manifest.objects.map((object) => object.url))]
         .map(async (fileName) => {
-          const url = modelUrls.get(fileName);
+          const url = sceneModel(fileName);
           if (!url) throw new Error(`Missing scene model ${fileName}`);
           return [fileName, await loader.loadAsync(url)] as const;
         }));
-      const materialManifest = await Object.values(materialManifests).at(0)?.().catch(() => undefined);
+      const materialManifest = await loadPackJson<FortuneStreetMaterialManifest>(sceneMaterialManifest()).catch(() => undefined);
       if (materialManifest?.schemaVersion === 1) {
         await Promise.all(entries.map(async ([fileName, gltf]) => {
           const placements = manifest.objects.filter((placement) => placement.url === fileName);

@@ -1,7 +1,16 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { NativeBitmapText } from "./NativeBitmapText";
+import { FinanceCanvas } from "./FortuneStreetFinanceFrame";
+import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { formatGold } from "./format";
-import type { InputRequest } from "./protocol";
+import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
+import { fortuneStreetShopRank } from "./fortuneStreetBoard";
+import { shopNames, shopRankArt } from "./assets/gameAssetPack";
+import { nativePlayerPortrait } from "./nativeGameUiAssets";
+import { districtLabel } from "./stockOverlay";
+import { AuctionBidderFigures, auctionBidderFiguresAvailable } from "./AuctionBidderFigures";
+import type { GameState, InputRequest } from "./protocol";
+import "./nativeAuctionBid.css";
 
 export function FinanceChoice({ prompt, actions, children, spatial = false }: {
   prompt: string;
@@ -21,22 +30,55 @@ export function FinanceChoice({ prompt, actions, children, spatial = false }: {
   </section>;
 }
 
-export function NativeAuctionBid({ request, pending, submit }: {
-  request: InputRequest; pending: boolean; submit: (amount: number | null) => void;
+export function NativeAuctionBid({ request, state, pending, submit }: {
+  request: InputRequest; state: GameState | null; pending: boolean; submit: (amount: number | null) => void;
 }) {
   const minimum = Number(request.data.min_bid), cash = Number(request.data.cash);
   const [value, setValue] = useState(String(minimum));
   const bid = Number(value);
   const valid = value !== "" && Number.isSafeInteger(bid) && bid >= minimum && bid <= cash;
-  return <FinanceChoice prompt="This shop is currently up for auction." actions={[
-    {label:"Place bid", choose:() => submit(bid), disabled:pending || !valid},
-    {label:"Pass", choose:() => submit(null), disabled:pending, back:true},
-  ]}>
-    <div className="native-auction-amount">
-      <div><NativeBitmapText text="Minimum bid" referenceHeight={17}/><strong>{formatGold(minimum)}G</strong></div>
-      <div><NativeBitmapText text="Ready cash" referenceHeight={17}/><strong>{formatGold(cash)}G</strong></div>
-      <label><NativeBitmapText text="Bid" referenceHeight={20}/><input aria-label="Bid amount" type="number" min={minimum} max={cash}
-        value={value} step="1" onChange={e => setValue(e.target.value)} disabled={pending}/></label>
+  const square = state?.board.squares.find(item => item.id === Number(request.data.square_id));
+  const activePlayers = state?.players.filter(player => !player.bankrupt && player.player_id !== square?.property_owner) ?? [];
+  const shopValue = square?.shop_current_value ?? square?.shop_base_value ?? 0;
+  const rank = fortuneStreetShopRank(square?.shop_base_rent ?? 0);
+  const rankArt = shopRankArt(rank);
+  const shopName = shopNames()?.[String(square?.shop_base_value)] ?? `Shop #${square?.id ?? ""}`;
+  return <FinanceCanvas className="native-auction-overlay" layout="video-reference-23m37" label="Blind shop auction">
+    <section className="native-auction-shop">
+      <div className="native-auction-opening"><NativeBitmapText text="Starting price" size={15}/><strong>{formatGold(minimum)}<i>G</i></strong></div>
+      <h2>{districtLabel(square?.property_district ?? -1)}</h2>
+      <div className="native-auction-shop-card">{rankArt && <img src={rankArt} alt=""/>}<strong>{shopName}</strong></div>
+      <p><NativeBitmapText text="Shop value" size={13}/><b>{formatGold(shopValue)}G</b></p>
+      <p><NativeBitmapText text="Shop prices" size={13}/><b>{formatGold(square?.shop_base_rent ?? 0)}G</b></p>
+    </section>
+    <section className="native-auction-bidders" aria-label="Eligible bidders">
+      <div className="native-auction-stat-labels" aria-hidden="true"><span>Stocks</span><span>Ready cash</span><span>Total</span></div>
+      <AuctionBidderFigures className="native-auction-figure-layer" bidders={activePlayers.map(player => ({
+        playerId: player.player_id, active: player.player_id === request.player_id,
+      }))}/>
+      {activePlayers.map(player => {
+        const portrait = nativePlayerPortrait(characterForPlayer(player.player_id)?.portraitKey);
+        const color = TRODAIN_PLAYER_COLORS[player.player_id % TRODAIN_PLAYER_COLORS.length];
+        const stockWorth = Object.entries(player.owned_stock).reduce((sum, [district, amount]) => {
+          const price = state?.stock.stocks.find(item => item.district_id === Number(district));
+          return sum + amount * ((price?.value_component ?? 0) + (price?.fluctuation_component ?? 0));
+        }, 0);
+        return <div key={player.player_id} className="native-auction-bidder" style={{"--bidder-color":color} as CSSProperties}>
+          <span className={`native-auction-bidder-portrait ${auctionBidderFiguresAvailable() ? "has-figure" : ""}`}>{portrait ? <img src={portrait} alt=""/> : `P${player.player_id + 1}`}</span>
+          {player.player_id === request.player_id && <label className="native-auction-bubble">
+            <span className="visually-hidden">Your blind bid</span><input aria-label="Bid amount" type="number" min={minimum} max={cash}
+              value={value} step="1" onChange={event => setValue(event.target.value)} disabled={pending}/>
+          </label>}
+          <dl><div><dt>Stocks</dt><dd>{stockWorth}</dd></div>
+            <div><dt>Ready cash</dt><dd>{player.ready_cash}</dd></div>
+            <div><dt>Total</dt><dd>{player.ready_cash + stockWorth}</dd></div></dl>
+        </div>;
+      })}
+    </section>
+    <div className="native-auction-actions">
+      <button type="button" disabled={pending || !valid} onClick={() => submit(bid)}>Place bid</button>
+      <button type="button" disabled={pending} onClick={() => submit(null)} data-ui-back>Pass</button>
+      {!valid && <span role="status">Enter a whole-number bid from {minimum}G to {cash}G.</span>}
     </div>
-  </FinanceChoice>;
+  </FinanceCanvas>;
 }

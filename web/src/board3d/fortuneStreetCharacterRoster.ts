@@ -1,6 +1,12 @@
+import { characterRosterDescriptor } from "../assets/board3dAssetPack";
+import { resolveCharacterRosterDescriptor } from "./characterRosterDescriptor";
+export { parseCharacterRosterDescriptor, resolveCharacterRosterDescriptor } from "./characterRosterDescriptor";
+
 export type FortuneStreetCharacterSource = {
-  /** BRRES MDL0 basename, which also identifies the optional local GLB. */
+  /** Stable rig identifier retained for roster compatibility. */
   modelKey: string;
+  /** Semantic pack role; custom packs can replace a seat without copying reference filenames. */
+  assetId?: string;
   displayName: string;
   portraitKey?: string;
   provenance: "original" | "surrogate";
@@ -14,6 +20,7 @@ export type FortuneStreetCharacterSource = {
   diceRolledClip?: string;
   celebrateClip?: string;
   headModelKey?: string;
+  headAssetId?: string;
   headBone?: string;
   headScale?: number;
   headPosition?: readonly [number, number, number];
@@ -97,10 +104,16 @@ export const CASTLE_TRODAIN_CHARACTER_ROSTER: readonly FortuneStreetSeat[] = [
   },
 ] as const;
 
+/** Active pack roster; seat IDs remain authoritative server player IDs. */
+export const GENERIC_CHARACTER_ROSTER: readonly FortuneStreetSeat[] = Array.from({ length: 4 }, (_, playerId) => ({
+  playerId, character: { modelKey: `seat-${playerId}`, displayName: `Player ${playerId + 1}`, provenance: "surrogate" },
+}));
+export const DEFAULT_CHARACTER_ROSTER = resolveCharacterRosterDescriptor<FortuneStreetSeat>(characterRosterDescriptor(), GENERIC_CHARACTER_ROSTER);
+
 /** Lookup stays replaceable so other boards or matches can pass their own seats. */
 export function characterForPlayer(
   playerId: number,
-  roster: readonly FortuneStreetSeat[] = CASTLE_TRODAIN_CHARACTER_ROSTER,
+  roster: readonly FortuneStreetSeat[] = DEFAULT_CHARACTER_ROSTER,
 ): FortuneStreetCharacterSource | undefined {
   return roster.find((seat) => seat.playerId === playerId)?.character;
 }
