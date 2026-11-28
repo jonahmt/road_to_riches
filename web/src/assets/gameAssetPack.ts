@@ -3,7 +3,6 @@ import { asset, packMeta, text } from "@game-asset-pack";
 export { packMeta };
 export type UiAssetRole =
   | "venture.back"
-  | "venture.frame"
   | "shop.rank.frame"
   | "stock.certificate"
   | "map.minimap"

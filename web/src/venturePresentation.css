@@ -307,6 +307,7 @@
   position: absolute;
   top: 62%;
   left: 50%;
+  max-height: 36vh;
   transform: translateX(-50%);
 }
 

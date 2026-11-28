@@ -2,7 +2,7 @@
   position: relative;
   box-sizing: border-box;
   display: grid;
-  align-content: center;
+  align-content: safe center;
   justify-items: center;
   width: min(67.3vw, 1000px);
   min-height: min(26.8vh, 14rem);
@@ -64,7 +64,7 @@
   }
 }
 
-.native-message-popup-word { display: inline-block; }
+.native-message-popup-word { display: inline-block; max-width: 100%; }
 .native-message-popup .native-bitmap-run { filter: none; }
 
 .native-message-confirm-glyph {

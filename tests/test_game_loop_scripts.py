@@ -290,6 +290,23 @@ class TestHandleVentureCard:
             "col": 0,
         }
 
+    def test_saved_deck_uses_same_card_from_configured_directory(self, tmp_path):
+        old_directory = tmp_path / "old" / "005"
+        old_directory.mkdir(parents=True)
+        old_script = old_directory / "005.py"
+        old_script.write_text("def run(state, player_id): pass")
+        loop = _make_loop()
+        card = VentureCard(5, "Wild Card", "Draw a wild card.", str(old_script))
+        loop.state.venture_deck = VentureDeck(cards={5: card}, remaining=[5], full_deck=[5])
+        loop.input.choose_venture_cell.return_value = (1, 2)
+
+        loop._handle_venture_card(player_id=0)
+
+        assert [call.args[1].presentation_type for call in loop.input.present.call_args_list] == [
+            "venture_card_revealed",
+            "venture_card_result",
+        ]
+
     def test_multiple_claims_in_one_turn_see_prior_pick(self, tmp_path):
         first_script = (
             "from road_to_riches.events.turn_events import VentureCardEvent\n"

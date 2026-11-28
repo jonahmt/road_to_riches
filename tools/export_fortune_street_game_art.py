@@ -32,9 +32,6 @@ def export_art(dump: Path, output: Path) -> None:
     ui = read_u8((files / "game/langEN/game_board_EN.arc").read_bytes())
     with staged_output(output) as publish:
         (publish / "minimap.png").write_bytes(decode_tpl_ui(ui["arc/timg/ui_minimap_icon_ja.tpl"]))
-        (publish / "venture-frame.png").write_bytes(
-            decode_tpl_ui(ui["arc/timg/ui_chancecard_slot.tpl"])
-        )
         for name in (
             "ui_chance_card_w01",
             "ui_chance_card_w02",

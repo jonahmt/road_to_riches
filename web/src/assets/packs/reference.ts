@@ -37,7 +37,7 @@ for (const [role, legacy] of Object.entries(legacyBoardRoles)) {
 
 export const packMeta: AssetPackMeta = { id: "reference", referenceFallback: false };
 const fixedRoles: Record<string, string> = {
-  "venture.back":"venture-back.png", "venture.frame":"venture-frame.png", "shop.rank.frame":"rank.png",
+  "venture.back":"venture-back.png", "shop.rank.frame":"rank.png",
   "message.confirm":"ui_botan_01.png",
   "stock.certificate":"stock-certificate.png", "map.minimap":"minimap.png", "die.glint":"die-glint.png", "die.star":"die-star.png",
   "finance.stock.changeMask":"ui_kabu_yaji_01.png", "finance.confirm":"ui_botan_02.png", "finance.arrow":"ui_ya_06.png", "promotion.banner":"ui_levelup01_ja.png",
