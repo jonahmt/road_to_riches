@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DESIGN_REVIEW_API_BASE,
   type ReviewArtwork,
@@ -8,7 +8,7 @@ import {
   type ReviewStage,
   type ReviewUiStyle,
 } from "../designReviewContract";
-import { StyleSetSamples, StyleSetStage } from "./StyleSetSamples";
+import { StyleSetSamples } from "./StyleSetSamples";
 
 const stages: ReviewStage[] = ["turn-menu", "purchase", "settled", "rent"];
 const variants: ReviewUiStyle[] = ["merchant", "midnight"];
@@ -19,7 +19,11 @@ const stageLabel: Record<ReviewStage, string> = {
   settled: "Shop acquired",
   rent: "Rent payment",
 };
-const styleLabel: Record<ReviewUiStyle, string> = { merchant: "Brass", midnight: "Ink" };
+const styleLabel: Record<ReviewUiStyle, string> = { merchant: "Merchant Brass", midnight: "Arcade Marquee" };
+const styleSummary: Record<ReviewUiStyle, string> = {
+  merchant: "Dark translucent panes, warm brass rules, and restrained merchant-sign details.",
+  midnight: "Cream ticket surfaces, navy linework, amber accents, and numbered arcade glyphs.",
+};
 const artLabel: Record<ReviewArtwork, string> = { storefront: "Storefront", mark: "Shop mark" };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -38,6 +42,24 @@ function ReferenceImage({ name, alt }: { name: string; alt: string }) {
   return <img src={`/reference/${name}.png`} alt={alt} onError={() => setUnavailable(true)} />;
 }
 
+function Live3DScene({ url, title }: { url: string; title: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const node = host.current;
+    if (!node) return;
+    const update = () => setScale(node.clientWidth / 1280);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="live-3d-viewport" ref={host}>
+    <iframe className="live-3d-scene" src={url} title={title} loading="eager"
+      style={{ transform: `scale(${scale})` }} />
+  </div>;
+}
+
 export function ReviewApp() {
   const [stage, setStage] = useState<ReviewStage>("purchase");
   const [variant, setVariant] = useState<ReviewUiStyle>("merchant");
@@ -49,13 +71,16 @@ export function ReviewApp() {
   const [pinning, setPinning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Loading saved choice…");
-  const phase = stage === "purchase" ? "buy" : stage;
+  const [environment, setEnvironment] = useState<{ backdrop: "project" | "original-wii"; label: string; privateCaptureBaseUrl: string | null }>({
+    backdrop: "project", label: "Project board · project shop and UI", privateCaptureBaseUrl: null,
+  });
 
   const loadFeedback = () => request<{ feedback: ReviewFeedback[] }>(`/feedback?scene=shop&stage=${stage}&limit=100`)
     .then((result) => setFeedback(result.feedback))
     .catch((error) => setNotice(error.message));
 
   useEffect(() => {
+    request<typeof environment>("/environment").then(setEnvironment).catch(() => undefined);
     request<ReviewSelection>("/selection")
       .then((selection) => {
         setSaved(selection);
@@ -125,6 +150,7 @@ export function ReviewApp() {
           </button>
         ))}
       </nav>
+      {environment.backdrop === "original-wii" && <p className="environment-badge original-wii">{environment.label}</p>}
 
       <section className="workspace">
         <div className="comparison-wall">
@@ -149,18 +175,19 @@ export function ReviewApp() {
           </div>
 
           {variants.map((candidate) => {
-            const url = `/review-scene?variant=${candidate}&artwork=${artwork}&phase=${phase}`;
+            const url = `/review-scene?variant=${candidate}&artwork=${artwork}&stage=${stage}`;
             return (
               <div className={`scene-card ${variant === candidate ? "chosen" : ""}`} key={candidate}>
                 <div className="scene-head">
-                  <div><span>{styleLabel[candidate]} family</span><strong>{stageLabel[stage]}</strong></div>
+                  <div><span>{styleLabel[candidate]}</span><strong>{stageLabel[stage]}</strong></div>
                   <div className="scene-tools">
                     <a href={url} target="_blank" rel="noreferrer">Open full size</a>
                     <button onClick={() => setVariant(candidate)}>Choose set</button>
                   </div>
                 </div>
                 <div className="scene-frame">
-                  <StyleSetStage stage={stage} variant={candidate} artwork={artwork} hero />
+                  <Live3DScene url={url} title={`${styleLabel[candidate]} ${stageLabel[stage]} on the 3D board`} />
+                  <p className="scene-inspection-hint">Drag to rotate · scroll to zoom · inspect the shop in place</p>
                   {pinning && variant === candidate && (
                     <button
                       className="pin-layer"
@@ -179,7 +206,8 @@ export function ReviewApp() {
                     <span className="pin-dot" style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}>+</span>
                   )}
                 </div>
-                <StyleSetSamples variant={candidate} artwork={artwork} onOpenStage={setStage} />
+                <StyleSetSamples variant={candidate} artwork={artwork} onOpenStage={setStage}
+                  captureBaseUrl={environment.privateCaptureBaseUrl} />
               </div>
             );
           })}
@@ -207,7 +235,7 @@ export function ReviewApp() {
               {variants.map((item) => (
                 <button key={item} className={variant === item ? "selected" : ""} onClick={() => setVariant(item)}>
                   <strong>{styleLabel[item]}</strong>
-                  <span>{item === "merchant" ? "Warm brass detail and cream framing" : "Deep ink framing with cool metallic detail"}</span>
+                  <span>{styleSummary[item]}</span>
                 </button>
               ))}
             </fieldset>

@@ -1,5 +1,6 @@
 import { FortuneStreetMoveArrow } from "./FortuneStreetMoveArrow";
-import { isCastleTrodain } from "../fortuneStreetBoard";
+import { isCastleTrodain, TRODAIN_PLAYER_COLORS } from "../fortuneStreetBoard";
+import { usesLocalTrodainBackdrop } from "../assets/board3dAssetPack";
 import { playbackNow, playbackSpeed } from "../playback";
 import { Component, type ErrorInfo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
@@ -13,8 +14,9 @@ import { adjacentStepAnimationDuration } from "../cameraTiming";
 import { PresentationMotionContext } from "../usePresentationDirector";
 import { NATIVE_TRODAIN_STEP_MS } from "../presentationTiming";
 import type { GameState, InputRequest, SquareInfo } from "../protocol";
+import type { ShopUiVariant } from "../shopDesignSelection";
 import { boardExtent, boardPoint, canPickSquare, focusPoint, piecePositions, pieceStepPosition, TILE_SIZE, TILE_SURFACE_SIZE, TILE_TOP, type Point3, type BoardProjector } from "./geometry";
-import { ShopModel, ShopRentPlaque, ShopSign } from "./ShopModels";
+import { ProjectStorefront, ShopModel, ShopRentPlaque, ShopSign } from "./ShopModels";
 import { TextureReadinessContext, useTileTexture } from "./textures";
 import { makeTileRim } from "./tileGeometry";
 import { PlayerFigure } from "./PlayerFigure";
@@ -60,6 +62,9 @@ interface SceneProps {
   state: GameState;
   artwork: Map<number, TileArtwork>;
   selectedSquareId: number | null;
+  storefrontVariant?: ShopUiVariant;
+  storefrontFocusId?: number;
+  reviewOrbit?: boolean;
   assignedPlayerId: number | null;
   focusDistrictId: number | null;
   temporaryFreeCamera: boolean;
@@ -98,7 +103,7 @@ function useReducedMotion() {
 
 export default function BoardScene(props: SceneProps) {
   const pendingTextures = useRef(new Set<object>());
-  const [free, setFree] = useState(false);
+  const [free, setFree] = useState(Boolean(props.reviewOrbit));
   const [command, setCommand] = useState({ id: 0, action: "reset" });
   const [contextLost, setContextLost] = useState(false);
   const reduced = useReducedMotion();
@@ -114,8 +119,18 @@ export default function BoardScene(props: SceneProps) {
     props.onNativeBoardChange(nativeBoard);
     return () => props.onNativeBoardChange(false);
   }, [nativeBoard, props.onNativeBoardChange]);
+  const storefrontForSquare = useCallback((square: SquareInfo) =>
+    square.type === "SHOP" && (square.property_owner !== null || square.id === props.storefrontFocusId)
+      ? props.storefrontVariant : undefined, [props.storefrontFocusId, props.storefrontVariant]);
   const nativeCharacters = nativeBoard && fortuneStreetCharacterAssetsAvailable();
-  const pieces = useMemo(() => piecePositions(props.state, nativeCharacters), [props.state, nativeCharacters]);
+  const pieces = useMemo(() => piecePositions(props.state, nativeCharacters).map((piece) => {
+    const square = piece.active && props.state.board.squares.find((tile) => tile.id === piece.player.position);
+    if (!square || !storefrontForSquare(square)) return piece;
+    // Keep the selected building and active figure visible on the same tile.
+    const [x, y, z] = piece.position;
+    const position: Point3 = [x + 0.38, y, z + 0.25];
+    return { ...piece, position, scale: nativeCharacters ? piece.scale : 1.18, baseRadius: nativeCharacters ? piece.baseRadius : 0.65 };
+  }), [props.state, nativeCharacters, storefrontForSquare]);
   const extent = useMemo(() => boardExtent(props.state.board.squares), [props.state.board.squares]);
   const lightTarget = useMemo(() => {
     const target = new Object3D();
@@ -147,7 +162,9 @@ export default function BoardScene(props: SceneProps) {
     canvas.addEventListener("webglcontextrestored", restored);
     return () => { canvas.removeEventListener("webglcontextlost", lost); canvas.removeEventListener("webglcontextrestored", restored); };
   }, []);
-  return <div className="board3d-root" ref={root} data-native-board={nativeBoard ? "trodain" : undefined} data-camera-mode={props.selection ? "selection" : isFree ? "free" : "follow"}>
+  return <div className="board3d-root" ref={root} data-native-board={nativeBoard && !usesLocalTrodainBackdrop ? "trodain" : undefined}
+    data-local-trodain-backdrop={nativeBoard && usesLocalTrodainBackdrop ? "true" : undefined}
+    data-storefront-variant={props.storefrontVariant} data-camera-mode={props.selection ? "selection" : isFree ? "free" : "follow"}>
     <RendererBoundary onFallback={props.onFallback}>
       <Canvas shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.1, far: 1500, position: FOLLOW_CAMERA_OFFSET }}
         gl={{ antialias: true, powerPreference: "high-performance", toneMapping: NeutralToneMapping, toneMappingExposure: 1.08 }}
@@ -165,10 +182,11 @@ export default function BoardScene(props: SceneProps) {
           shadow-camera-top={shadowRadius} shadow-camera-bottom={-shadowRadius}
           shadow-camera-far={180} />
         {nativeBoard && hasFortuneStreetBoardEnvironment ? <FortuneStreetBoardEnvironment fallback={<Courtyard squares={props.state.board.squares} />} /> : <Courtyard squares={props.state.board.squares} />}
-        <CameraRig nativeBoard={nativeBoard} stockOpen={props.stockOpen} state={props.state} free={isFree} focusDistrictId={props.focusDistrictId}
+        <CameraRig nativeBoard={nativeBoard} reviewOrbit={Boolean(props.reviewOrbit)} stockOpen={props.stockOpen} state={props.state} free={isFree} focusDistrictId={props.focusDistrictId}
           command={command} controlsRef={controls} reduced={reduced} projectorRef={props.projectorRef}
           selection={props.selection} cursor={props.squareCursor} />
         {props.state.board.squares.map((square) => <BoardTile key={square.id} nativeBoard={nativeBoard} square={square}
+          storefrontVariant={storefrontForSquare(square)}
           artwork={props.artwork.get(square.id)!} selected={!props.selection && props.selectedSquareId === square.id}
           chosen={props.selection?.chosenSquareIds?.has(square.id) ?? false}
           eligible={true}
@@ -194,7 +212,7 @@ export default function BoardScene(props: SceneProps) {
     </div>}
     <div className="board3d-anchors" aria-hidden="true">
       {props.state.board.squares.map((square) => <span key={square.id} className="board-square-tile"
-        data-square-id={square.id} ref={(node) => {
+        data-square-id={square.id} data-storefront-model={storefrontForSquare(square)} ref={(node) => {
           if (node) anchors.current.set(`square:${square.id}`, node);
           else anchors.current.delete(`square:${square.id}`);
         }} />)}
@@ -247,8 +265,8 @@ function SceneReady({ pending, onReady }: { pending: Set<object>; onReady: () =>
   return null;
 }
 
-function CameraRig({ nativeBoard, stockOpen, state, free, focusDistrictId, command, controlsRef, reduced, projectorRef, selection, cursor }: {
-  nativeBoard: boolean; stockOpen: boolean; state: GameState; free: boolean; focusDistrictId: number | null;
+function CameraRig({ nativeBoard, reviewOrbit, stockOpen, state, free, focusDistrictId, command, controlsRef, reduced, projectorRef, selection, cursor }: {
+  nativeBoard: boolean; reviewOrbit: boolean; stockOpen: boolean; state: GameState; free: boolean; focusDistrictId: number | null;
   command: { id: number; action: string }; controlsRef: { current: OrbitControls | null }; reduced: boolean;
   projectorRef: { current: BoardProjector | null };
   selection: BoardSelection | null;
@@ -301,14 +319,14 @@ function CameraRig({ nativeBoard, stockOpen, state, free, focusDistrictId, comma
     const perspective = camera as PerspectiveCamera;
     // The close picker/free controls retain the previous wide clip range so a
     // near-plane change does not cut into tiles when orbiting close to them.
-    const projection = nativeGameCamera && !free && !picking
+    const projection = nativeGameCamera && (!free || reviewOrbit) && !picking
       ? gamePose.projection : { fovDegrees: 38, near: 0.1, far: 1500 };
     perspective.fov = projection.fovDegrees;
     perspective.near = projection.near;
     perspective.far = projection.far;
     perspective.updateProjectionMatrix();
   }, [camera, cameraMode, gamePose.projection.far, gamePose.projection.fovDegrees,
-    gamePose.projection.near, nativeGameCamera, free, picking]);
+    gamePose.projection.near, nativeGameCamera, free, picking, reviewOrbit]);
   const targetRef = useRef(new Vector3(...target));
   const stepCamera = useRef({ from: new Vector3(...target), start: 0, duration: 0 });
   const previousFree = useRef(free);
@@ -549,8 +567,8 @@ function SelectionCursor({ squares, selection, cursor, onSnap, reduced, element,
   return null;
 }
 
-function BoardTile({ square, nativeBoard, artwork, selected, chosen, eligible, focused, activeOccupant, reduced, anchors, onSelect }: {
-  square: SquareInfo; nativeBoard: boolean; artwork: TileArtwork; selected: boolean; chosen: boolean;
+function BoardTile({ square, nativeBoard, storefrontVariant, artwork, selected, chosen, eligible, focused, activeOccupant, reduced, anchors, onSelect }: {
+  square: SquareInfo; nativeBoard: boolean; storefrontVariant?: ShopUiVariant; artwork: TileArtwork; selected: boolean; chosen: boolean;
   eligible: boolean; focused: boolean; activeOccupant: boolean; reduced: boolean; onSelect: (id: number, confirm: boolean) => void;
   anchors: Map<string, HTMLSpanElement>;
 }) {
@@ -587,6 +605,10 @@ function BoardTile({ square, nativeBoard, artwork, selected, chosen, eligible, f
   });
   const shop = square.type === "SHOP";
   const bank = ["BANK", "STOCKBROKER"].includes(square.type);
+  const ownerPalette = nativeBoard ? TRODAIN_PLAYER_COLORS : PLAYER_COLORS;
+  const storefront = storefrontVariant ? <ProjectStorefront variant={storefrontVariant} activeOccupant={activeOccupant} reduced={reduced}
+    ownerColor={square.property_owner === null ? undefined : ownerPalette[square.property_owner % ownerPalette.length]}
+    closed={square.statuses.some((status) => status.type === "closed")} /> : null;
   const legacyArtwork = <>
     <mesh position={[0, 0.17, 0]} geometry={base} castShadow receiveShadow>
       <meshStandardMaterial color={eligible ? artwork.border : "#28303a"} roughness={0.42} />
@@ -603,12 +625,14 @@ function BoardTile({ square, nativeBoard, artwork, selected, chosen, eligible, f
     {isNativeHeartTile && eligible && <group position={[0, TILE_TOP + 0.02, 0]}>
       <FortuneStreetHeart asset="tile" onReady={markNativeHeartTileReady} />
     </group>}
-    {shop && artwork.sign && <ShopSign markup={artwork.sign} dimmed={!eligible} />}
+    {shop && artwork.sign && (storefrontVariant
+      ? <ShopRentPlaque markup={artwork.sign} dimmed={!eligible} activeOccupant />
+      : <ShopSign markup={artwork.sign} dimmed={!eligible} />)}
     {shop && artwork.rentPlaque && <ShopRentPlaque markup={artwork.rentPlaque} dimmed={!eligible} activeOccupant={activeOccupant} />}
-    {shop && square.property_owner !== null && <ShopModel color={eligible
+    {storefront ?? (shop && square.property_owner !== null && <ShopModel color={eligible
       ? PLAYER_COLORS[square.property_owner % PLAYER_COLORS.length] : "#46505a"}
       activeOccupant={activeOccupant} reduced={reduced}
-      closed={square.statuses.some((status) => status.type === "closed")} />}
+      closed={square.statuses.some((status) => status.type === "closed")} />)}
     {bank && <group position={activeOccupant ? [-0.85, TILE_TOP / 2, -1.25] : [0, 0, 0]} scale={activeOccupant ? 0.5 : 1}>
       <CivicBuilding color={eligible ? (square.type === "BANK" ? "#d2a543" : "#359e78") : "#46505a"}
         stockbroker={square.type === "STOCKBROKER"} />
@@ -626,7 +650,7 @@ function BoardTile({ square, nativeBoard, artwork, selected, chosen, eligible, f
     onClick={(event) => click(event, false)} onDoubleClick={(event) => click(event, true)}
     onPointerOver={(event) => { event.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
     {nativeBoard ? <NativeBoardTile square={square} price={artwork.price} reduced={reduced} occupied={activeOccupant}
-      anchor={() => anchors.get(`square:${square.id}`)} fallback={legacyArtwork} /> : legacyArtwork}
+      anchor={() => anchors.get(`square:${square.id}`)} fallback={legacyArtwork} storefront={storefront} /> : legacyArtwork}
     {eligible && (selected || chosen || (nativeBoard && focused)) && <group position={[0, 0.46, 0]}>
       {[[-1.84, 0, 0], [1.84, 0, 0], [0, 0, -1.84], [0, 0, 1.84]].map((position, index) =>
         <mesh key={index} position={position as Point3}>

@@ -36,6 +36,22 @@ It does not copy Nintendo art. The stable style IDs are `merchant` and `midnight
 the stable project-art IDs are `storefront` and `mark`. Merchant/storefront is the
 default. Both style choices use the same actor, camera, authoritative fixture, and
 board framing so review comparisons measure the UI rather than different scenes.
+The review-facing names are **Merchant Brass** and **Arcade Marquee**. Merchant Brass
+uses dark translucent panes, warm brass rules, and restrained merchant-sign details.
+Arcade Marquee keeps the same migrated element slots and actions while using cream
+ticket surfaces, navy linework, amber accents, and numbered arcade glyphs.
+The saved `midnight` ID is retained for compatibility; it no longer describes the
+visual direction shown to reviewers.
+Both treatments keep the migrated in-game anchors: upper-left purchase question and
+decision, upper-right finance/roster/shop facts, lower-right buyer HUD, lower-left
+minimap, and a top-centered rent toast. Settlement is the unobstructed normal board
+with the acquired 3D shop and ordinary lower-right standings.
+Both project treatments also share one humanist typography system based on the locally
+available Trebuchet MS stack. Labels use regular strokes and sentence case; financial
+amounts use the same family at a sturdier weight with lining tabular figures so four-digit
+cash and prices remain aligned. Condensed display faces and all-caps styling are not used
+for project menus, purchase/rent overlays, or project HUD values. Reference/native asset
+imports retain their own bitmap typography.
 
 The same selected style applies to the local pre-roll action menu, ordinary shop
 purchase and settlement, and the rent receipt. Existing server responses remain
@@ -53,6 +69,13 @@ snapshot through a private in-browser transport. Stable stages are `turn-menu`,
 service persists the selection through `/api/design-review/v1/selection`. Ordinary
 games opportunistically read that server-owned selection and safely use defaults
 when the review service is absent. Review fixtures never enter a live match.
+The comparison wall embeds exactly two live production 3D review scenes by default—one
+per style—so both board/shop combinations remain visible without opening extra tabs.
+Their board controls permit rotation and zoom around the modeled shop. Four compact
+release-QA captures per style keep all completed 3D stages simultaneously visible;
+selecting one switches both live scenes to that actual stage. These captures avoid
+remapping the layout or creating eight additional WebGL renderers. The earlier flat
+board photograph is no longer used.
 
 The `codex/fortune-street-graphics` branch starts from the 3D experiment at
 `ed8e1e8`. Its target is a 1:1 recreation of the Wii presentation, including the in-game

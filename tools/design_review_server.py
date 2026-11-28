@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -29,6 +30,30 @@ REFERENCE_FILES = {
     "turn-menu.png", "purchase.png", "settled.png", "rent.png",
     "shop-art.png", "currency.png",
 }
+PRIVATE_CAPTURE_FILES = {
+    f"{variant}-{stage}.png"
+    for variant in ("merchant", "midnight")
+    for stage in ("turn-menu", "purchase", "settled", "rent")
+}
+
+LOCAL_TRODAIN_FAMILIES = {
+    "trodain": ("fortune-street-trodain", re.compile(
+        r"materials\.json|obj_(?:(?:mass|bld|mark|sign)_[a-z0-9_]+|build01_0[1-7]|(?:board|price|dice)01|ui_game_039)\.glb|obj_ui_cursor_0[1-48]\.png"
+    )),
+    "scene": (
+        "fortune-street-board-scene", re.compile(r"(?:scene|materials)\.json|model-\d{3}\.glb")
+    ),
+    "characters": (
+        "fortune-street-characters",
+        re.compile(r"(?:ch_mii_01|ch_nt_(?:ctr|ddk|dkk)|guest-b-head)\.glb"),
+    ),
+    "materials": ("fortune-street-materials", re.compile(r"materials\.json")),
+    "portraits": (
+        "fortune-street-ui-native/portraits", re.compile(r"(?:guest-b|ddk|ctr|dkk)\.png")
+    ),
+    "shop-names": ("fortune-street-game-art", re.compile(r"shop-names\.json")),
+}
+LOCAL_TRODAIN_MIME = {".glb": "model/gltf-binary", ".json": "application/json", ".png": "image/png"}
 
 
 def _now() -> str:
@@ -186,6 +211,8 @@ class ReviewServer(ThreadingHTTPServer):
     issue_creator: Callable[[dict[str, Any]], str]
     feedback_lister: Callable[[], list[dict[str, Any]]]
     reference_root: Path
+    local_trodain_root: Path | None
+    private_capture_root: Path
 
 
 class ReviewHandler(SimpleHTTPRequestHandler):
@@ -233,9 +260,48 @@ class ReviewHandler(SimpleHTTPRequestHandler):
             return False
         return True
 
+    def _serve_local_trodain(self, route: str) -> None:
+        root = self.server.local_trodain_root
+        family, _, filename = route.partition("/")
+        definition = LOCAL_TRODAIN_FAMILIES.get(family)
+        if root is None or definition is None or definition[1].fullmatch(filename) is None:
+            self.send_error(404)
+            return
+        if not self._same_origin():
+            return
+        directory = (root / definition[0]).resolve()
+        source = (directory / filename).resolve()
+        if not directory.is_relative_to(root) or source.parent != directory or not source.is_file():
+            self.send_error(404)
+            return
+        with source.open("rb") as stream:
+            self.send_response(200)
+            self.send_header("Content-Type", LOCAL_TRODAIN_MIME[Path(filename).suffix])
+            self.send_header("Content-Length", str(source.stat().st_size))
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.copyfile(stream, self.wfile)
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
-        if parsed.path.startswith("/reference/"):
+        if parsed.path.startswith("/review-captures-private/"):
+            filename = parsed.path.removeprefix("/review-captures-private/")
+            if self.server.local_trodain_root is None or filename not in PRIVATE_CAPTURE_FILES:
+                self.send_error(404)
+                return
+            source = self.server.private_capture_root / filename
+            if not source.is_file():
+                self.send_error(404)
+                return
+            content = source.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(content)
+        elif parsed.path.startswith("/reference/"):
             filename = parsed.path.removeprefix("/reference/")
             if filename not in REFERENCE_FILES:
                 self.send_error(404)
@@ -252,7 +318,23 @@ class ReviewHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(content)
         elif parsed.path == f"{API}/health":
-            self._json(200, {"status": "ok", "version": 1})
+            self._json(200, {
+                "status": "ok", "version": 1,
+                "reviewBackdrop": (
+                    "original-wii" if self.server.local_trodain_root else "project"
+                ),
+            })
+        elif parsed.path == f"{API}/environment":
+            original = self.server.local_trodain_root is not None
+            self._json(200, {
+                "version": 1,
+                "backdrop": "original-wii" if original else "project",
+                "label": (
+                    "Original Wii board · project shop and UI"
+                    if original else "Project board · project shop and UI"
+                ),
+                "privateCaptureBaseUrl": "/review-captures-private" if original else None,
+            })
         elif parsed.path == f"{API}/catalog":
             self._json(200, {
                 "version": 1,
@@ -284,10 +366,12 @@ class ReviewHandler(SimpleHTTPRequestHandler):
                 if key in query:
                     records = [record for record in records if record[key] == query[key][0]]
             self._json(200, {"version": 1, "feedback": records[-limit:]})
+        elif parsed.path.startswith("/local-trodain/"):
+            self._serve_local_trodain(parsed.path.removeprefix("/local-trodain/"))
         elif parsed.path == "/review-scene":
             self.path = "/index.html"
             super().do_GET()
-        elif parsed.path.startswith("/review"):
+        elif parsed.path in {"/review", "/review/"}:
             self.path = "/review.html"
             super().do_GET()
         elif parsed.path.startswith("/game"):
@@ -335,7 +419,9 @@ class ReviewHandler(SimpleHTTPRequestHandler):
 def make_server(host: str, port: int, static_root: Path, state_dir: Path,
                 issue_creator: Callable[[dict[str, Any]], str],
                 feedback_lister: Callable[[], list[dict[str, Any]]] = lambda: [],
-                reference_root: Path | None = None) -> ReviewServer:
+                reference_root: Path | None = None, *,
+                local_trodain_root: Path | None = None,
+                private_capture_root: Path | None = None) -> ReviewServer:
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("design review server may only bind to loopback")
     server = ReviewServer((host, port), ReviewHandler)
@@ -344,6 +430,10 @@ def make_server(host: str, port: int, static_root: Path, state_dir: Path,
     server.issue_creator = issue_creator
     server.feedback_lister = feedback_lister
     server.reference_root = (reference_root or state_dir / "reference-media").resolve()
+    server.local_trodain_root = local_trodain_root.resolve() if local_trodain_root else None
+    server.private_capture_root = (
+        private_capture_root or state_dir / "private-captures"
+    ).resolve()
     return server
 
 
@@ -357,6 +447,14 @@ def main() -> None:
         "--reference-root", type=Path,
         default=Path(".runtime/design-review/reference-media"),
     )
+    parser.add_argument(
+        "--local-trodain-root", type=Path,
+        help="Local runtime root with converted Trodain 3D assets.",
+    )
+    parser.add_argument(
+        "--private-capture-root", type=Path,
+        default=Path(".runtime/design-review/private-captures"),
+    )
     parser.add_argument("--canonical-repo", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
     if not (args.static_root / "index.html").is_file():
@@ -366,6 +464,8 @@ def main() -> None:
         lambda feedback: create_bead(args.canonical_repo.resolve(), feedback),
         lambda: list_beads(args.canonical_repo.resolve()),
         args.reference_root,
+        local_trodain_root=args.local_trodain_root,
+        private_capture_root=args.private_capture_root,
     )
     print(f"Design review ready at http://{args.host}:{args.port}/review/", flush=True)
     try:

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { formatGold } from "./format";
 import "./originalGameOverlays.css";
+import "./projectOriginalTypography.css";
 
 export type OriginalGameVariant = "merchant" | "midnight";
 
@@ -51,15 +52,18 @@ export function OriginalRentReceipt({
 }: OriginalRentReceiptProps) {
   return <div className="original-game-ui original-rent-receipt" data-variant={variant}
     role={controls?.owner ? "dialog" : "status"}
-    aria-modal={controls?.owner || undefined} aria-label="Shop payment">
+    aria-modal={controls?.owner || undefined} aria-label="Shop payment" aria-description={shopName}>
     <div className="original-game-pane original-rent-payment">
       <div className="original-rent-heading">
-        <span><OriginalOwnershipMark />{payer}</span>
+        <span>{payer}</span>
         <span className="original-transfer-arrow" aria-hidden="true" />
-        <span><OriginalOwnershipMark />{owner}</span>
+        <span>{owner}</span>
       </div>
       <div className="original-rent-amount">{formatGold(amount)} <OriginalGoldToken /></div>
-      <div className="original-rent-caption">{shopName ?? "Shop rent"}</div>
+      {controls?.owner && <button type="button" className="original-receipt-continue"
+        aria-label="Continue" disabled={!controls.ready} onClick={controls.onClick}>
+        <span aria-hidden="true">›</span>
+      </button>}
     </div>
     {dividends && dividends.length > 0 && <div className="original-game-pane original-rent-dividends">
       <h2>Stock dividends</h2>
@@ -70,7 +74,5 @@ export function OriginalRentReceipt({
         </li>)}
       </ul>
     </div>}
-    {controls?.owner && <button type="button" className="original-choice-row original-receipt-continue"
-      disabled={!controls.ready} onClick={controls.onClick}>Continue</button>}
   </div>;
 }

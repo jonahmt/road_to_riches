@@ -5,11 +5,17 @@ import { selectGameAssetPack } from "./assetPackSelection.js";
 
 export default defineConfig(() => {
   const pack = selectGameAssetPack(process.env.VITE_GAME_ASSET_PACK);
+  const localBackdrop = process.env.VITE_LOCAL_TRODAIN_BACKDROP === "1";
+  if (localBackdrop && pack !== "project") {
+    throw new Error("The local Trodain backdrop requires the project UI pack.");
+  }
+  const packModule = (name) => fileURLToPath(new URL(`./src/assets/packs/${name}.ts`, import.meta.url));
   return {
   plugins: [react()],
   resolve: {
     alias: {
-      "@game-asset-pack": fileURLToPath(new URL(`./src/assets/packs/${pack}.ts`, import.meta.url)),
+      "@game-asset-pack": packModule(pack),
+      "@board-asset-pack": packModule(localBackdrop ? "localTrodainBoard" : pack),
     },
   },
   server: {

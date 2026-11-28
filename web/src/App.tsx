@@ -80,7 +80,8 @@ import {
 import { getPromptHelp, getPromptTitle } from "./promptMetadata";
 import { ShopDecision } from "./ShopDecision";
 import { OriginalShopTransaction } from "./OriginalShopTransaction";
-import { useShopDesignSelection } from "./shopDesignSelection";
+import { type ShopUiVariant, useShopDesignSelection } from "./shopDesignSelection";
+import { localTrodainShopNames, usesLocalTrodainBackdrop } from "./assets/board3dAssetPack";
 import { CannonTargetChoice, SpecialDecisionChoice } from "./SpecialDecisionChoice";
 import { StopConfirmationControls } from "./StopConfirmationControls";
 import { TurnMenu } from "./TurnMenu";
@@ -620,7 +621,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     return () => window.removeEventListener("keydown", suppressRepeatedConfirm, true);
   }, []);
   const [boardReady, setBoardReady] = useState(false);
-  const [nativeTrodain, setNativeTrodain] = useState(false);
+  const [nativeTrodainBoard, setNativeTrodain] = useState(false);
+  const nativeTrodain = nativeTrodainBoard && !usesLocalTrodainBackdrop;
   const [boardOverview, setBoardOverview] = useState(false);
   const [matchControls, setMatchControls] = useState(false);
   const boardProjector = useRef<BoardProjector | null>(null);
@@ -637,10 +639,20 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     clearReportSubmission,
     acknowledgePresentation,
     dismissPresentation,
-  } = useGameClient(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI, boardReady, nativeTrodain);
+  } = useGameClient(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI, boardReady, nativeTrodainBoard);
   const [uri, setUri] = useState(autoConnect ? "ws://review-scene.invalid" : DEFAULT_URI);
   const autoConnectStarted = useRef(false);
   const shopDesign = useShopDesignSelection();
+  const [localShopNames, setLocalShopNames] = useState<Record<string, string>>();
+  useEffect(() => {
+    const url = localTrodainShopNames();
+    if (!url) return;
+    const request = new AbortController();
+    void fetch(url, { signal: request.signal }).then(async (response) => {
+      if (response.ok) setLocalShopNames(await response.json() as Record<string, string>);
+    }).catch(() => undefined);
+    return () => request.abort();
+  }, []);
   useEffect(() => {
     if (!autoConnect || autoConnectStarted.current) return;
     autoConnectStarted.current = true;
@@ -802,7 +814,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       : null;
   const blockingPresentationActive =
     activePresentation !== null && activePresentation.type !== "suit_collected";
-  const browsingBoard = boardOverview && nativeTrodain && ["PRE_ROLL", "CHOOSE_PATH"].includes(clientState.pendingRequest?.type ?? "");
+  const projectTrodain = packMeta.id === "project" && Boolean(clientState.gameState && isCastleTrodain(clientState.gameState.board));
+  const browsingBoard = boardOverview && (nativeTrodain || projectTrodain) && ["PRE_ROLL", "CHOOSE_PATH"].includes(clientState.pendingRequest?.type ?? "");
   useEffect(() => {
     if (!browsingBoard) setBoardOverview(false);
   }, [browsingBoard]);
@@ -974,7 +987,6 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
     return clientState.gameState.board.squares.find((square) => square.id === selectedSquareId) ?? null;
   }, [clientState.gameState, selectedSquareId]);
 
-  const projectTrodain = packMeta.id === "project" && Boolean(clientState.gameState && isCastleTrodain(clientState.gameState.board));
   const decisionRequest = (nativeTrodain || projectTrodain) && !blockingPresentationActive &&
     clientState.pendingRequest && ["CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(clientState.pendingRequest.type)
       ? clientState.pendingRequest : null;
@@ -985,17 +997,9 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
   const auctionSquare = nativeTrodain && clientState.pendingRequest?.type === "AUCTION_BID"
     ? clientState.gameState?.board.squares.find(square => square.id === clientState.pendingRequest?.data.square_id) : null;
   const purchaseResult = nativeTrodain || projectTrodain ? purchasedShop(activePresentation) : null;
-  const originalShopMode = projectTrodain;
-  const originalPurchaseDecision = originalShopMode && activeDecision?.request.type === "BUY_SHOP"
+  const originalPurchaseDecision = projectTrodain && activeDecision?.request.type === "BUY_SHOP"
     ? activeDecision : null;
-  const purchaseBuyerBefore = purchaseResult && activePresentation?.before
-    ? activePresentation.before.players.find(player => player.player_id === purchaseResult.property_owner) : null;
-  const purchaseBuyerAfter = purchaseResult && activePresentation?.after
-    ? activePresentation.after.players.find(player => player.player_id === purchaseResult.property_owner) : null;
-  const originalPurchaseSettlement = originalShopMode && purchaseResult && purchaseBuyerBefore && purchaseBuyerAfter
-    ? { square: purchaseResult, actorId: purchaseBuyerAfter.player_id,
-      price: purchaseBuyerBefore.ready_cash - purchaseBuyerAfter.ready_cash,
-      cashBefore: purchaseBuyerBefore.ready_cash, cashAfter: purchaseBuyerAfter.ready_cash } : null;
+  const originalPurchaseSettlement = projectTrodain && purchaseResult;
   const purchaseSquare = activeDecision && ["BUY_SHOP", "FORCED_BUYOUT"].includes(activeDecision.request.type)
     ? activeDecision.square : purchaseResult;
   const focusSquare = activeDecision?.square ?? purchaseResult ?? (
@@ -1026,6 +1030,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       data-stock-open={Boolean(stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))}
       data-board-ready={boardReady}
       data-native-ui={nativeTrodain || undefined}
+      data-project-layout={projectTrodain || undefined}
       data-native-shop-picker={nativeShopPicker || undefined}
       data-local-playback={playback.local && clientState.status === "connected" && clientState.gameState !== null
         && clientState.gameOverWinner === undefined && !reporterOpen && !devPanelOpen || undefined}
@@ -1040,7 +1045,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       className={`app-shell theme-tabletop layout-immersive ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""} ${squareSelection ? "is-square-picking" : ""}`}
     >
       <UiKeyboardNavigation onToggleSpeed={togglePlaybackSpeed} />
-      {nativeTrodain && <button className="native-match-options" type="button" aria-label="Match controls"
+      {!autoConnect && nativeTrodain && <button className="native-match-options" type="button" aria-label="Match controls"
         aria-expanded={matchControls} title="Match controls" onClick={() => setMatchControls(open => !open)}>•••</button>}
       {browsingBoard && <div className="native-view-back" role="dialog" aria-modal="true" aria-label="View board">
         <button type="button" data-ui-back data-ui-confirm onClick={() => setBoardOverview(false)}>Back</button>
@@ -1050,7 +1055,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
       </div>}
       {activePresentation?.type === "dice_spinning" && <DiceSpin native={nativeTrodain} presentation={activePresentation} owner={activePresentation.playerId === clientState.playerId} onThrow={() => acknowledgePresentation(activePresentation.requestId)} /> }
       {clientState.gameState && !boardReady && <div className="board-loading" role="status">Preparing the board…</div>}
-      {rollPhaseVisibility.gameHeader && (
+      {!autoConnect && rollPhaseVisibility.gameHeader && (
         <header className="game-header">
           <div className="brand-lockup">
             <p className="eyebrow">Road to Riches</p>
@@ -1097,16 +1102,16 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
         />
       ) : (
         <>
-          {originalPurchaseDecision || originalPurchaseSettlement ? null : purchaseSquare && !originalShopMode
+          {originalPurchaseDecision
+            ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={originalPurchaseDecision.square}
+              playerId={originalPurchaseDecision.request.player_id} projectVariant={shopDesign.variant} />
+            : purchaseSquare && !projectTrodain
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} square={purchaseSquare} playerId={activeDecision?.request.player_id ?? purchaseResult?.property_owner ?? null} />
             : nativeTrodain && liquidationRequest && liquidationAssetMode === "choose"
             ? <FortuneStreetPurchaseAssets state={clientState.gameState} playerId={liquidationRequest.player_id}/>
-            : <PlayerHud
-            state={clientState.gameState}
-            assignedPlayerId={clientState.playerId}
-            cashDeltas={paymentCashDeltas}
-            nativeTrodain={nativeTrodain}
-          />}
+            : <PlayerHud state={clientState.gameState} assignedPlayerId={clientState.playerId}
+              cashDeltas={paymentCashDeltas} nativeTrodain={nativeTrodain || projectTrodain}
+              projectVariant={projectTrodain ? shopDesign.variant : undefined} />}
           <section className="game-layout">
             <BoardPanel native={nativeTrodain} onViewBoard={keyboardRequest && ["PRE_ROLL", "CHOOSE_PATH"].includes(keyboardRequest.type) ? () => setBoardOverview(true) : undefined} onNativeBoardChange={setNativeTrodain} stockOpen={Boolean(browsingBoard || stockRequest || (liquidationRequest && liquidationAssetMode === "stock"))} onReady={() => setBoardReady(true)}
               squareCursor={squareCursor.current} onCursorSquareChange={setSelectedSquareId}
@@ -1126,6 +1131,8 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
                 ? acknowledgePresentation : undefined}
               showDice={isRollingOrMoving}
               selectedSquare={activeDecision?.square ?? selectedSquare}
+              storefrontVariant={projectTrodain ? shopDesign.variant : undefined}
+              storefrontFocusId={focusSquare?.type === "SHOP" ? focusSquare.id : undefined}
               focusDistrictId={activeStockPriceChange?.districtId ?? null}
               temporaryFreeCamera={Boolean(
                 (investmentRequest ||
@@ -1283,14 +1290,10 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
               {!originalPurchaseDecision && !originalPurchaseSettlement && <SquarePanel native={nativeTrodain} square={focusSquare} state={clientState.gameState} />}
             </aside>
             {originalPurchaseDecision ? <OriginalShopTransaction variant={shopDesign.variant} art={shopDesign.artwork}
-              state={clientState.gameState} square={originalPurchaseDecision.square} actorId={originalPurchaseDecision.request.player_id}
+              square={originalPurchaseDecision.square}
+              shopName={localShopNames?.[String(originalPurchaseDecision.square.shop_base_value)]}
               price={Number(originalPurchaseDecision.request.data.cost ?? originalPurchaseDecision.square.shop_current_value ?? originalPurchaseDecision.square.shop_base_value ?? 0)}
               responsePending={clientState.responsePending} onDecision={submitResponse}/>
-            : originalPurchaseSettlement ? <OriginalShopTransaction variant={shopDesign.variant} art={shopDesign.artwork}
-              state={clientState.gameState} square={originalPurchaseSettlement.square} actorId={originalPurchaseSettlement.actorId}
-              price={originalPurchaseSettlement.price} visitingFee={currentShopRent(clientState.gameState, originalPurchaseSettlement.square)}
-              responsePending={false} onDecision={() => undefined}
-              settled={{ownerName:`Player ${originalPurchaseSettlement.actorId + 1}`,cashBefore:originalPurchaseSettlement.cashBefore,cashAfter:originalPurchaseSettlement.cashAfter}}/>
             : activeDecision && <ShopDecision key={`${activeDecision.request.type}:${activeDecision.square.id}`}
               request={activeDecision.request} square={activeDecision.square}
               pending={clientState.responsePending} onSubmit={submitResponse} />}
@@ -1432,7 +1435,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
         )}
 
       <DevPanel
-        open={rollPhaseVisibility.tools}
+        open={!autoConnect && rollPhaseVisibility.tools}
         onClose={() => setDevPanelOpen(false)}
         uri={uri}
         status={clientState.status}
@@ -1448,7 +1451,7 @@ function App({ autoConnect = false }: { autoConnect?: boolean }) {
         onSubmitRaw={submitResponse}
       />
 
-      {clientState.status === "connected" && clientState.gameState && (
+      {!autoConnect && clientState.status === "connected" && clientState.gameState && (
         <BugReportControl
           submission={clientState.reportSubmission}
           onSubmit={submitReport}
@@ -1628,6 +1631,8 @@ function StatusPill({
 
 type BoardPanelProps = Parameters<typeof SvgBoardPanel>[0] & {
   native: boolean;
+  storefrontVariant?: ShopUiVariant;
+  storefrontFocusId?: number;
   onViewBoard?: () => void;
   stockOpen: boolean;
   squareCursor: SquareCursorControl;
@@ -1645,7 +1650,7 @@ type BoardPanelProps = Parameters<typeof SvgBoardPanel>[0] & {
 
 function BoardPanel(props: BoardPanelProps) {
   const [threeDimensional, setThreeDimensional] = useState(
-    () => window.location.pathname !== "/review-scene" && new URLSearchParams(window.location.search).get("renderer") !== "2d",
+    () => window.location.pathname === "/review-scene" || new URLSearchParams(window.location.search).get("renderer") !== "2d",
   );
   useEffect(() => { if (!threeDimensional && props.state) props.onReady(); }, [threeDimensional, props.state]);
   const artwork = useMemo(() => {
@@ -1658,6 +1663,8 @@ function BoardPanel(props: BoardPanelProps) {
       <Suspense fallback={<div className="board3d-error" role="status">Loading 3D board…</div>}>
         <BoardScene onNativeBoardChange={props.onNativeBoardChange} stockOpen={props.stockOpen} onReady={props.onReady} projectorRef={props.projectorRef} state={props.state} artwork={artwork} assignedPlayerId={props.assignedPlayerId}
           squareCursor={props.squareCursor} onCursorSquareChange={props.onCursorSquareChange}
+          storefrontVariant={props.storefrontVariant} storefrontFocusId={props.storefrontFocusId}
+          reviewOrbit={window.location.pathname === "/review-scene"}
           previewDirections={props.previewDirections} movementRequest={props.movementRequest} onMovementChoice={props.onMovementChoice}
           selectedSquareId={props.selectedSquare?.id ?? null} focusDistrictId={props.focusDistrictId}
           temporaryFreeCamera={props.temporaryFreeCamera} selection={props.squareSelection}
@@ -1667,7 +1674,7 @@ function BoardPanel(props: BoardPanelProps) {
         ? <FortuneStreetMinimap onViewBoard={props.onViewBoard} state={props.state} viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`} />
         : <BoardMinimap state={props.state} bounds={bounds} />}
     </section> : <SvgBoardPanel {...props} />}
-    <BoardDice native={props.native} dice={props.dice} showSettled={props.showDice} threeDimensional={threeDimensional} onComplete={props.onDiceComplete} />
+    <BoardDice native={props.native || (threeDimensional && usesLocalTrodainBackdrop && Boolean(props.storefrontVariant))} dice={props.dice} showSettled={props.showDice} threeDimensional={threeDimensional} onComplete={props.onDiceComplete} />
     <button className="board-renderer-toggle" onClick={() => setThreeDimensional(!threeDimensional)}>
       {threeDimensional ? "2D view" : "3D view"}
     </button>
@@ -3802,9 +3809,11 @@ function NativeTrodainPlayerRow({
   isCurrent,
   isAssigned,
   cashDelta,
+  project,
 }: {
   state: GameState;
   player: PlayerState;
+  project: boolean;
   isCurrent: boolean;
   isAssigned: boolean;
   cashDelta: number;
@@ -3812,7 +3821,8 @@ function NativeTrodainPlayerRow({
   const identity = characterForPlayer(player.player_id);
   const name = identity?.displayName ?? `Player ${player.player_id + 1}`;
   const portrait = nativePlayerPortrait(identity?.portraitKey);
-  const color = TRODAIN_PLAYER_COLORS[player.player_id % TRODAIN_PLAYER_COLORS.length];
+  const palette = project && !usesLocalTrodainBackdrop ? PLAYER_COLORS : TRODAIN_PLAYER_COLORS;
+  const color = palette[player.player_id % palette.length];
   const suits = SUIT_ORDER.map((suit) => ({ suit, owned: (player.suits[suit] ?? 0) > 0 }));
   return (
     <article
@@ -3821,7 +3831,7 @@ function NativeTrodainPlayerRow({
       data-current-player={isCurrent}
       aria-label={`${name}, player ${player.player_id + 1}${isAssigned ? ", you" : ""}`}
     >
-      <FortuneStreetStatusArt seat={player.player_id} name={name} portrait={portrait}
+      <FortuneStreetStatusArt seat={player.player_id} name={name} portrait={portrait} projectColor={project ? color : undefined}
         portraitFallback={<PlayerPortrait color={color} playerId={player.player_id} />}
         suits={suits} cash={player.ready_cash} worth={netWorth(state, player)} current={isCurrent}
         indicators={<PlayerCommissionIndicators statuses={player.statuses} />} />
@@ -3845,9 +3855,11 @@ function PlayerHud({
   assignedPlayerId,
   cashDeltas,
   nativeTrodain,
+  projectVariant,
 }: {
   state: GameState | null;
   assignedPlayerId: number | null;
+  projectVariant?: ShopUiVariant;
   cashDeltas: ReadonlyMap<number, number> | null;
   nativeTrodain: boolean;
 }) {
@@ -3857,7 +3869,8 @@ function PlayerHud({
 
   return (
     <section
-      className={`player-hud ${nativeTrodain ? "native-trodain-player-hud" : ""} ${cashDeltas ? "has-cash-deltas" : ""}`}
+      className={`player-hud ${nativeTrodain ? "native-trodain-player-hud" : ""} ${cashDeltas ? "has-cash-deltas" : ""}${projectVariant ? " original-game-ui" : ""}`}
+      data-variant={projectVariant}
       aria-label="Players"
       data-native-player-hud
 
@@ -3876,6 +3889,7 @@ function PlayerHud({
               isCurrent={isCurrent}
               isAssigned={isAssigned}
               cashDelta={cashDelta}
+              project={Boolean(projectVariant)}
             />
           );
         }

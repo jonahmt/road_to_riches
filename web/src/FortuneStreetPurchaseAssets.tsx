@@ -3,20 +3,24 @@ import { characterForPlayer } from "./board3d/fortuneStreetCharacterRoster";
 import { PlayerPortrait } from "./board3d/PlayerPortrait";
 import { formatGold } from "./format";
 import { TRODAIN_PLAYER_COLORS } from "./fortuneStreetBoard";
+import { PLAYER_COLORS } from "./boardColors";
+import { usesLocalTrodainBackdrop } from "./assets/board3dAssetPack";
 import { nativePlayerPortrait } from "./nativeGameUiAssets";
 import { stockPrice, type GameState, type SquareInfo } from "./protocol";
 import { districtLabel } from "./stockOverlay";
+import type { ShopUiVariant } from "./shopDesignSelection";
 import "./fortuneStreetPurchaseAssets.css";
 import { uiAsset } from "./assets/gameAssetPack";
 
 const certificate = uiAsset("stock.certificate");
 
-function seatIdentity(playerId: number) {
+function seatIdentity(playerId: number, project: boolean) {
+  const palette = project && !usesLocalTrodainBackdrop ? PLAYER_COLORS : TRODAIN_PLAYER_COLORS;
   const character = characterForPlayer(playerId);
   return {
     name: character?.displayName ?? `Player ${playerId + 1}`,
     portrait: nativePlayerPortrait(character?.portraitKey),
-    color: TRODAIN_PLAYER_COLORS[playerId % TRODAIN_PLAYER_COLORS.length] ?? "#a7b7cb",
+    color: palette[playerId % palette.length] ?? "#a7b7cb",
   };
 }
 
@@ -27,11 +31,12 @@ function PurchasePortrait({ seat, playerId }: { seat: ReturnType<typeof seatIden
   </span>;
 }
 
-export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggle = true }: {
+export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggle = true, projectVariant }: {
   state: GameState;
   square?: SquareInfo;
   playerId: number | null;
   showToggle?: boolean;
+  projectVariant?: ShopUiVariant;
 }) {
   const [assetsVisible, setAssetsVisible] = useState(true);
   useEffect(() => {
@@ -50,7 +55,7 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggl
   const prices = new Map(state.stock.stocks.map((stock) => [stock.district_id, stockPrice(stock)]));
   const price = hasDistrict ? prices.get(district) : undefined;
   const buyer = state.players.find((player) => player.player_id === playerId);
-  const identity = buyer ? seatIdentity(buyer.player_id) : null;
+  const identity = buyer ? seatIdentity(buyer.player_id, Boolean(projectVariant)) : null;
   const ownedStock = Object.entries(buyer?.owned_stock ?? {});
   const holdings = ownedStock.every(([id, quantity]) => quantity === 0 || prices.has(Number(id)))
     ? ownedStock.reduce((sum, [id, quantity]) => sum + (prices.get(Number(id)) ?? 0) * quantity, 0)
@@ -59,7 +64,7 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggl
     (sum, id) => sum + (state.board.squares.find((shop) => shop.id === id)?.shop_current_value ?? 0), 0,
   );
 
-  return <div className={`purchase-assets ${assetsVisible ? "is-visible" : "is-hidden"}`}>
+  return <div className={`purchase-assets ${assetsVisible ? "is-visible" : "is-hidden"}${projectVariant ? " original-game-ui" : ""}`} data-variant={projectVariant}>
     {square && showToggle && <button className="purchase-assets-toggle" type="button" aria-pressed={assetsVisible}
       onClick={() => setAssetsVisible((visible) => !visible)}>
       <kbd>B</kbd> Toggle asset display
@@ -67,14 +72,16 @@ export function FortuneStreetPurchaseAssets({ state, square, playerId, showToggl
     <div className="purchase-assets-panels" aria-hidden={!assetsVisible}>
     {hasDistrict && <section className="purchase-market" aria-label={`${districtLabel(district)} stocks`}>
       <div className="purchase-share-price">
-        <span title={districtLabel(district)}>{certificate ? <img src={certificate} alt={districtLabel(district)} /> : districtLabel(district)}</span>
+        <span title={districtLabel(district)}>{certificate ? <img src={certificate} alt={districtLabel(district)} />
+          : projectVariant ? <span className="purchase-share-certificate" aria-label={districtLabel(district)} />
+          : districtLabel(district)}</span>
         <strong aria-label={price !== undefined ? `Share price ${formatGold(price)} gold` : "Share price unavailable"}>
           {price !== undefined ? formatGold(price) : "–"} {price !== undefined && <small>G</small>}
         </strong>
       </div>
       <ul aria-label="District shares held">
         {state.players.map((player) => {
-          const seat = seatIdentity(player.player_id);
+          const seat = seatIdentity(player.player_id, Boolean(projectVariant));
           const quantity = player.owned_stock?.[district] ?? 0;
           return <li key={player.player_id} style={{ "--purchase-seat": seat.color } as CSSProperties}
             title={`${seat.name}: ${formatGold(quantity)} shares`}>

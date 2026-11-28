@@ -17,6 +17,9 @@ def review_server(tmp_path: Path):
     static.mkdir()
     (static / "index.html").write_text("review shell", encoding="utf-8")
     (static / "review.html").write_text("review studio", encoding="utf-8")
+    captures = static / "review-captures"
+    captures.mkdir()
+    (captures / "merchant-storefront.webp").write_bytes(b"project-storefront")
     created: list[dict[str, object]] = []
     references = tmp_path / "references"
     references.mkdir()
@@ -101,6 +104,8 @@ def test_rejects_invalid_feedback_and_serves_both_spa_routes(review_server):
     assert error.value.code == 400
     assert not created
     assert urlopen(base + "/review/").read() == b"review studio"
+    asset = "/review-captures/merchant-storefront.webp"
+    assert urlopen(base + asset).read() == b"project-storefront"
     assert urlopen(base + "/game/").read() == b"review shell"
     assert urlopen(base + "/review-scene?stage=rent").read() == b"review shell"
 
@@ -112,6 +117,58 @@ def test_reference_media_is_strictly_allowlisted(review_server):
         with pytest.raises(HTTPError) as error:
             urlopen(base + "/reference/" + path)
         assert error.value.code == 404
+
+
+def test_private_captures_require_local_trodain_opt_in(tmp_path: Path):
+    static = tmp_path / "dist"
+    static.mkdir()
+    (static / "index.html").write_text("game", encoding="utf-8")
+    private = tmp_path / "private"
+    private.mkdir()
+    (private / "merchant-rent.png").write_bytes(b"private-png")
+
+    project = make_server(
+        "127.0.0.1", 0, static, tmp_path / "project", lambda _: "unused",
+        private_capture_root=private,
+    )
+    thread = threading.Thread(target=project.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{project.server_port}"
+        _, environment = request_json(base, f"{API}/environment")
+        assert environment["backdrop"] == "project"
+        assert environment["privateCaptureBaseUrl"] is None
+        with pytest.raises(HTTPError) as error:
+            urlopen(base + "/review-captures-private/merchant-rent.png")
+        assert error.value.code == 404
+    finally:
+        project.shutdown()
+        project.server_close()
+        thread.join()
+
+    local_trodain = tmp_path / "local-trodain"
+    local_trodain.mkdir()
+    original = make_server(
+        "127.0.0.1", 0, static, tmp_path / "original", lambda _: "unused",
+        local_trodain_root=local_trodain, private_capture_root=private,
+    )
+    thread = threading.Thread(target=original.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{original.server_port}"
+        _, environment = request_json(base, f"{API}/environment")
+        assert environment["label"] == "Original Wii board · project shop and UI"
+        assert environment["privateCaptureBaseUrl"] == "/review-captures-private"
+        response = urlopen(base + "/review-captures-private/merchant-rent.png")
+        assert response.headers["Content-Type"] == "image/png"
+        assert response.read() == b"private-png"
+        with pytest.raises(HTTPError) as error:
+            urlopen(base + "/review-captures-private/not-allowlisted.png")
+        assert error.value.code == 404
+    finally:
+        original.shutdown()
+        original.server_close()
+        thread.join()
 
 
 def test_non_loopback_bind_is_rejected(tmp_path: Path):

@@ -1,179 +1,20 @@
-.style-set-samples {
-  display: grid;
-  gap: 9px;
-  min-width: 0;
-}
-
-.style-set-thumbnails {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.style-set-stage {
-  position: relative;
-  min-width: 0;
-  margin: 0;
-}
-
-.style-sample-board {
-  position: relative;
-  aspect-ratio: 1.74;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid #817950;
-  border-radius: 6px;
-  background: #556244 url("./board-preview.jpg") center / cover no-repeat;
-}
-
-.style-sample-board.is-hero {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-}
-
-.style-sample-board.is-hero .style-sample-content .original-game-ui {
-  font-size: clamp(8px, .82vw, 11px);
-}
-
-.style-sample-board.is-hero .style-sample-content .original-shop-deed .deed-property {
-  width: 40%;
-  transform: scale(.88);
-  transform-origin: top right;
-}
-
-.style-sample-board.is-hero .style-sample-content .original-shop-deed .deed-cash {
-  right: 3%;
-  bottom: 3%;
-  width: 40%;
-  transform: scale(.88);
-  transform-origin: bottom right;
-}
-
-.app-shell.style-sample-content {
-  position: absolute;
-  inset: 0;
-  display: block;
-  contain: layout paint;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-}
-
-.style-sample-content .original-game-ui { font-size: clamp(7px, 1.4vw, 9px); }
-
-.style-sample-content .original-action-menu {
-  position: absolute;
-  top: 8%;
-  left: 6%;
-  width: 52%;
-  min-width: 0;
-}
-
-.app-shell.style-sample-content .original-game-ui .original-choice-row {
-  min-height: 0;
-  padding: .17em .35em;
-  font-size: 1em;
-}
-
-.style-sample-content .original-shop-deed {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-.style-sample-content .original-shop-deed :is(.deed-question, .deed-actions, .deed-owner, .deed-property, .deed-cash) {
-  position: absolute;
-  border-block-width: 1px;
-}
-
-.style-sample-content .original-shop-deed .deed-question {
-  top: 7%;
-  width: 46%;
-  font-size: 1.19em;
-}
-
-.style-sample-content .original-shop-deed :is(.deed-actions, .deed-owner) {
-  top: 29%;
-  width: 40%;
-}
-
-.style-sample-content .original-shop-deed .deed-actions { grid-template-columns: 1fr; }
-
-.style-sample-content .original-shop-deed .deed-property {
-  top: 13%;
-  right: 4%;
-  width: 42%;
-  min-width: 0;
-  gap: 1px;
-}
-
-.style-sample-content .deed-property-heading { padding: .28em; }
-.style-sample-content .deed-property-heading > span { font-size: .7em; }
-.style-sample-content .deed-property-heading h3 { font-size: .87em; }
-
-.style-sample-content .deed-storefront,
-.style-sample-content .deed-storefront img { min-height: 0; height: 35px; }
-.style-sample-content .deed-storefront img { padding: 1px; }
-.style-sample-content .deed-shop-mark { font-size: .61em; }
-.style-sample-content .deed-facts { padding: .2em; }
-.style-sample-content .deed-facts > div { padding: .12em; }
-.style-sample-content .deed-price dd { font-size: 1.4em; }
-
-.style-sample-content .original-shop-deed .deed-cash {
-  right: 4%;
-  bottom: 6%;
-  width: 45%;
-  min-width: 0;
-}
-
-.style-sample-content .deed-cash > div { padding-inline: .16em; }
-.style-sample-content .deed-cash dt { font-size: .71em; }
-.style-sample-content .deed-cash dd { font-size: .88em; }
-
-.style-sample-content .original-rent-receipt {
-  position: absolute;
-  top: 8%;
-  width: 76%;
-  min-width: 0;
-}
-
-.style-sample-content .original-rent-amount { font-size: 2.2em; }
-.style-set-stage figcaption { margin: 4px 1px 2px; font-size: .79rem; }
-
-.style-sample-open {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.style-sample-open:hover { box-shadow: inset 0 0 0 2px #eac473; }
-.style-sample-open:focus-visible { outline: 2px solid #eac473; }
-
-.style-set-assets {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-  padding: 4px;
-  background: var(--game-ui-panel);
-  border: 1px solid var(--game-ui-rule);
-  border-radius: 4px;
-  font-size: .875rem;
-}
-
+.style-set-samples { display: grid; gap: 9px; min-width: 0; padding: 9px; }
+.style-set-stage-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.style-set-stage-links button { min-width: 0; border: 1px solid #36575a; border-radius: 5px; background: #10262a; color: #edf4f1; padding: 5px; text-align: left; cursor: pointer; }
+.style-set-stage-links button:hover, .style-set-stage-links button:focus-visible { border-color: #eac473; }
+.style-set-stage-links img { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 5px; border-radius: 3px; object-fit: cover; background: #061012; }
+.style-set-stage-links strong { display: block; font-size: .72rem; }
+.style-set-stage-links span { display: block; margin-top: 2px; color: #90aaa7; font-size: .65rem; }
+.style-set-assets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 4px; border: 1px solid var(--game-ui-rule); border-radius: 4px; background: var(--game-ui-panel); font-size: .875rem; }
 .style-set-assets figure { min-width: 0; margin: 0; text-align: center; }
+.style-set-assets .style-set-action-sample .original-action-menu { position: static; width: 100%; min-width: 0; margin: 0; font-size: .72em; }
+.style-set-assets .style-set-action-sample .original-choice-row { min-height: 39px; padding: .25em .4em; }
 .style-set-assets .deed-storefront, .style-set-assets .deed-storefront img { min-height: 0; height: 39px; }
-.style-set-assets .deed-storefront img { padding: 0; }
 .style-set-assets .deed-shop-mark { font-size: .63em; }
 .style-set-assets figure > span { display: grid; place-items: center; height: 39px; font-size: 1.65em; }
 .style-set-assets figcaption { margin-top: 3px; font-size: .72rem; overflow-wrap: anywhere; }
-
-@media (max-width: 390px) {
-  .style-set-thumbnails { grid-template-columns: 1fr; }
+.style-set-model-sample img { display: block; width: 100%; height: 39px; object-fit: contain; background: #071416; }
+@media (max-width: 560px) {
+  .style-set-stage-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .style-set-assets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

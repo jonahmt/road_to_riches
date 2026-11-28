@@ -327,7 +327,7 @@
 
 /* ui_game_003 BRLYT player pane, composed at the same 230×148 layout-space
    footprint as the Dolphin reference and scaled with the 16:9 viewport. */
-.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud.native-trodain-player-hud {
+.layout-immersive.is-playing:is(:has(.board3d-root[data-native-board="trodain"]),[data-project-layout="true"]) > .player-hud.native-trodain-player-hud {
   position: fixed;
   z-index: 11;
   right: 6.41026vw;
@@ -343,7 +343,7 @@
   pointer-events: none;
 }
 
-.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .native-trodain-player-hud > .hud-match-goal {
+.layout-immersive.is-playing:is(:has(.board3d-root[data-native-board="trodain"]),[data-project-layout="true"]) .native-trodain-player-hud > .hud-match-goal {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -353,7 +353,7 @@
   white-space: nowrap;
 }
 
-.layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) .trodain-player-card {
+.layout-immersive.is-playing:is(:has(.board3d-root[data-native-board="trodain"]),[data-project-layout="true"]) .trodain-player-card {
   position: relative;
   min-width: 0;
   min-height: 0;
@@ -364,11 +364,29 @@
 .trodain-status-name .native-bitmap-run { display: inline-flex; align-items: center; filter: none; transform: scaleX(.94); transform-origin: left center; }
 
 @media (max-aspect-ratio: 4/3) {
-  .layout-immersive.is-playing:has(.board3d-root[data-native-board="trodain"]) > .player-hud.native-trodain-player-hud {
+  .layout-immersive.is-playing:is(:has(.board3d-root[data-native-board="trodain"]),[data-project-layout="true"]) > .player-hud.native-trodain-player-hud {
     right: 2vw;
     bottom: 7vh;
     width: 42vw;
     height: min(40vh, 239px);
+  }
+}
+
+.layout-immersive.is-playing[data-project-layout="true"] .board-panel > .board-minimap {
+  left: 6.9%;
+  bottom: 13.2%;
+  width: 15.5%;
+  height: 24.6%;
+  box-sizing: border-box;
+  border-color: #665b43;
+}
+
+@media (max-aspect-ratio: 4 / 3) {
+  .layout-immersive.is-playing[data-project-layout="true"] .board-panel > .board-minimap {
+    left: 3%;
+    bottom: 7vh;
+    width: 29vw;
+    height: 18vh;
   }
 }
 

@@ -19,19 +19,23 @@
 }
 
 .original-game-ui[data-variant="midnight"] {
-  --game-ui-edge: #75b8c2;
-  --game-ui-rule: #94bec465;
-  --game-ui-panel: #101f36f0;
-  --game-ui-panel-edge: #101c30c9;
-  --game-ui-header: #23556aee;
-  --game-ui-label: #c5e7ea;
-  --game-ui-ink: #f0faf9;
-  --game-ui-gold: #ffda81;
-  --game-ui-mint: #a5e6de;
-  --game-ui-emphasis: linear-gradient(110deg, #f4c576, #f8dfaa 57%, #edc880);
-  --game-ui-cut: 9px;
-  --game-ui-selection-rim: #307a87;
-  --game-ui-selection-border: #f5d39b;
+  --game-ui-edge: #182338;
+  --game-ui-rule: #18233855;
+  --game-ui-panel: #f5f0dfef;
+  --game-ui-panel-edge: #d9e4e2ef;
+  --game-ui-header: #14233b;
+  --game-ui-label: #32455b;
+  --game-ui-ink: #111b2c;
+  --game-ui-gold: #9d421f;
+  --game-ui-mint: #15747c;
+  --game-ui-emphasis: linear-gradient(90deg, #f1a731, #ffd267 70%, #f1a731);
+  --game-ui-cut: 0;
+  --game-ui-selection-rim: #101a2c;
+  --game-ui-selection-border: #fff1b5;
+  color: var(--game-ui-ink);
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", system-ui, sans-serif;
+  letter-spacing: .025em;
+  text-shadow: none;
 }
 
 .original-game-pane {
@@ -45,9 +49,28 @@
 
 .original-game-ui[data-variant="midnight"] .original-game-pane,
 .original-game-pane.original-game-ui[data-variant="midnight"] {
-  border-block-width: 1px;
-  border-inline-start: 3px solid var(--game-ui-edge);
-  border-radius: 1px var(--game-ui-cut) 1px var(--game-ui-cut);
+  border: 2px solid var(--game-ui-edge);
+  border-radius: 0;
+  background:
+    linear-gradient(135deg, transparent 0 12px, var(--game-ui-panel) 12px) top left,
+    linear-gradient(-45deg, transparent 0 9px, var(--game-ui-panel-edge) 9px) bottom right;
+  background-size: 72% 100%, 29% 100%;
+  background-repeat: no-repeat;
+  box-shadow: 5px 5px 0 #0b1424aa;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 12px);
+}
+
+.app-shell .original-game-ui[data-variant="midnight"] .original-choice-row {
+  border: 2px solid #182338;
+  border-radius: 0;
+  background: #f7f3e7e8;
+  color: #111b2c;
+  box-shadow: inset 0 -3px #b8c5c4;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", system-ui, sans-serif;
+  font-weight: 760;
+  letter-spacing: .045em;
+  text-shadow: none;
+  text-transform: uppercase;
 }
 
 .app-shell .original-game-ui .original-choice-row {
@@ -74,8 +97,7 @@
 .app-shell .original-game-ui :not(:has(> [data-ui-selected="true"])) > .original-choice-row:focus-visible,
 .app-shell .original-game-ui :not(:has(> [data-ui-selected="true"], > :focus-visible)) > .original-choice-row:first-child:not(:disabled),
 .app-shell .original-action-menu:not(:has(> [data-ui-selected="true"])) > .original-choice-row:focus-visible,
-.app-shell .original-action-menu:not(:has(> [data-ui-selected="true"], > :focus-visible)) > .original-choice-row:first-child:not(:disabled),
-.app-shell .original-game-ui .original-receipt-continue:not(:disabled) {
+.app-shell .original-action-menu:not(:has(> [data-ui-selected="true"], > :focus-visible)) > .original-choice-row:first-child:not(:disabled) {
   border-color: var(--game-ui-selection-border);
   background: var(--game-ui-emphasis);
   color: #251b10;
@@ -103,9 +125,15 @@
 
 :where(.original-game-ui[data-variant="midnight"]) .original-currency-token,
 .original-currency-token[data-variant="midnight"] {
-  --coin-fill: #f7cc70;
+  --coin-fill: #f1a731;
+  width: 1.42em;
+  border: 2px solid #182338;
   border-radius: 0;
-  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+  box-shadow: inset .16em 0 #fff1b5, inset -.16em 0 #9d421f;
+  clip-path: polygon(10% 0, 90% 0, 90% 18%, 100% 18%, 100% 82%, 90% 82%, 90% 100%, 10% 100%, 10% 82%, 0 82%, 0 18%, 10% 18%);
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: .88em;
+  letter-spacing: .02em;
 }
 
 .original-ownership-mark {
@@ -136,7 +164,23 @@
 
 :where(.original-game-ui[data-variant="midnight"]) .original-ownership-mark,
 .original-ownership-mark[data-variant="midnight"] {
-  clip-path: polygon(30% 0, 70% 0, 100% 24%, 100% 74%, 70% 100%, 30% 100%, 0 74%, 0 24%);
+  width: 1.35em;
+  height: 1.05em;
+  clip-path: polygon(0 0, 82% 0, 100% 50%, 82% 100%, 0 100%, 10% 50%);
+  background: var(--ownership-edge, #15747c);
+}
+
+:where(.original-game-ui[data-variant="midnight"]) .original-ownership-mark::before,
+.original-ownership-mark[data-variant="midnight"]::before {
+  inset: 2px 3px;
+  background: #f5f0df;
+}
+
+:where(.original-game-ui[data-variant="midnight"]) .original-ownership-mark::after,
+.original-ownership-mark[data-variant="midnight"]::after {
+  inset: 27% 32%;
+  background: #182338;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 70%, 50% 35%, 100% 70%, 100% 80%, 50% 50%, 0 80%);
 }
 
 .app-shell.layout-immersive.is-playing[data-request="PRE_ROLL"] .action-panel:has(.original-action-menu) {
@@ -165,12 +209,47 @@
   padding: .34em;
 }
 
+.original-action-menu[data-variant="midnight"] {
+  border: 2px solid #182338;
+  background: #dce6e3ee;
+  box-shadow: 5px 5px 0 #0b142488;
+}
+
+.app-shell .original-action-menu[data-variant="midnight"] .original-choice-row {
+  display: grid;
+  grid-template-columns: 1.5em 1fr;
+  align-items: center;
+  gap: .38em;
+  padding: .25em .45em .25em .25em;
+}
+
+.original-action-menu[data-variant="midnight"] .original-choice-row::before {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  background: #182338;
+  color: #f5f0df;
+  content: "◆";
+  font-size: .68em;
+  letter-spacing: 0;
+}
+
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="roll"]::before { content: "⚄"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="buy_shop"]::before { content: "+"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="sell_shop"]::before { content: "−"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="sell_stock"]::before { content: "↘"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="trade"]::before { content: "⇄"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="auction"]::before { content: "⌁"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="view_board"]::before { content: "⌖"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-turn-action="manage_shops"]::before { content: "▰"; }
+.original-action-menu[data-variant="midnight"] .original-choice-row[data-ui-back="true"]::before { content: "↶"; }
+
 .original-rent-receipt {
   position: fixed;
   z-index: 56;
-  top: 7.4vh;
+  top: 6.3vh;
   left: 50%;
-  width: min(58vw, 740px);
+  width: 58.6vw;
   min-width: min(420px, calc(100vw - 24px));
   transform: translateX(-50%);
   display: grid;
@@ -178,26 +257,58 @@
   gap: .5em;
 }
 
-.original-rent-payment {
+.original-rent-receipt .original-rent-payment {
+  --rent-ink: #322717;
+  --rent-edge: #9a845d;
+  position: relative;
   display: grid;
-  justify-items: stretch;
+  grid-template-rows: minmax(0, 44%) minmax(0, 56%);
   width: 100%;
+  height: clamp(86px, 20.6vh, 220px);
+  border: clamp(2px, .5vh, 6px) solid var(--rent-edge);
+  border-radius: 8px;
+  background: #fbf8effa;
+  box-shadow: 0 4px 0 #524431a6, 0 5px 12px #070d115c;
+  color: var(--rent-ink);
   text-align: center;
+  text-shadow: none;
+}
+
+.original-rent-receipt[data-variant="midnight"] .original-rent-payment {
+  --rent-ink: #182338;
+  --rent-edge: #537581;
+  border: clamp(2px, .5vh, 6px) solid var(--rent-edge);
+  border-radius: 3px 8px 3px 8px;
+  background: #f7faf5fa;
+  box-shadow: 0 4px 0 #183343a6, 0 5px 12px #070d115c;
+}
+
+.original-rent-receipt[data-variant="midnight"] .original-rent-dividends {
+  border: 2px solid #182338;
+  background: #edf1e9f2;
+}
+
+.original-rent-receipt[data-variant="midnight"] .original-rent-dividends li {
+  border-inline-start: 5px solid #15747c;
+  background: #cfdad8;
+  color: #182338;
 }
 
 .original-rent-heading {
   display: grid;
-  grid-template-columns: 1fr 1.6em 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-items: center;
-  gap: .45em;
-  padding: .58em;
-  border-bottom: 1px solid var(--game-ui-rule);
-  background: var(--game-ui-header);
-  font-weight: 720;
+  gap: .48em;
+  padding: .12em .6em 0;
+  color: var(--rent-ink);
+  font-size: clamp(15px, 4.35vh, 42px);
+  font-weight: 650;
+  line-height: 1.05;
 }
 
-.original-rent-heading > span:not(.original-transfer-arrow),
+.original-rent-heading > span:first-child { text-align: right; overflow-wrap: anywhere; }
+.original-rent-heading > span:last-child { text-align: left; overflow-wrap: anywhere; }
+
 .original-rent-dividends li > span {
   display: flex;
   align-items: center;
@@ -207,21 +318,27 @@
 
 .original-transfer-arrow {
   width: 1.55em;
-  height: .68em;
-  clip-path: polygon(0 40%, 73% 40%, 73% 0, 100% 50%, 73% 100%, 73% 60%, 0 60%);
-  background: var(--game-ui-mint);
+  height: .86em;
+  clip-path: polygon(0 34%, 66% 34%, 66% 0, 100% 50%, 66% 100%, 66% 66%, 0 66%);
+  background: var(--rent-edge);
 }
 
 .original-rent-amount {
-  margin-top: .13em;
-  color: var(--game-ui-gold);
-  font-size: clamp(35px, 8.1vh, 84px);
+  place-self: start center;
+  color: #f2c759;
+  font-size: clamp(31px, 8.9vh, 92px);
   font-weight: 830;
   line-height: 1;
+  -webkit-text-stroke: .025em var(--rent-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 .025em var(--rent-ink);
 }
 
-.original-rent-amount .original-currency-token { font-size: .49em; }
-.original-rent-caption { padding: .28em .5em .65em; color: var(--game-ui-label); font-size: .88em; }
+.original-rent-amount .original-currency-token {
+  font-size: .55em;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
 
 .original-rent-dividends {
   width: 100%;
@@ -250,11 +367,31 @@
 .original-rent-dividends li b { color: var(--game-ui-mint); white-space: nowrap; }
 .original-rent-dividends .original-currency-token { font-size: .8em; }
 
-.app-shell .original-rent-receipt .original-receipt-continue {
-  width: 38%;
-  min-width: 100px;
-  text-align: center;
-  font-size: clamp(14px, 2.55vh, 20px);
+.app-shell.theme-tabletop.layout-immersive .original-rent-receipt button.original-receipt-continue {
+  --rent-control-size: clamp(23px, 4.7vh, 38px);
+  position: absolute;
+  right: 1.45%;
+  bottom: 6%;
+  display: grid;
+  place-content: center;
+  width: var(--rent-control-size);
+  height: var(--rent-control-size);
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--rent-ink);
+  border-radius: 50%;
+  background: #fffefa;
+  color: var(--rent-ink);
+  font-size: clamp(19px, 3.5vh, 30px);
+  font-weight: 720;
+  line-height: .9;
+}
+
+.app-shell .original-rent-receipt .original-receipt-continue:is(:focus-visible, [data-ui-selected="true"]) {
+  outline: 2px solid var(--rent-edge) !important;
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 @media (max-width: 580px) {

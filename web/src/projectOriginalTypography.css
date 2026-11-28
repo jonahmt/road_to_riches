@@ -1,0 +1,30 @@
+/* Project-owned UI typography. Reference/native imports keep their own bitmap faces. */
+[data-project-layout="true"] {
+  --project-ui-font: "Trebuchet MS", "Avenir Next", Arial, sans-serif;
+  --project-ui-label-weight: 500;
+  --project-ui-number-weight: 700;
+}
+[data-project-layout="true"] :is(.original-game-ui, .player-hud, .purchase-buyer, .square-panel.shop-context.original-shop) {
+  font-family: var(--project-ui-font);
+  font-stretch: normal;
+  font-synthesis: none;
+}
+[data-project-layout="true"] :is(.original-game-ui[data-variant="merchant"], .original-game-ui[data-variant="midnight"]) :is(h2, h3, button, dt, .original-choice-row, .original-rent-caption),
+[data-project-layout="true"] :is(.player-hud, .purchase-buyer) :is(dt, span, strong),
+[data-project-layout="true"] .trodain-status-name {
+  font-family: var(--project-ui-font);
+  font-stretch: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+[data-project-layout="true"] :is(.original-game-ui dt, .original-rent-caption, .purchase-buyer dt, .player-hud dt) {
+  font-weight: var(--project-ui-label-weight);
+}
+[data-project-layout="true"] :is(.original-game-ui dd, .deed-facts dd, .deed-price dd, .original-rent-amount, .purchase-buyer dd, .player-hud dd, .player-hud .hud-value) {
+  font-family: var(--project-ui-font);
+  font-weight: var(--project-ui-number-weight);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-stretch: normal;
+  letter-spacing: -.015em;
+}
+[data-project-layout="true"] .original-game-ui[data-variant] .original-choice-row { font-weight: 600; }

@@ -1,7 +1,11 @@
-import { genericPackAsset, packMeta } from "./gameAssetPack";
-import { text as packText } from "@game-asset-pack";
+import { asset as genericPackAsset, packMeta, text as packText } from "@board-asset-pack";
 
 export { packMeta };
+export const usesLocalTrodainBackdrop = packText("board3d.localBackdrop") === "true";
+export const localTrodainPortrait = (key: string | undefined) =>
+  usesLocalTrodainBackdrop && key ? genericPackAsset(`identity.portrait.${key}`) : undefined;
+export const localTrodainShopNames = () =>
+  usesLocalTrodainBackdrop ? genericPackAsset("identity.shopNames") : undefined;
 
 /**
  * 3D pack contract:

@@ -96,11 +96,12 @@ function priceDigits(model: Group, amount: number) {
   return ownedGeometry;
 }
 
-export function NativeBoardTile({ square, price, occupied, reduced, anchor, fallback }: {
+export function NativeBoardTile({ square, price, occupied, reduced, anchor, fallback, storefront }: {
   square: SquareInfo; price: number; occupied: boolean; reduced: boolean;
-  anchor: () => HTMLSpanElement | undefined; fallback: ReactNode;
+  anchor: () => HTMLSpanElement | undefined; fallback: ReactNode; storefront?: ReactNode;
 }) {
-  const [floor = "", object = "", digits = ""] = squareModels(square, price);
+  const [floor = "", nativeObject = "", digits = ""] = squareModels(square, price);
+  const object = storefront ? "" : nativeObject;
   const floorAvailable = Boolean(floor && boardObjectModel(floor));
   const closed = square.property_owner !== null && square.statuses.some(status => status.type === "closed");
   const pending = useContext(TextureReadinessContext);
@@ -140,12 +141,15 @@ export function NativeBoardTile({ square, price, occupied, reduced, anchor, fall
     element.style.transform = `translate(${(point.x + 1) * size.width / 2 - 1}px,${(1 - point.y) * size.height / 2 - 1}px)`;
   });
   if (!floorAvailable || !loaded) return fallback;
-  return <group name={"native-square-" + square.id} scale={0.4} position={[0, TILE_TOP, 0]}>
-    <primitive object={loaded.floor} />
-    <group ref={mark} scale={occupied ? 0.6 : 1} position={occupied ? [-2.4, 0, -2.5] : [0, 0, 0]}>
-      {loaded.object && <primitive object={loaded.object} />}
+  return <>
+    <group name={"native-square-" + square.id} scale={0.4} position={[0, TILE_TOP, 0]}>
+      <primitive object={loaded.floor} />
+      <group ref={mark} scale={occupied ? 0.6 : 1} position={occupied ? [-2.4, 0, -2.5] : [0, 0, 0]}>
+        {loaded.object && <primitive object={loaded.object} />}
+      </group>
+      {loaded.closedSign && <primitive object={loaded.closedSign} />}
+      {priceModel && <primitive object={priceModel.mesh} />}
     </group>
-    {loaded.closedSign && <primitive object={loaded.closedSign} />}
-    {priceModel && <primitive object={priceModel.mesh} />}
-  </group>;
+    {storefront}
+  </>;
 }

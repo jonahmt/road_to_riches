@@ -1,8 +1,8 @@
 import { useId } from "react";
-import { originalShopStorefrontArt } from "./assets/gameAssetPack";
-import { OriginalGoldToken, OriginalOwnershipMark, type OriginalGameVariant } from "./OriginalGameOverlays";
+import { OriginalGoldToken, type OriginalGameVariant } from "./OriginalGameOverlays";
 import { formatGold, squareName } from "./format";
-import type { GameState, SquareInfo } from "./protocol";
+import { fortuneStreetShopRank } from "./fortuneStreetBoard";
+import type { SquareInfo } from "./protocol";
 import { districtLabel } from "./stockOverlay";
 import "./originalShopTransaction.css";
 
@@ -12,19 +12,13 @@ export type OriginalShopArt = "storefront" | "mark";
 interface OriginalShopTransactionProps {
   variant?: OriginalShopVariant;
   art?: OriginalShopArt;
-  state: GameState;
   square: SquareInfo;
-  actorId: number;
   price: number;
   responsePending: boolean;
   onDecision: (buy: boolean) => void;
   visitingFee?: number;
   capital?: number;
-  settled?: {
-    ownerName?: string;
-    cashBefore: number;
-    cashAfter: number;
-  };
+  shopName?: string;
 }
 
 function Gold({ value }: { value: number }) {
@@ -33,10 +27,10 @@ function Gold({ value }: { value: number }) {
   </span>;
 }
 
-export function OriginalShopArtwork({ art }: { art: OriginalShopArt }) {
-  const storefront = art === "storefront" ? originalShopStorefrontArt() : undefined;
+export function OriginalShopArtwork({ art, variant = "merchant" }: { art: OriginalShopArt; variant?: OriginalShopVariant }) {
   return <div className="deed-storefront" aria-hidden="true">
-    {storefront ? <img src={storefront} alt="" /> : <div className="deed-shop-mark">
+    {art === "storefront" ? <img className="deed-storefront-image"
+      src={`/review-captures/${variant}-storefront.webp`} alt="" /> : <div className="deed-shop-mark">
       <span className="deed-shop-mark-awning" />
       <span className="deed-shop-mark-building" />
     </div>}
@@ -44,48 +38,46 @@ export function OriginalShopArtwork({ art }: { art: OriginalShopArt }) {
 }
 
 export function OriginalShopTransaction({
-  state, square, actorId, price, responsePending, onDecision, visitingFee, capital, settled,
+  square, price, responsePending, onDecision, visitingFee, capital, shopName,
   variant = "merchant", art = "storefront",
 }: OriginalShopTransactionProps) {
   const titleId = useId();
-  const storefront = art === "storefront" ? originalShopStorefrontArt() : undefined;
   const district = square.property_district;
-  const buyer = state.players.find((player) => player.player_id === actorId);
-  const cashBefore = settled?.cashBefore ?? buyer?.ready_cash;
-  const cashAfter = settled?.cashAfter ?? (cashBefore === undefined ? undefined : cashBefore - price);
   const fee = visitingFee ?? square.shop_base_rent;
-  const owner = settled?.ownerName ?? `Player ${actorId + 1}`;
+  const rank = fortuneStreetShopRank(square.shop_base_rent ?? 0);
 
   return <section
-    className={`original-game-ui original-shop-deed${settled ? " is-settled" : ""}`}
+    className="original-game-ui original-shop-deed"
     data-variant={variant}
-    data-shop-art={storefront ? "storefront" : "mark"}
-    role={settled ? "status" : "dialog"}
-    aria-modal={settled ? undefined : true}
+    data-shop-art={art}
+    role="dialog"
+    aria-modal="true"
     aria-labelledby={titleId}
     aria-busy={responsePending}
   >
-    <h2 className="original-game-pane deed-question" id={titleId}>{settled ? "Shop acquired" : "Buy this shop?"}</h2>
-    {settled ? <div className="original-game-pane deed-owner">
-      <OriginalOwnershipMark />
-      <dl><dt>New owner</dt><dd>{owner}</dd></dl>
-    </div> : <div className="original-game-pane deed-actions">
-      <button type="button" className="original-choice-row" disabled={responsePending} onClick={() => onDecision(true)}>Buy shop</button>
-      <button type="button" className="original-choice-row" disabled={responsePending} onClick={() => onDecision(false)}>Pass</button>
-    </div>}
+    <h2 className="original-game-pane deed-question" id={titleId}>Buy this shop?</h2>
+    <div className="original-game-pane deed-actions">
+      <button type="button" className="original-choice-row" aria-label="Yes, buy this shop"
+        disabled={responsePending} onClick={() => onDecision(true)}>Yes</button>
+      <button type="button" className="original-choice-row" aria-label="No, decline purchase"
+        disabled={responsePending} onClick={() => onDecision(false)}>No</button>
+    </div>
     <section className="original-game-pane deed-property" aria-label="Shop details">
       <header className="deed-property-heading">
         {district !== null && <span>{districtLabel(district)}</span>}
-        <h3>{squareName(square)}</h3>
       </header>
-      <OriginalShopArtwork art={art} />
+      <div className="deed-model-column">
+        <div className="deed-shop-rank" aria-label={`Rank ${rank}`}>{"★".repeat(rank)}</div>
+        <OriginalShopArtwork art={art} variant={variant} />
+      </div>
       <dl className="deed-facts">
+        <h3>{shopName ?? squareName(square)}</h3>
         <div className="deed-price">
-          <dt>{settled ? "Price paid" : "Purchase price"}</dt>
-          <dd><Gold value={price} /></dd>
+          <dt>Shop value</dt>
+          <dd><Gold value={square.shop_current_value ?? price} /></dd>
         </div>
         {fee !== null && <div>
-          <dt>{visitingFee === undefined ? "Base visiting fee" : "Visiting fee"}</dt>
+          <dt>Shop prices</dt>
           <dd><Gold value={fee} /></dd>
         </div>}
         {capital !== undefined && <div>
@@ -94,9 +86,5 @@ export function OriginalShopTransaction({
         </div>}
       </dl>
     </section>
-    {(cashBefore !== undefined && cashAfter !== undefined) && <dl className="original-game-pane deed-cash" aria-label="Buyer cash">
-      <div><dt>{settled ? "Previous cash" : "Ready cash"}</dt><dd><Gold value={cashBefore} /></dd></div>
-      <div><dt>{settled ? "Ready cash" : "Cash after purchase"}</dt><dd><Gold value={cashAfter} /></dd></div>
-    </dl>}
   </section>;
 }

@@ -16,6 +16,8 @@ h2 { font-size: 1.05rem; }
 .saved-state { max-width: 460px; color: #b6c9c7; text-align: right; }
 
 .stage-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.environment-badge { width: fit-content; margin: -4px 0 12px; color: #a9bfbc; font-size: .72rem; }
+.environment-badge.original-wii { padding: 4px 8px; border: 1px solid #7b6740; border-radius: 999px; background: #2c281c; color: #f0d99d; }
 .stage-tabs button, .segmented button, .art-choice button {
   border: 1px solid #355255;
   background: #112629;
@@ -26,7 +28,10 @@ h2 { font-size: 1.05rem; }
 .stage-tabs .active, .segmented .selected, .art-choice .selected { background: #e7bd62; color: #172326; border-color: #e7bd62; }
 
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
-.comparison-wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.comparison-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.reference-lane { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(320px, .9fr) 1.1fr; }
+.reference-lane .scene-head { grid-column: 1 / -1; }
+.reference-lane .reference-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; }
 .scene-card, .choice-card, .feedback-card, .feedback-list, .sample-strip {
   border: 1px solid #294448;
   background: rgb(12 29 32 / 94%);
@@ -42,6 +47,29 @@ h2 { font-size: 1.05rem; }
 .scene-tools button, .pin, .feedback-actions button { border: 1px solid #49686b; border-radius: 8px; background: #173136; color: #e8f0ee; padding: 7px 10px; cursor: pointer; }
 .chosen .scene-tools button, .pin.active { background: #e7bd62; color: #172326; border-color: #e7bd62; }
 .scene-frame { position: relative; aspect-ratio: 16 / 9; background: #020707; border-radius: 0 0 13px 13px; overflow: hidden; }
+.live-3d-viewport { position: absolute; inset: 0; overflow: hidden; }
+.live-3d-scene {
+  display: block;
+  width: 1280px;
+  height: 720px;
+  border: 0;
+  transform-origin: top left;
+  background: #081417;
+}
+.scene-inspection-hint {
+  position: absolute;
+  z-index: 2;
+  right: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 5px 8px;
+  border: 1px solid #ffffff38;
+  border-radius: 999px;
+  background: #071416d9;
+  color: #d7e6e3;
+  font-size: .67rem;
+  pointer-events: none;
+}
 .reference-hero { display: block; aspect-ratio: 16 / 9; background: #020707; overflow: hidden; }
 .reference-hero img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .reference-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 8px; }
@@ -95,6 +123,8 @@ h2 { font-size: 1.05rem; }
   .stage-tabs { overflow-x: auto; }
   .stage-tabs button { white-space: nowrap; }
   .comparison-wall, .workspace aside { grid-template-columns: 1fr; }
+  .reference-lane { grid-column: auto; display: block; }
+  .reference-lane .reference-grid { grid-template-columns: repeat(3, 1fr); }
   .sample-strip { display: grid; }
   .scene-frame { aspect-ratio: 4 / 3; }
   .feedback-list > div:first-child { display: block; }

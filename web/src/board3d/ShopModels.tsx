@@ -4,7 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import { Color, DoubleSide, ExtrudeGeometry, Group, Shape } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { AI_ADJACENT_STEP_ANIMATION_MS, HUMAN_ADJACENT_STEP_ANIMATION_MS } from "../cameraTiming";
-import { shopModelPose, TILE_TOP } from "./geometry";
+import { shopModelPose, TILE_TOP, type Point3 } from "./geometry";
+import type { ShopUiVariant } from "../shopDesignSelection";
+import { OriginalStorefrontModel } from "./OriginalStorefrontModels";
 import { useAwningTexture, useRoofTexture, useTileTexture } from "./textures";
 
 export function ShopRentPlaque({ markup, dimmed, activeOccupant }: { markup: string; dimmed: boolean; activeOccupant: boolean }) {
@@ -43,6 +45,24 @@ export function ShopSign({ markup, dimmed }: { markup: string; dimmed: boolean }
         </mesh>
       </group>)}
     </group>
+  </group>;
+}
+
+export function ProjectStorefront({ variant, activeOccupant, reduced, ownerColor, closed }: {
+  variant: ShopUiVariant; activeOccupant: boolean; reduced: boolean; ownerColor?: string; closed: boolean;
+}) {
+  const group = useRef<Group>(null);
+  const pose = activeOccupant ? { position: [-1.12, TILE_TOP, -1.08] as Point3, scale: 0.82 } : shopModelPose(false);
+  const initial = useRef(pose);
+  useFrame((_, delta) => {
+    if (!group.current) return;
+    const weight = reduced ? 1 : 1 - Math.exp(-20 * delta);
+    group.current.position.x += (pose.position[0] - group.current.position.x) * weight;
+    group.current.position.z += (pose.position[2] - group.current.position.z) * weight;
+    group.current.scale.setScalar(group.current.scale.x + (pose.scale - group.current.scale.x) * weight);
+  });
+  return <group ref={group} position={initial.current.position} scale={initial.current.scale}>
+    <OriginalStorefrontModel variant={variant} ownerColor={closed ? "#677279" : ownerColor} />
   </group>;
 }
 
