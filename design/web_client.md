@@ -694,7 +694,7 @@ level. The windows and glazed doors use unlit blue-gray glass.
 The original Wii progression informed the relative scale. All geometry
 and materials are original to this project.
 
-The [Blender file](../artifacts/star_shops/star-shops.blend) has four scenes.
+The [Blender file](../artifacts/star_shops/star-shops.blend) has five scenes.
 `01-gray` contains levels 1–6 and the selected [Level 7 Sunburst](../artifacts/star_shops/05-sunburst.png).
 `02-colors` uses linked copies
 for [four example owner colors](../artifacts/star_shops/02-colors.png).
@@ -709,15 +709,17 @@ range from 486 to 1,744 triangles. Set the base color of `Owner` per instance an
 the vertex colors on `Fixed`. The GLBs retain the modeled outlines. The
 procedural paper grain is specific to the Blender materials.
 
-`03-board` is a [32-shop density test](../artifacts/star_shops/03-board.png)
-with four-unit tiles and a uniform scale of 0.83. The towers have clear
-space behind them. Placement and camera occlusion still need review
-on actual boards. The scenes do not set engine price thresholds, change
-the live board, or assign new player colors.
+`03-board` and `03-board-low` share the same 32 shops, four-unit tiles,
+uniform shop scale of 0.83 and orthographic framing. The [54° view](../artifacts/star_shops/03-board.png)
+shows all star signs. In the [31° view](../artifacts/star_shops/03-board-low.png)
+other buildings obscure stars on two Level 3 shops. Angles are measured
+above the board plane. These test scenes do not set engine price thresholds,
+change the live board, or assign new player colors.
 
 `04-crowns` keeps the [three Art Deco resorts](../artifacts/star_shops/04-crowns.png)
 in blue at the same scale. The selected [7A Sunburst](../artifacts/star_shops/glb/level-7a.glb)
-has a fluted gold crown, stepped terraces and a clear deck between the palms.
+uses the shop's owner color on its roof, fluted crown and spire, with
+limestone ribs. The side terraces are bare. Two palms frame the open deck.
 7B Ocean Liner and 7C Twin Peaks remain comparison models only.
 
 ## Non-Goals for This Pass
