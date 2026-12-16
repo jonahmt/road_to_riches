@@ -775,6 +775,32 @@ study, levels advance at rents of 50, 100, 300, 1,000, 3,000 and 5,000,
 using base rent for the unowned shop. The layout and level mapping apply
 only to the Blender mockup. The live client and game rules are unchanged.
 
+### Bank and suit model study
+
+The [five-piece lineup](../artifacts/star_shops/landmarks/Five-pieces.png)
+uses the shop set's ink contours and painted surfaces. The
+[bank](../artifacts/star_shops/landmarks/Portico.png) keeps the four columns,
+triangular pediment and two steps from the bank icon. A clock marks the
+entrance, and a ribbed gold dome identifies the building from above. The
+glass is unlit. The [four suits](../artifacts/star_shops/landmarks/Four-suits.png)
+are solid beveled emblems on brass-trimmed feet. Their faces tilt 48°
+above horizontal. Each piece has its own silhouette and suit color.
+
+The [Blender study](../artifacts/star_shops/landmarks/landmarks.blend)
+contains linked examples on the same flat four-unit Trodain grid. Each
+piece has a ground-centered origin and faces negative Y. Its center sits
+0.385 units behind the tile center. For these five preview tiles, the name
+sits on the front edge so the model leaves it visible. Compare the
+[58° board](../artifacts/star_shops/landmarks/Trodain-58.png) with the
+[82° overview](../artifacts/star_shops/landmarks/Trodain-82.png). The
+shop transforms and prices match the previous study. The live client
+continues to use its existing tile artwork.
+
+The [five individual GLBs](../artifacts/star_shops/landmarks/glb/) each
+contain one mesh and one material, excluding the labeled board tile.
+Keep both the vertex colors and the embedded wash texture when importing.
+The bank uses 2,368 triangles. The suits range from 516 to 1,739.
+
 ## Non-Goals for This Pass
 
 * No online hosting or auth.
