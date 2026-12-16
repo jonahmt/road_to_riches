@@ -695,7 +695,8 @@ The original Wii progression informed the relative scale. All geometry
 and materials are original to this project.
 
 The [Blender file](../artifacts/star_shops/star-shops.blend) has four scenes.
-`01-gray` contains levels 1–6 and example 7A. `02-colors` uses linked copies
+`01-gray` contains levels 1–6 and the selected [Level 7 Sunburst](../artifacts/star_shops/05-sunburst.png).
+`02-colors` uses linked copies
 for [four example owner colors](../artifacts/star_shops/02-colors.png).
 In Material Preview or Rendered view, change **Object Properties → Viewport
 Display → Color** on any shop. The shared Owner shader reads this property
@@ -703,8 +704,8 @@ per object, leaving the stars, ink, trim and windows unchanged. Use Alt+D
 for another linked copy.
 
 The [GLB exports](../artifacts/star_shops/glb/) each contain one mesh with
-two material slots and a ground-centered origin. The models range from 486
-to 2,274 triangles. Set the base color of `Owner` per instance and keep
+two material slots and a ground-centered origin. The seven selected models
+range from 486 to 1,744 triangles. Set the base color of `Owner` per instance and keep
 the vertex colors on `Fixed`. The GLBs retain the modeled outlines. The
 procedural paper grain is specific to the Blender materials.
 
@@ -714,10 +715,10 @@ space behind them. Placement and camera occlusion still need review
 on actual boards. The scenes do not set engine price thresholds, change
 the live board, or assign new player colors.
 
-`04-crowns` compares three [Art Deco resort proposals](../artifacts/star_shops/04-crowns.png)
-in blue at the same scale. From left to right, 7A Sunburst has a fluted gold
-crown, 7B Ocean Liner has curved terraces, and 7C Twin Peaks has a high
-skybridge. All three can be recolored. The final choice remains open.
+`04-crowns` keeps the [three Art Deco resorts](../artifacts/star_shops/04-crowns.png)
+in blue at the same scale. The selected [7A Sunburst](../artifacts/star_shops/glb/level-7a.glb)
+has a fluted gold crown, stepped terraces and a clear deck between the palms.
+7B Ocean Liner and 7C Twin Peaks remain comparison models only.
 
 ## Non-Goals for This Pass
 
