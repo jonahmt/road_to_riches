@@ -669,6 +669,24 @@ compact board HUD scale. Labels, fields, controls, helper text, errors, and the
 success state remain legible at the supported 1280×720 viewport, with overflow
 contained inside the modal instead of enlarging unrelated game UI.
 
+## Shop model studies
+
+The [Orchard Market comparison](../artifacts/shop_studies/comparison.png)
+shows five art directions for a Level 1 walk-up stand and a Level 3 shop
+worth roughly $500. The levels and amount are visual references only. The
+live client still uses the existing SVG tiles and authoritative shop values.
+
+Each [Blender 4.5 scene](../artifacts/shop_studies/) contains two editable
+mesh collections suffixed `-L1` and `-L3`. Move a collection's parent empty
+to position the whole shop. Its local origin marks the tile center at ground
+level, with Z up and the storefront facing negative Y. Both levels fit within
+the same four-unit square. The studio collection holds the orthographic camera,
+ground and lights separately. Use F12 for the full Cycles materials and neon
+compositing. The PNG beside each scene shows that view.
+
+These are art studies. Runtime mesh budgets, material baking, ownership
+tints and placement relative to the rent bar remain open.
+
 ## Non-Goals for This Pass
 
 * No online hosting or auth.
