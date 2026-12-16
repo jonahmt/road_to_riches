@@ -725,7 +725,7 @@ limestone ribs. The side terraces are bare. Two palms frame the open deck.
 ### Trodain 3D price study
 
 The [Blender board](../artifacts/star_shops/board/trodain.blend) shares one
-arrangement of 29 tiles across four scenes. Compare the full board at
+arrangement of 29 tiles across eight scenes. Compare the angled board at
 [54°](../artifacts/star_shops/board/trodain-54.png) and
 [31°](../artifacts/star_shops/board/trodain-31.png) above horizontal, or use
 the perspective cameras at the [bank](../artifacts/star_shops/board/trodain-bank.png)
@@ -733,6 +733,19 @@ and [resort](../artifacts/star_shops/board/trodain-close.png).
 The [portable GLB](../artifacts/star_shops/board/trodain.glb) includes the
 board meshes, owner colors and raised price digits. The felt backdrop,
 procedural wash and studio lighting stay in Blender.
+
+In the front scenes and the GLB, every storefront is parallel to the front
+edge of its tile. The four earlier angled scenes retain their 5° shop turn
+for comparison. Both sets use the same seven meshes. The front cameras
+look straight down the columns with zero yaw.
+The [14° bank view](../artifacts/star_shops/board/trodain-front-bank.png)
+shows the storefronts at street level. In the
+[31° overview](../artifacts/star_shops/board/trodain-front-31.png), buildings
+overlap the prices 15, 52, 102 and 4,560. At
+[54°](../artifacts/star_shops/board/trodain-front-54.png), only 15 and 4,560
+are affected. The [67° overview](../artifacts/star_shops/board/trodain-front-67.png)
+clears all 20 amounts in this snapshot. All views use the same shop
+positions and number plates.
 
 Each four-unit tile has a level upper deck and a 34° front bevel that
 reserves 1.1 units of depth for the price. Rows step up 1.16 units toward
