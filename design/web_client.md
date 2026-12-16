@@ -722,6 +722,33 @@ uses the shop's owner color on its roof, fluted crown and spire, with
 limestone ribs. The side terraces are bare. Two palms frame the open deck.
 7B Ocean Liner and 7C Twin Peaks remain comparison models only.
 
+### Trodain 3D price study
+
+The [Blender board](../artifacts/star_shops/board/trodain.blend) shares one
+arrangement of 29 tiles across four scenes. Compare the full board at
+[54°](../artifacts/star_shops/board/trodain-54.png) and
+[31°](../artifacts/star_shops/board/trodain-31.png) above horizontal, or use
+the perspective cameras at the [bank](../artifacts/star_shops/board/trodain-bank.png)
+and [resort](../artifacts/star_shops/board/trodain-close.png).
+The [portable GLB](../artifacts/star_shops/board/trodain.glb) includes the
+board meshes, owner colors and raised price digits. The felt backdrop,
+procedural wash and studio lighting stay in Blender.
+
+Each four-unit tile has a level upper deck and a 34° front bevel that
+reserves 1.1 units of depth for the price. Rows step up 1.16 units toward
+the back. Each shop uses uniform scaling, from 1.0 for the stand to 0.501
+for the resort. On the four pairs of shops that run front to back, the
+nearer shop sits left of center and the rear price shifts right. This
+clearance depends on the camera and the placement of tall shops.
+
+The [amounts](../artifacts/star_shops/board/prices.csv) come from
+`boards/conversion_tests/trodain/trodain.json` with four basic AI players,
+random seed 205, after 112 turn advances. The 19 owned shops show
+`current_rent`. The gray stand shows its purchase price of 210. For this
+study, levels advance at rents of 50, 100, 300, 1,000, 3,000 and 5,000,
+using base rent for the unowned shop. The layout and level mapping apply
+only to the Blender mockup. The live client and game rules are unchanged.
+
 ## Non-Goals for This Pass
 
 * No online hosting or auth.
