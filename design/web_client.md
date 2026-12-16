@@ -684,8 +684,40 @@ the same four-unit square. The studio collection holds the orthographic camera,
 ground and lights separately. Use F12 for the full Cycles materials and neon
 compositing. The PNG beside each scene shows that view.
 
-These are art studies. Runtime mesh budgets, material baking, ownership
-tints and placement relative to the rent bar remain open.
+### Seven-level ink and wash set
+
+The [gray lineup](../artifacts/star_shops/01-gray.png) develops the selected
+ink and wash direction for small board pieces. Levels 1–5 progress from an open
+stand to a domed emporium. Bonus levels 6 and 7 are a linked plaza and a
+resort tower. The slim slate sign carries one small five-point star per
+level. The windows and glazed doors use unlit blue-gray glass.
+The original Wii progression informed the relative scale. All geometry
+and materials are original to this project.
+
+The [Blender file](../artifacts/star_shops/star-shops.blend) has four scenes.
+`01-gray` contains levels 1–6 and example 7A. `02-colors` uses linked copies
+for [four example owner colors](../artifacts/star_shops/02-colors.png).
+In Material Preview or Rendered view, change **Object Properties → Viewport
+Display → Color** on any shop. The shared Owner shader reads this property
+per object, leaving the stars, ink, trim and windows unchanged. Use Alt+D
+for another linked copy.
+
+The [GLB exports](../artifacts/star_shops/glb/) each contain one mesh with
+two material slots and a ground-centered origin. The models range from 486
+to 2,274 triangles. Set the base color of `Owner` per instance and keep
+the vertex colors on `Fixed`. The GLBs retain the modeled outlines. The
+procedural paper grain is specific to the Blender materials.
+
+`03-board` is a [32-shop density test](../artifacts/star_shops/03-board.png)
+with four-unit tiles and a uniform scale of 0.83. The towers have clear
+space behind them. Placement and camera occlusion still need review
+on actual boards. The scenes do not set engine price thresholds, change
+the live board, or assign new player colors.
+
+`04-crowns` compares three [Art Deco resort proposals](../artifacts/star_shops/04-crowns.png)
+in blue at the same scale. From left to right, 7A Sunburst has a fluted gold
+crown, 7B Ocean Liner has curved terraces, and 7C Twin Peaks has a high
+skybridge. All three can be recolored. The final choice remains open.
 
 ## Non-Goals for This Pass
 
