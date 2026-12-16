@@ -724,35 +724,48 @@ limestone ribs. The side terraces are bare. Two palms frame the open deck.
 
 ### Trodain 3D price study
 
-The [Blender board](../artifacts/star_shops/board/trodain.blend) shares one
-arrangement of 29 tiles across eight scenes. Compare the angled board at
-[54°](../artifacts/star_shops/board/trodain-54.png) and
-[31°](../artifacts/star_shops/board/trodain-31.png) above horizontal, or use
-the perspective cameras at the [bank](../artifacts/star_shops/board/trodain-bank.png)
-and [resort](../artifacts/star_shops/board/trodain-close.png).
+The [Blender board](../artifacts/star_shops/board/trodain.blend) keeps all
+29 Trodain tiles at their original four-unit grid positions on one level.
+The [seven-level comparison](../artifacts/star_shops/board/trodain-levels.png)
+uses linked copies of the same meshes at their actual board scales.
 The [portable GLB](../artifacts/star_shops/board/trodain.glb) includes the
-board meshes, owner colors and raised price digits. The felt backdrop,
+board, shop meshes, owner colors and raised digits. The felt backdrop,
 procedural wash and studio lighting stay in Blender.
 
-In the front scenes and the GLB, every storefront is parallel to the front
-edge of its tile. The four earlier angled scenes retain their 5° shop turn
-for comparison. Both sets use the same seven meshes. The front cameras
-look straight down the columns with zero yaw.
-The [14° bank view](../artifacts/star_shops/board/trodain-front-bank.png)
-shows the storefronts at street level. In the
-[31° overview](../artifacts/star_shops/board/trodain-front-31.png), buildings
-overlap the prices 15, 52, 102 and 4,560. At
-[54°](../artifacts/star_shops/board/trodain-front-54.png), only 15 and 4,560
-are affected. The [67° overview](../artifacts/star_shops/board/trodain-front-67.png)
-clears all 20 amounts in this snapshot. All views use the same shop
-positions and number plates.
+Each storefront runs parallel to its tile edge. Center the horizontal
+bounds of the whole shop mesh on its 3.593 × 2.48 upper deck, including
+awnings and steps. Center each number on a horizontal plate 1.057 units
+deep in the front part of the tile. All cameras share these placements.
+The seven uniform scale factors are 0.82, 0.76, 0.694, 0.683, 0.682, 0.645
+and 0.715 in level order. Width, depth and height increase with each tier.
+The plaza measures 2.36 units wide by 3.84 high. The resort measures
+2.70 wide by 6.22 high.
 
-Each four-unit tile has a level upper deck and a 34° front bevel that
-reserves 1.1 units of depth for the price. Rows step up 1.16 units toward
-the back. Each shop uses uniform scaling, from 1.0 for the stand to 0.501
-for the resort. On the four pairs of shops that run front to back, the
-nearer shop sits left of center and the rear price shifts right. This
-clearance depends on the camera and the placement of tall shops.
+The Wii reference for owned shops places the price digits in a flat strip
+near the front of the square. With the original ten-unit pitch converted
+to four units, its five digit planes span 0.60 to 1.59 units forward of
+center. The reference uses a raised sale sign for unowned shops. This
+study keeps the gray shop's purchase price on the same strip as rents.
+
+The two bank-centered perspective views use the project's US Wii planar
+camera measurements from the local game camera manifest. Both use a 35°
+vertical field of view. At four units per tile, the [36° dice camera](../artifacts/star_shops/board/trodain-dice.png)
+has a radius of 26.8 and an image-up offset of 4.2. The
+[58° follow camera](../artifacts/star_shops/board/trodain-follow.png) uses
+32.8 and −0.16. These are local views. The camera data alone cannot
+establish how the original renderer handles every possible overlap.
+
+For the full-board study, the [31° front](../artifacts/star_shops/board/trodain-front-31.png)
+and [31° angled](../artifacts/star_shops/board/trodain-31.png) views allow
+buildings to cover prices behind them. In the front view the last
+obstruction was the resort in front of 4,560 at 79°. The first whole
+degree that cleared every digit was 80°. Both the
+[front overview](../artifacts/star_shops/board/trodain-front-82.png) and
+[angled overview](../artifacts/star_shops/board/trodain-82.png) use 82°
+above horizontal to leave a margin. This angle is specific to our model
+study. Close-ups show the [bank head-on](../artifacts/star_shops/board/trodain-front-bank.png),
+[bank from the side](../artifacts/star_shops/board/trodain-bank.png) and
+[resort corner](../artifacts/star_shops/board/trodain-close.png).
 
 The [amounts](../artifacts/star_shops/board/prices.csv) come from
 `boards/conversion_tests/trodain/trodain.json` with four basic AI players,
