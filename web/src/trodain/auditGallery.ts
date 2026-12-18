@@ -1,0 +1,127 @@
+// Development only. Measure the actual app at CSS viewport sizes, using one
+// renderer and independent gallery snapshots. A candidate needs visual review.
+const sizes = [[1440,688],[1280,720],[1024,600],[844,390],[390,844]];
+const delay = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
+
+function findings(doc:Document) {
+  const hits = new Set<string>();
+  const view = doc.defaultView!;
+  const visible = (el:Element) => el.checkVisibility({ opacityProperty:true, visibilityProperty:true });
+  const label = (el:Element) => el.getAttribute("aria-label") || el.textContent?.trim().slice(0,26) || el.className;
+  const modal = doc.querySelector('dialog[open], [role="dialog"][aria-modal="true"]');
+  const root = modal ?? doc.querySelector(".trodain");
+  if (!root || doc.querySelector(".court-loader")) return ["Loading or missing game"];
+  const buttons = root.querySelectorAll<HTMLElement>("button:enabled, input:enabled, select:enabled");
+  for (const el of buttons) {
+    if (!visible(el) || el.closest("[hidden],[inert]")) continue;
+    const r = el.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;
+    if (!r.width || !r.height) continue;
+    const top = doc.elementFromPoint(x,y);
+    if (!top) hits.add("Offscreen · "+label(el));
+    else if (!el.contains(top) && view.getComputedStyle(el).pointerEvents !== "none")
+      hits.add(label(el)+" covered by "+(top.closest("button")?.getAttribute("aria-label") || top.classList[0] || top.tagName));
+  }
+  // Compare real glyph runs, excluding hidden labels and intentionally clipped
+  // screen-reader helpers. Containers alone have large transparent regions.
+  const walker = doc.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  const range = doc.createRange();
+  const runs: {rect:DOMRect, text:string, el:Element}[] = [];
+  while (walker.nextNode()) {
+    const node=walker.currentNode, el=node.parentElement!, text=node.textContent?.trim().slice(0,22);
+    if (!text || !visible(el) || el.closest("svg,style,script,[hidden],.sr-only") || el.getBoundingClientRect().width<=1) continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.width<3 || rect.height<5) continue;
+      if (rect.right>view.innerWidth+2 || rect.left< -2 || rect.top< -2 || rect.bottom>view.innerHeight+2)
+        hits.add("Outside · "+text);
+      for (const prev of runs) {
+        const other=prev.rect;
+        if (el===prev.el || Math.min(rect.bottom,other.bottom)-Math.max(rect.top,other.top)<Math.min(rect.height,other.height)*.38) continue;
+        if (Math.min(rect.right,other.right)-Math.max(rect.left,other.left)>4)
+          hits.add(prev.text+" overlaps "+text);
+      }
+      runs.push({rect,text,el});
+    }
+  }
+  return [...hits];
+}
+
+export async function auditGallery(ids:string[]) {
+  const root=document.getElementById("root")!;
+  root.innerHTML=`<style>
+    body{font:15px/1.4 system-ui}header{display:flex;align-items:center;gap:14px;padding:12px;background:#0c182a}
+    button{font:inherit;cursor:pointer;color:#ffdda3;background:#192e49;border:1px solid #c6a568;border-radius:6px;padding:5px 12px}
+    section{position:relative;overflow:hidden;background:#080f19;height:55vh}iframe{border:0;transform-origin:0 0;position:absolute}
+    article{display:grid;grid-template-columns:260px 1fr;gap:15px;margin:8px 14px;align-items:center}
+    p{margin:10px 14px}output{font-variant-numeric:tabular-nums}
+    </style><header><strong>Courtyard layout review</strong><button>Run checks</button><output></output></header>
+    <section><iframe title="Screen under test"></iframe></section>
+    <p>Check each flagged screen visually. Scrollable content and hidden transitions can also trigger a flag.</p><div></div>`;
+  const frame=root.querySelector("iframe")!, results=root.querySelector("div")!;
+  const run=root.querySelector("button")!, progress=root.querySelector("output")!;
+  function fit() {
+    const scale=Math.min(innerWidth/+frame.width,frame.parentElement!.clientHeight/+frame.height,1);
+    frame.style.transform="scale("+scale+")";
+    frame.style.left=(innerWidth-scale*+frame.width)/2+"px";
+  }
+  window.addEventListener("resize",fit);
+  function show(id:string,w:number,h:number) {
+    frame.width=String(w);
+    frame.height=String(h);
+    fit();
+    frame.src="/trodain-review.html?preview#"+id;
+  }
+  // Check later steps too. Only click local gallery controls that cannot
+  // submit an order, acknowledge a receipt or connect to a live game.
+  const paths:Record<string,string[]> = {
+    BUY_STOCK:[".th-stock-ask .th-gold",".cx-confirm"],
+    SELL_STOCK:[".cx-confirm",".cx-entry > button"],
+    LIQUIDATION:[".liquidation-asset-options button:first-child",".cx-confirm"],
+    INVEST:[".th-choice .th-gold",".iv-actions button:last-child"],
+  };
+  const total=sizes.length*(ids.length+Object.values(paths).flat().length);
+  show(ids[0],sizes[0][0],sizes[0][1]);
+  async function advance(selector:string) {
+    const button=frame.contentDocument!.querySelector<HTMLButtonElement>(selector);
+    if (!button || button.disabled) throw new Error("Missing action "+selector);
+    button.click();
+    await delay(260);
+  }
+  run.onclick=async()=>{
+    run.disabled=true;
+    results.replaceChildren();
+    let done=0, flagged=0;
+    try {
+      for(const [w,h] of sizes) for(const id of ids) {
+        progress.textContent=`${done} / ${total} · ${w}×${h} · ${id}`;
+        show(id,w,h);
+        await delay(550);
+        const doc=frame.contentDocument!;
+        for(let n=0;n<30 && (!doc.querySelector(".trodain")||doc.querySelector(".court-loader"));n++) await delay(150);
+        if(doc.location.hash!=="#"+id) throw new Error("Gallery did not reach "+id);
+        const steps=paths[id]??[];
+        for(let step=0;step<=steps.length;step++) {
+          if(step) await advance(steps[step-1]);
+          const warnings=findings(doc);
+          if(warnings.length) {
+            flagged++;
+            const row=document.createElement("article"), inspect=document.createElement("button");
+            inspect.textContent=w+"×"+h+" · "+id+(step?" step "+(step+1):"");
+            inspect.onclick=async()=>{
+              if(run.disabled)return;
+              show(id,w,h);
+              window.scrollTo(0,0);
+              await delay(550);
+              for(const selector of steps.slice(0,step)) await advance(selector);
+            };
+            row.append(inspect,document.createTextNode(warnings.join(" / ")));
+            results.append(row);
+          }
+          done++;
+        }
+      }
+      progress.textContent=done+" checked · "+flagged+" flagged";
+    } catch(error) { progress.textContent=String(error); }
+    finally {run.disabled=false}
+  };
+}

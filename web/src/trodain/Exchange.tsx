@@ -2,8 +2,8 @@ import { useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties }
 import { DISTRICT_COLORS } from "../boardColors";
 import { formatGold as gold, stockValue } from "../format";
 import { stockPrice, type GameState, type SquareInfo, type InputRequest } from "../protocol";
-import { closedShopTurns } from "../shopStatusPresentation";
-import { clampStockQuantity, defaultStockQuantity, districtLabel, maxBuyQuantity, type StockOverlayMode } from "../stockOverlay";
+import { closedShopTurns, rankOf } from "../shopStatusPresentation";
+import { clampStockQuantity, defaultStockQuantity, districtLabel, maxBuyQuantity, projectedStockPrice, type StockOverlayMode } from "../stockOverlay";
 import { LocatorMap, team } from "./Locator";
 import { Knight } from "./TrodainHud";
 import "./exchange.css";
@@ -16,6 +16,7 @@ interface ExchangeProps {
   onSubmit: (value: unknown) => void;
   onBack?: () => void;
   rent?: ShopRule;
+  baseRent?: ShopRule;
   capital?: ShopRule;
 }
 
@@ -48,19 +49,56 @@ export function exchangeOrder(mode: StockOverlayMode, district: number, quantity
   return mode === "liquidate" ? ["stock", district, quantity] : [district, quantity];
 }
 
-// Ink illustrations stay legible at thumbnail size, with the owner's roof colour.
-function ShopMark({ square }: { square: SquareInfo }) {
-  const owner = square.property_owner;
-  return <svg className="cx-shop" viewBox="0 0 74 55" aria-hidden="true" stroke="#172339" strokeWidth="2" strokeLinejoin="round">
-    <path d="m7 45 43-7 21 6-16 8-45-2Z" fill="#18233999"/>
-    <path d="M13 21 49 17 61 21V41L51 46 13 43Z" fill="#ffefd1"/>
-    <path d="M51 23 61 19V41L51 46Z" fill="#c9ae86"/>
-    <path d="M15 24V9H43L50 6 66 20 51 25Z" fill={owner == null ? "#cad2d6" : team[owner]}/>
-    <path d="M6 22 28 5 51 25Z" fill={owner == null ? "#f6edce" : team[owner]}/>
-    <path d="m11 21 17-13 15 13" stroke="#fff0bd" fill="none"/>
-    <path d="M17 29h8v8h-8ZM39 30h8v8h-8ZM28 44V32Q32 27 36 32V44ZM54 29l4-2v8l-4 2Z" fill="#394e62"/>
-    <path d="M10 22 51 25V30L10 27Z" fill="#e1b064"/>
-    <path d="M28 14v5m-3-2h6" stroke="#1d3046"/>
+// Seven silhouettes mirror the board levels without needing another 3D view.
+function ShopMark({ owner, rank }: { owner: number | null; rank: number }) {
+  const paint = owner == null ? "#c9cfd2" : team[owner];
+  const glass = "#344965";
+  const wall = "#fff0cf";
+  const top = rank === 2 ? 43 : rank === 3 ? 35 : 29;
+  return <svg className="cx-shop" viewBox="0 0 86 80" preserveAspectRatio="xMidYMax meet"
+    aria-hidden="true" stroke="#152337" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M3 71 65 66 83 71 33 78Z" fill="#111a32" opacity=".7"/>
+    {rank === 1 ? <>
+      <path d="M21 65V38M63 65V38" strokeWidth="7"/>
+      <path d="M21 65V38M63 65V38" stroke="#e8b475" strokeWidth="3.5"/>
+      <path fill={paint} d="M14 43 27 28H58L71 43V50H14Z"/>
+      <path d="M19 42 29 31H56M19 46H65" stroke="#fff2ce"/>
+      <path fill={wall} d="M17 58H68L65 73H19Z"/>
+      <path fill={paint} d="M14 55H71V61H14Z"/>
+      <path stroke={paint} strokeWidth="4" d="M25 67H60"/>
+    </> : rank <= 5 ? <>
+      <path fill={wall} d={`M17 ${top}H65V73H17Z`}/>
+      <path fill="#b7a589" d={`M65 ${top}L74 ${top+4}V69L65 73Z`}/>
+      <path fill={paint} d={`M11 ${top+2}L22 ${top-9}H61L76 ${top+2}Z`}/>
+      {rank === 2 && <path fill={paint} d="M11 44H65L70 53H9Z"/>}
+      {rank === 3 && <path fill={wall} d="M20 38 41 18 62 38Z"/>}
+      {rank === 4 && <path fill={paint} d="M9 31V16L18 9 27 16V31ZM55 31V16L64 9 73 16V31Z"/>}
+      {rank === 5 && <>
+        <path d="M41 13V4" strokeWidth="3"/>
+        <path fill={paint} d="M21 23Q24 7 41 7T61 23Z"/>
+        <path d="M30 18Q32 11 41 11" stroke="#fff2ce"/>
+      </>}
+      {rank >= 3 && <path fill={glass} d="M23 42h7v7h-7ZM38 42h7v7h-7ZM53 42h7v7h-7Z"/>}
+      {rank >= 4 && <path fill={paint} d="M12 32H69V39H12Z"/>}
+      <path fill={glass} d="M22 67V59a5 5 0 0 1 10 0v8ZM36 73V60a5 5 0 0 1 10 0v13ZM51 67V59a5 5 0 0 1 10 0v8Z"/>
+      <path d="M14 53H68" stroke={paint} strokeWidth="3"/>
+    </> : <>
+      <path fill={wall} d="M20 73V36H66V73Z"/>
+      {rank === 7 && <>
+        <path fill={paint} d="M28 56V19H33V11H38V4H48V11H53V19H58V56Z"/>
+        <path d="M36 24V47M43 17V47M50 24V47" stroke="#fff2ce" strokeWidth="3"/>
+      </>}
+      {[5, 55].map(x => <g key={x} transform={`translate(${x} ${rank === 6 ? 16 : 29})`}>
+        <path fill={wall} d="M2 55V4H24V55Z" transform={rank === 6 ? undefined : "scale(1 .8)"}/>
+        <path fill={paint} d="M0 8V0H26V8Z"/>
+        {Array.from({length:rank === 6 ? 4 : 3}, (_, i) =>
+          <path key={i} fill={glass} d={`M7 ${13+i*9}h12v4H7Z`} strokeWidth="1"/>)}
+      </g>)}
+      <path fill={wall} d="M26 73V52H60V73Z"/>
+      <path fill={paint} d="M22 50H64V57H22Z"/>
+      <path fill={glass} d="M36 73V65Q43 57 50 65V73Z"/>
+      <path d="M43 64V73" stroke="#d8c795"/>
+    </>}
   </svg>;
 }
 
@@ -103,6 +141,7 @@ interface QuantityProps {
   id: number;
   max: number;
   price: number;
+  pendingFluctuation?: number;
   cash: number;
   deficit: number;
   amount: string;
@@ -110,52 +149,65 @@ interface QuantityProps {
   setAmount: (value: string) => void;
 }
 
-export function ExchangeQuantity({mode, id, max, price, cash, deficit, amount, busy, setAmount}: QuantityProps) {
+const money = (amount: number) => gold(amount) + "G";
+
+export function ExchangeQuantity({mode, id, max, price, pendingFluctuation = 0, cash, deficit, amount, busy, setAmount}: QuantityProps) {
   const quantity = Number(amount);
   const valid = Number.isInteger(quantity) && quantity > 0 && quantity <= max;
+  // Orders settle at the quoted price. The projection is for the end of the turn.
+  const projected = valid ? projectedStockPrice(price, pendingFluctuation, mode, quantity) : price;
   const total = quantity * price;
   const buying = mode === "buy", forced = mode === "liquidate";
   const after = cash + total * (buying ? -1 : 1);
   const adjust = (n: number) => setAmount(String(clampStockQuantity(n, max)));
-  return <section className="cx-order">
-        <h3>{districtLabel(id)}</h3>
-        <div className="cx-step">
-          <button type="button" aria-label="Decrease shares" disabled={busy || quantity <= 1} onClick={() => adjust(quantity - 1)}>◀</button>
-          <input type="number" aria-label="Shares" disabled={busy} min="1" max={max} step="1" value={amount}
-            onChange={e => setAmount(e.target.value)} aria-invalid={!valid}/>
-          <button type="button" aria-label="Increase shares" disabled={busy || quantity >= max} onClick={() => adjust(quantity + 1)}>▶</button>
-        </div>
-        <button type="button" disabled={busy} onClick={() => adjust(max)}>Max {max}</button>
-        <dl aria-live="polite">
-          <dt>Share price</dt><dd>{gold(price)}</dd>
-          <dt>{buying ? "Cost" : "Sale"}</dt><dd>{valid ? gold(price) + " × " + quantity + " = " + gold(total) : "—"}</dd>
-          <dt>Cash</dt><dd>{valid ? gold(cash) + " → " + gold(after) : "—"}</dd>
-          {forced && <><dt>Still needed</dt><dd>{gold(Math.max(0, deficit - (valid ? total : 0)))}</dd></>}
-        </dl>
-      </section>;
+  const remaining = Math.max(0, deficit - (valid ? total : 0));
+  return <section className="cx-order" aria-label={districtLabel(id)}>
+    <div className="cx-entry">
+      <div className="cx-step">
+        <input type="number" aria-label="Shares" disabled={busy} min="1" max={max} step="1" value={amount}
+          onFocus={event => event.currentTarget.select()} onChange={e => setAmount(e.target.value)} aria-invalid={!valid}/>
+        <span aria-hidden="true" data-long={quantity > 999}>{valid ? String(quantity).padStart(3, "0") : "—"}</span>
+        <button type="button" aria-label="Increase shares" disabled={busy || quantity >= max} onClick={() => adjust(quantity + 1)}>▲</button>
+        <button type="button" aria-label="Decrease shares" disabled={busy || quantity <= 1} onClick={() => adjust(quantity - 1)}>▼</button>
+      </div>
+      <button type="button" onClick={() => adjust(max)} disabled={busy}>Max {max}</button>
+    </div>
+    <dl aria-live="polite">
+      <dt>{buying ? "Purchase amount" : "Sale amount"}</dt>
+      <dd>{valid ? money(price) + " × " + quantity + " = " + money(total) : "—"}</dd>
+      <dt>Ready cash</dt><dd>{valid ? money(cash) + " → " + money(after) : "—"}</dd>
+      <dt>Stock price <small>(projected)</small></dt>
+      <dd>{money(price)} → <strong className={projected > price ? "cx-rise" : projected < price ? "cx-fall" : undefined}>
+        {valid ? money(projected) : "—"}
+      </strong></dd>
+      {forced && remaining > 0 && <><dt>Still needed</dt><dd>{money(remaining)}</dd></>}
+    </dl>
+  </section>;
 }
 
 export function Exchange(props: ExchangeProps) {
   return <Market key={JSON.stringify(props.request)} {...props}/>;
 }
 
-function Market({ state, request, busy, onSubmit, onBack, rent, capital }: ExchangeProps) {
+function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capital }: ExchangeProps) {
   const { mode, rows, player, cash, deficit } = exchangeMarket(state, request);
   const ownerName = (id: number) => id === request.player_id ? "You" : "Player " + id;
   const options = rows.filter(r => r.maximum > 0);
   const [selected, select] = useState(options[0]?.id);
   const [amount, setAmount] = useState<string | null>(null);
-  const selectedRow = options.find(r => r.id === selected) ?? options[0];
-  const row = selectedRow ?? rows[0];
+  // A trader can survey all districts, even those where they hold no shares.
+  const row = rows.find(r => r.id === selected) ?? options[0] ?? rows[0];
+  const selectedRow = row?.maximum ? row : undefined;
   const id = row?.id ?? 0;
   const max = row?.maximum ?? 0, price = row?.price ?? 0;
   const editing = amount !== null && !!selectedRow;
   const quantity = Number(amount);
   const valid = editing && Number.isInteger(quantity) && quantity > 0 && quantity <= max;
   const buying = mode === "buy", forced = mode === "liquidate";
-  const title = !selectedRow ? (buying ? "No affordable shares" : "No holdings to sell")
-    : editing ? (buying ? "Buy" : "Sell") + " how many shares?"
-    : buying ? "Invest in which district?" : forced ? "Raise " + gold(deficit) + " in cash" : "Sell in which district?";
+  const title = !options.length ? (buying ? "No affordable shares" : "No holdings to sell")
+    : editing ? <><span>Up to {max} {max === 1 ? "share" : "shares"}.</span>
+      <span>{buying ? "Buy" : "Sell"} how many?</span></>
+    : buying ? "Invest in which district?" : "Sell in which district?";
   const shops = state.board.squares.filter(s => s.type === "SHOP" && s.property_district === id);
   const dialog = useRef<HTMLElement>(null);
   const sent = useRef(false);
@@ -168,12 +220,16 @@ function Market({ state, request, busy, onSubmit, onBack, rent, capital }: Excha
   const back = () => {
     if (busy || sent.current) return;
     if (editing) setAmount(null);
-    else if (forced) onBack?.();
+    else if (forced || (buying && onBack)) onBack?.();
     else { sent.current = true; onSubmit(null); }
   };
   const commit = () => {
     if (busy || sent.current) return;
-    if (!editing) return selectedRow ? open(selectedRow) : back();
+    if (!editing) {
+      if (selectedRow) open(selectedRow);
+      else if (!options.length) back();
+      return;
+    }
     if (!valid) return;
     sent.current = true;
     onSubmit(exchangeOrder(mode, id, quantity));
@@ -204,8 +260,8 @@ function Market({ state, request, busy, onSubmit, onBack, rent, capital }: Excha
         else commit();
       },
       choose: step => {
-        if (!selectedRow) return;
-        select(options[(options.indexOf(selectedRow) + step + options.length) % options.length].id);
+        if (!row || !options.length) return;
+        select(rows[(rows.indexOf(row) + step + rows.length) % rows.length].id);
       },
       adjust: n => setAmount(String(n))
     });
@@ -225,18 +281,29 @@ function Market({ state, request, busy, onSubmit, onBack, rent, capital }: Excha
       if (e.detail && e.target instanceof Element && e.target.closest("button")) dialog.current?.focus({preventScroll: true});
     }}
     ref={dialog} tabIndex={-1} aria-busy={!!busy} data-phase={editing ? "quantity" : "district"}
-    style={{ "--district": DISTRICT_COLORS[id] } as CSSProperties}>
+    style={{ "--district": DISTRICT_COLORS[id], "--trader": team[request.player_id] } as CSSProperties}>
     <div className="cx-layout">
-      <h2 id="cx-title">{title}</h2>
-      <dl className="cx-purse"><dt>Stock value</dt><dd>{gold(player ? stockValue(state, player) : 0)}</dd>
-        <dt>Ready cash</dt><dd>{gold(cash)}</dd></dl>
+      <h2 id="cx-title" aria-description={forced ? "Raise " + gold(deficit) + " in cash" : undefined}>{title}</h2>
+      <div className="cx-purse">
+        <Knight index={request.player_id}/>
+        <dl><dt>Stocks</dt><dd>{money(player ? stockValue(state, player) : 0)}</dd>
+          <dt>Ready cash</dt><dd data-deficit={cash < 0 || undefined}>{money(cash)}</dd></dl>
+      </div>
       {editing ? <ExchangeQuantity mode={mode} id={id} max={max} price={price} cash={cash} deficit={deficit}
+          pendingFluctuation={state.stock.stocks.find(s => s.district_id === id)?.pending_fluctuation}
           amount={amount} busy={busy} setAmount={setAmount}/> : <figure className="cx-locator">
         <LocatorMap state={state} district={id}/>
-        <figcaption>{districtLabel(id)}<strong>{gold(price)}</strong></figcaption>
+        {!selectedRow && <figcaption>{buying ? "Insufficient cash" : "No shares here"}</figcaption>}
       </figure>}
       <div className="cx-table" role="group" aria-label="District shares">
-        <div className="cx-row cx-head"><span>District</span><span>Price</span>
+        <div className="cx-row cx-head"><span aria-hidden="true"/><span title="Stock price">
+          <svg className="cx-bond" aria-label="Stock price" role="img" viewBox="0 0 42 28">
+            <path d="M1 1H41V27H1Z" fill="#f6e7bd" stroke="#0c182a" strokeWidth="1.5"/>
+            <path d="M4 4H38V24H4Z M6 6H36V22H6Z" stroke="#478469" strokeWidth="1.6" fill="none"/>
+            <circle cx="21" cy="14" r="8" fill="#ffd575" stroke="#8e5b2e"/>
+            <path d="M21 8 23 12 27 12.4 24 15.5 25 20 21 17.6 17 20 18 15.5 15 12.4 19 12Z" fill="#754722"/>
+          </svg>
+        </span>
           {state.players.map(p => <span key={p.player_id} title={ownerName(p.player_id)}
             style={{ "--banner": team[p.player_id] } as CSSProperties}><Knight index={p.player_id}/></span>)}
         </div>
@@ -244,7 +311,7 @@ function Market({ state, request, busy, onSubmit, onBack, rent, capital }: Excha
           aria-label={districtLabel(r.id) + ", " + gold(r.price) + " per share. " +
             state.players.map(p => ownerName(p.player_id) + ": " + (p.owned_stock[r.id] ?? 0)).join(", ")}
           style={{ "--stripe": DISTRICT_COLORS[r.id] } as CSSProperties}
-          data-max={r.maximum} aria-pressed={r.id === selectedRow?.id}
+          data-max={r.maximum} aria-pressed={r.id === id}
           disabled={busy || !r.maximum} onClick={() => open(r)}>
           <span>{districtLabel(r.id)}</span><b>{gold(r.price)}</b>
           {state.players.map(p => <span key={p.player_id}>{p.owned_stock[r.id] || "–"}</span>)}
@@ -252,18 +319,22 @@ function Market({ state, request, busy, onSubmit, onBack, rent, capital }: Excha
       </div>
       <div className="cx-shops" aria-label={districtLabel(id) + " shops"}>
         <div className="cx-labels"><span>Shop value</span><span>Shop price</span><span>Max. capital</span></div>
-        {shops.map(s => <div className="cx-estate" key={s.id} title={"Shop #" + s.id +
-          (s.property_owner == null ? " · Unowned" : " · " + ownerName(s.property_owner))}>
-          <ShopMark square={s}/>
-          <span>{gold(s.shop_current_value ?? s.shop_base_value)}</span>
-          <span>{closedShopTurns(s.statuses) != null ? "Closed" : gold(rent?.(state, s) ?? s.shop_base_rent)}</span>
-          <span>{s.property_owner == null ? "–" : gold(capital?.(state, s))}</span>
-        </div>)}
+        {shops.map(s => {
+          const shopPrice = rent?.(state, s) ?? s.shop_base_rent ?? 0;
+          const rank = rankOf(baseRent?.(state, s) ?? shopPrice);
+          const owner = s.property_owner == null ? "Unowned" : ownerName(s.property_owner);
+          return <div className="cx-estate" key={s.id} style={{borderColor:s.property_owner == null ? undefined : team[s.property_owner]}} title={`Shop #${s.id} · Level ${rank} · ${owner}`}>
+            <ShopMark owner={s.property_owner} rank={rank}/>
+            <span>{money(s.shop_current_value ?? s.shop_base_value ?? 0)}</span>
+            <span>{closedShopTurns(s.statuses) != null ? "Closed" : money(shopPrice)}</span>
+            <span>{s.property_owner == null || !capital ? "–" : money(capital(state, s))}</span>
+          </div>;
+        })}
       </div>
       <div className="cx-controls">
         <small>{editing ? "A / D  Adjust   ·   W  Max   ·   S  Min" : "W / S  District"}</small>
         {(editing || !forced || onBack) && <button type="button" disabled={busy} onClick={back}>
-          <kbd>Esc</kbd>{editing || forced ? "Back" : "Skip"}</button>}
+          <kbd>Esc</kbd>{editing || forced || (buying && onBack) ? "Back" : "Skip"}</button>}
         {selectedRow && <button type="button" className="cx-confirm" disabled={busy || (editing && !valid)} onClick={commit}>
           <kbd>Space</kbd>{editing ? buying ? "Buy" : "Sell" : "Choose"}</button>}
       </div>

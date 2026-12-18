@@ -20,7 +20,7 @@ const hooks = registerHooks({
     return next(url, context);
   },
 });
-const { noticeBatch } = await import("../src/trodain/CourtNotice.tsx").finally(() => hooks.deregister());
+const { noticeBatch, noticeExpired } = await import("../src/trodain/CourtNotice.tsx").finally(() => hooks.deregister());
 
 test("Boon and Take a Break keep the correct player even when the turn has already advanced", () => {
   const logs = ["--- Player 2's turn ---", "Landed on square 15 (BOON)", "Player 2 gains 20% commission for 4 turns.",
@@ -72,6 +72,49 @@ test("growth replaces only its own sale log, with old-server buyout notices pres
       noticeBatch([], [...others, sale], 3).notices,
     );
   }
+});
+
+test("a stock receipt replaces exactly one matching trade notice, preserving legacy logs", () => {
+  for (const [side, verb, opposite] of [["buy", "bought", "sold"], ["sell", "sold", "bought"]]) {
+    const receipt = { player_id: 1, side, district_id: 2, quantity: 10 };
+    const trade = `Player 1 ${verb} 10 stock in district 2.`;
+    const other = [
+      `Player 0 ${verb} 10 stock in district 2.`, `Player 1 ${verb} 10 stock in district 1.`,
+      `Player 1 ${verb} 1 stock in district 2.`, `Player 1 ${opposite} 10 stock in district 2.`,
+    ];
+    assert.deepEqual(noticeBatch([], [trade], 1, receipt).notices, []);
+    assert.deepEqual(noticeBatch([], [trade], 1).notices, [{ title: "District C", text: `Player 1 ${verb} 10 shares` }]);
+    assert.deepEqual(noticeBatch([], [...other, trade, trade], 1, receipt), noticeBatch([], [...other, trade], 1));
+  }
+});
+
+test("the investment receipt replaces its log with or without a later district quote", () => {
+  const shown = { player_id: 2, square_id: 1, amount: 60 };
+  const line = "Player 2 invested 60G in square 1!";
+  for (const log of [line, line + " District 0 stock: 12 -> 13"]) {
+    assert.deepEqual(noticeBatch([], [log], 2, shown).notices, []);
+    assert.equal(noticeBatch([], [log], 2).notices[0].title, "Investment");
+    for (const other of [{ player_id: 1 }, { square_id: 2 }, { amount: 61 }])
+      assert.equal(noticeBatch([], [log], 2, { ...shown, ...other }).notices[0].title, "Investment");
+  }
+});
+
+test("a hidden shortfall expires on settlement, even when the next player also owes money", () => {
+  const { notices: [debt, sale] } = noticeBatch([], [
+    "Player 0 has negative cash! Must sell assets.",
+    "Player 0 sold 10 stock in district 1.",
+    "--- Player 1's turn ---",
+  ], 1);
+  const players = (ready_cash: number, bankrupt = false) => [
+    { player_id: 1, ready_cash: -10, bankrupt: false },
+    { player_id: 0, ready_cash, bankrupt },
+  ];
+  assert.equal(debt.title, "Cash shortfall");
+  assert.equal(noticeExpired(debt, players(-1)), false, "a partial sale still leaves a deficit");
+  assert.equal(noticeExpired(debt, players(0)), true);
+  assert.equal(noticeExpired(debt, players(1)), true);
+  assert.equal(noticeExpired(debt, players(-1, true)), true);
+  assert.equal(noticeExpired(sale, players(1)), false, "ordinary sale notices remain available on older servers");
 });
 
 test("movement, dedicated presentations and diagnostic messages stay out of notices", () => {

@@ -9,6 +9,7 @@ from road_to_riches.engine.game_loop import GameConfig, GameLoop, PlayerInput
 from road_to_riches.events.game_events import (
     BuyShopEvent,
     ForcedBuyoutEvent,
+    InvestInShopEvent,
     PresentationBarrierEvent,
 )
 from road_to_riches.events.turn_events import InitBuyShopEvent
@@ -69,6 +70,86 @@ def test_first_shop_shows_single_shop_rent_even_without_increase():
         "stop_ms": 850,
         "shops": [_stop(10, 38, 38, 105, 105)],
     }
+
+
+@pytest.mark.parametrize("investor", [0, 2])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_investment_before_market_receipt(monkeypatch, investor, enabled):
+    monkeypatch.setenv(FLAG, "1" if enabled else "0")
+    server = GameServer(GameConfig(board_path=BOARD), num_humans=1, num_ai=3)
+    server._loop = Mock()
+    session = server._default_session
+    assert session is not None
+    server._prepare_session(session)
+    adapter = session.player_input
+    assert adapter is not None
+    socket = object()
+    adapter.set_client_for_player(investor, socket)
+    timeline = []
+    if adapter.ai_pacing:
+        monkeypatch.setattr(adapter.ai_pacing, "wait", timeline.append)
+
+    def capture(msg):
+        if msg["msg"] == "presentation_request":
+            timeline.append(msg["type"])
+            assert msg["player_id"] == investor
+            if msg["type"] == "shop_investment":
+                assert msg["data"] == {
+                    "player_id": investor,
+                    "square_id": 1,
+                    "amount": 60,
+                    "old_value": 190,
+                    "new_value": 250,
+                    "old_price": 33,
+                    "new_price": 53,
+                    "old_max_capital": 95,
+                    "new_max_capital": 35,
+                    "intro_ms": 2000,
+                    "stop_ms": 2000,
+                }
+            else:
+                assert msg["data"]["cause_event"] == "InvestInShopEvent"
+                assert msg["data"]["old_price"] == 12
+                assert msg["data"]["new_price"] == 13
+            adapter.receive_presentation_ack(msg["request_id"], socket, investor)
+        elif msg["msg"] == "presentation_resolved":
+            timeline.append("resolved")
+
+    def run_investment(loop):
+        _own(loop, investor, 1)
+        loop._execute_event(InvestInShopEvent(player_id=investor, square_id=1, amount=60))
+
+    monkeypatch.setattr(adapter, "_broadcast", capture)
+    monkeypatch.setattr(GameLoop, "run", run_investment)
+    server._run_game(session)
+    expected = []
+    if enabled:
+        expected.append("shop_investment")
+        if investor:
+            expected.append(4.0)
+        expected.append("resolved")
+    expected.append("stock_price_changed")
+    if enabled and investor:
+        expected.append(session.ai_presentation_delay)
+    expected.append("resolved")
+    assert timeline == expected
+
+
+def test_investment_reports_real_amount_and_rent_even_without_market_change():
+    game = _loop()
+    _own(game, 0, 1)
+    game.state.players[0].ready_cash = 1
+    game.state.board.squares[1].statuses.append(SquareStatus("discount", 25))
+    game._execute_event(InvestInShopEvent(player_id=0, square_id=1, amount=50))
+    # No remaining funds means a second attempt cannot generate another receipt.
+    game._execute_event(InvestInShopEvent(player_id=0, square_id=1, amount=50))
+    game.input.present.assert_called_once()
+    request = game.input.present.call_args.args[1]
+    assert request.presentation_type == "shop_investment"
+    assert request.data["amount"] == 1
+    assert request.data["new_value"] == 191
+    assert request.data["new_max_capital"] == 94
+    assert request.data["old_price"] == request.data["new_price"] == 24
 
 
 def test_ai_purchase_orders_other_shops_and_accounts_for_statuses():

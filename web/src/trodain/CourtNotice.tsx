@@ -1,10 +1,13 @@
 import { gameClock } from "./gameClock";
 import { useEffect, useRef, useState } from "react";
 import { districtLabel } from "../stockOverlay";
+import type { PlayerState } from "../protocol";
 import type { GameClientState } from "../useGameClient";
 import "./notice.css";
 
-interface Notice { title: string; text: string }
+interface Notice { title: string; text: string; debtorId?: number }
+const stockTrade = /^Player (\d+) (bought|sold) (\d+) stock in district (\d+)/;
+const investment = /^Player (\d+) invested (\d+)G in square (\d+)/;
 
 // Only translate known outcomes. Status logs, diagnostics and the events with
 // dedicated presentations never appear as raw console text in the courtyard.
@@ -17,9 +20,9 @@ function describe(line: string, actor: number): Notice | null {
   if (m) return { title: "Boon ended", text: `Player ${m[1]} no longer earns commission` };
   m = line.match(/^Player (\d+) bought shop at square (\d+)/);
   if (m) return { title: "Shop purchased", text: `Player ${m[1]} bought shop #${m[2]}` };
-  m = line.match(/^Player (\d+) invested (\d+)G in square (\d+)/);
+  m = line.match(investment);
   if (m) return { title: "Investment", text: `Player ${m[1]} invested ${m[2]}G in shop #${m[3]}` };
-  m = line.match(/^Player (\d+) (bought|sold) (\d+) stock in district (\d+)/);
+  m = line.match(stockTrade);
   if (m) return { title: districtLabel(Number(m[4])), text: `Player ${m[1]} ${m[2]} ${m[3]} ${m[3] === "1" ? "share" : "shares"}` };
   m = line.match(/^Player (\d+) forced buyout of square (\d+)/);
   if (m) return { title: "Buyout", text: `Player ${m[1]} took over shop #${m[2]}` };
@@ -37,7 +40,7 @@ function describe(line: string, actor: number): Notice | null {
   m = line.match(/^(Offer|Trade|Deal) rejected\./);
   if (m) return { title: m[1] + " declined", text: "No shops changed hands" };
   m = line.match(/^Player (\d+) has negative cash!/);
-  if (m) return { title: "Cash shortfall", text: `Player ${m[1]} must sell assets` };
+  if (m) return { title: "Cash shortfall", text: `Player ${m[1]} must sell assets`, debtorId: Number(m[1]) };
   m = line.match(/^Player (\d+) completed a line! Bonus: (\d+)G/);
   if (m) return { title: "Venture bonus", text: `Player ${m[1]} earned ${m[2]}G for completing a line` };
   m = line.match(/^Rolled (\d+) — received (\d+)G!/);
@@ -47,9 +50,20 @@ function describe(line: string, actor: number): Notice | null {
   return null;
 }
 
+function matchesReceipt(line: string, data: Record<string, unknown>) {
+  const trade = line.match(stockTrade);
+  if (trade) return Number(trade[1]) === data.player_id && Number(trade[3]) === data.quantity &&
+    Number(trade[4]) === data.district_id && (trade[2] === "sold" ? "sell" : "buy") === data.side;
+  const invest = line.match(investment);
+  if (invest) return Number(invest[1]) === data.player_id && Number(invest[2]) === data.amount &&
+    Number(invest[3]) === data.square_id;
+  const sale = line.match(/^Player (\d+) (?:bought shop at|forced buyout of) square (\d+)!/);
+  return sale && Number(sale[1]) === data.buyer_id && Number(sale[2]) === data.square_id;
+}
+
 // The server can retract a move. The client also trims the oldest messages
 // once the log fills, so array length alone cannot identify a new event.
-export function noticeBatch(previous: string[], logs: string[], actor: number, purchase?: Record<string, unknown>) {
+export function noticeBatch(previous: string[], logs: string[], actor: number, presented?: Record<string, unknown>) {
   let overlap = Math.min(previous.length, logs.length);
   while (overlap && (logs[0] !== previous[previous.length - overlap] ||
     !logs.slice(0, overlap).every((s, i) => previous[previous.length - overlap + i] === s))) overlap--;
@@ -67,12 +81,9 @@ export function noticeBatch(previous: string[], logs: string[], actor: number, p
       if (i < overlap) continue;
       const reopened: string[] = [];
       for (const line of logs[i].split("\n")) {
-        if (purchase) {
-          const sale = line.match(/^Player (\d+) (?:bought shop at|forced buyout of) square (\d+)!/);
-          if (sale && Number(sale[1]) === purchase.buyer_id && Number(sale[2]) === purchase.square_id) {
-            purchase = undefined;
-            continue;
-          }
+        if (presented && matchesReceipt(line, presented)) {
+          presented = undefined;
+          continue;
         }
         const id = line.match(/^Square (\d+)'s closed status expired/);
         if (id) reopened.push("#" + id[1]);
@@ -87,16 +98,25 @@ export function noticeBatch(previous: string[], logs: string[], actor: number, p
   return { notices, retracted };
 }
 
+// Liquidation and its receipts can outlast a hidden notice. Recheck the
+// debtor, not the player whose turn happens to be active when the HUD returns.
+export function noticeExpired(notice: Notice, players: Pick<PlayerState, "player_id" | "ready_cash" | "bankrupt">[]) {
+  if (notice.debtorId === undefined) return false;
+  const debtor = players.find(player => player.player_id === notice.debtorId);
+  return !!debtor && (debtor.bankrupt || debtor.ready_cash >= 0);
+}
+
 export function CourtNotice({ client }: { client: GameClientState }) {
   const { logs, gameId, gameState, presentations, pendingRequest, gameOverWinner } = client;
   const previous = useRef({ logs, gameId });
-  // The engine logs the sale after the presentation is acknowledged. Hold
-  // its identity across the resolution message, then consume it once.
+  // Logs follow all related presentations, including the district quote
+  // after an investment. Hold the receipt across resolutions until then.
   const presented = useRef<Record<string, unknown> | undefined>(undefined);
   const active = presentations[0];
   const sequence = useRef(0);
   const [queue, setQueue] = useState<(Notice & { id: number })[]>([]);
   const current = queue[0];
+  const expired = current && noticeExpired(current, gameState?.players ?? []);
   const actor = gameState?.players[gameState.current_player_index]?.player_id;
   const hidden = presentations.length > 0 || gameOverWinner !== undefined || actor == null ||
     !!pendingRequest && !["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(pendingRequest.type);
@@ -108,22 +128,28 @@ export function CourtNotice({ client }: { client: GameClientState }) {
       setQueue([]);
       return;
     }
-    if (active?.type === "shop_purchase") presented.current = active.data;
+    // The log for the last receipt can arrive together with the next offer.
+    const completed = presented.current;
+    if (active?.type === "shop_purchase" || active?.type === "stock_trade" || active?.type === "shop_investment")
+      presented.current = active.data;
+    else if (before.logs !== logs) presented.current = undefined;
     if (before.logs === logs) return;
-    const { notices, retracted } = noticeBatch(before.logs, logs, actor, presented.current);
-    if (active?.type !== "shop_purchase") presented.current = undefined;
+    const { notices, retracted } = noticeBatch(before.logs, logs, actor, completed);
     if (!retracted && !notices.length) return;
     const batch = notices.map(item => ({ ...item, id: ++sequence.current }));
     setQueue(q => [...(retracted ? [] : q), ...batch].slice(-3));
   }, [logs, actor, gameId, gameOverWinner, active]);
 
   useEffect(() => {
-    if (!current || hidden) return;
-    const timer = gameClock.setTimeout(() => setQueue(q => q.slice(1)), 2400);
+    if (!current) return;
+    const dismiss = () => setQueue(q => q.filter(item => item.id !== current.id));
+    if (expired) return dismiss();
+    if (hidden) return;
+    const timer = gameClock.setTimeout(dismiss, 2400);
     return () => gameClock.clearTimeout(timer);
-  }, [current, hidden]);
+  }, [current, expired, hidden]);
 
-  if (!current || hidden) return null;
+  if (!current || hidden || expired) return null;
   return <output className="court-notice" key={current.id} aria-live="polite">
     <strong>{current.title}</strong>{current.text}
   </output>;

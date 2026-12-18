@@ -1,11 +1,12 @@
 import { gameClock } from "./gameClock";
 import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
+import { SUIT_COLORS } from "../boardColors";
 import { getPathKeyActions, getWasdResponseMap } from "../controls";
 import { formatGold, netWorth, readableType, stockValue } from "../format";
 import { commissionStatusIndicators } from "../playerStatusPresentation";
 import type { GameState, InputRequest, SquareInfo } from "../protocol";
+import { Investment, type useInvestment } from "./Investment";
 import { Exchange } from "./Exchange";
 import { districtLabel } from "../stockOverlay";
 import { STANDARD_SUITS } from "../suitCollectionPresentation";
@@ -21,6 +22,9 @@ export interface TrodainHudProps {
   state: GameState;
   playerId: number | null;
   buyerId?: number;
+  investment?: ReturnType<typeof useInvestment>;
+  stockOffer?: ReturnType<typeof useStockOffer>;
+  draw?: (canvas: HTMLCanvasElement, square: number) => void;
   request: InputRequest | null;
   onSubmit: (value: unknown) => void;
   busy?: boolean;
@@ -37,6 +41,7 @@ export interface TrodainHudProps {
   children?: ReactNode;
   colors?: readonly string[];
   rent?: (state:GameState, square:SquareInfo)=>number;
+  baseRent?: (state:GameState, square:SquareInfo)=>number;
   capital?: (state:GameState, square:SquareInfo)=>number;
   onBack?: () => void;
 }
@@ -187,7 +192,7 @@ function Balances({ cash, worth, buyer = false }: { cash: number; worth: number;
       className={`th-delta ${change.amount > 0 ? "th-gain" : "th-loss"}`}>
       {change.amount > 0 ? "+" : "−"}{formatGold(Math.abs(change.amount))}
     </span>}
-    <div className="th-value"><span>{buyer ? "Ready cash" : "Cash"}</span><b key={cash}>{formatGold(shown.cash)}</b></div>
+    <div className="th-value"><span>{buyer ? "Ready cash" : "Cash"}</span><b key={cash} data-deficit={shown.cash < 0 || undefined}>{formatGold(shown.cash)}</b></div>
     <div className="th-value"><span>{buyer ? "Net worth" : "Worth"}</span><b key={worth}>{formatGold(shown.worth)}</b></div>
   </>;
 }
@@ -366,52 +371,6 @@ function PreRoll({ onStart, onSubmit, busy, state, request, overview, onOverview
   </div>;
 }
 
-function Investment({ request, state, onSubmit, busy }: DecisionProps) {
-  const { data } = request;
-  const cash = Number(data.cash);
-  const offers = ((data.investable ?? []) as {square_id:number; max_capital:number}[]).map(s => ({
-    id: s.square_id, square: state.board.squares[s.square_id],
-    max: Math.max(0, Math.min(s.max_capital, Number(data.spendable_cash ?? cash))),
-  }));
-  const [selected, setSelected] = useState(offers.find(o => o.max > 0)?.id);
-  const [quantity, setQuantity] = useState("1");
-  const offer = offers.find(o => o.id === selected);
-  const amount = Number(quantity);
-  const valid = offer && amount > 0 && Number.isInteger(amount) && amount <= offer.max;
-  const submit = () => { if (!busy && valid) onSubmit([offer.id, amount]); };
-  const value = offer?.square?.shop_current_value;
-  return <>
-    <h2>Invest in a shop</h2>
-    <div className="th-offers">
-      {offers.map(o => <button type="button" key={o.id} disabled={busy || o.max <= 0} aria-pressed={o.id === selected}
-        onClick={() => { setSelected(o.id); setQuantity("1"); }}>
-        <i style={{ background: DISTRICT_BORDER_COLORS[o.square?.property_district ?? 0] }} />
-        Shop #{o.id}<b>Max {formatGold(o.max)}</b>
-      </button>)}
-    </div>
-    {!offer && <p role="status">No investment available</p>}
-    {offer && <>
-      {value != null && <p>Shop value　{formatGold(value)} → {formatGold(value + (valid ? amount : 0))}</p>}
-      <div className="th-quantity">
-        <label>Amount
-          <input type="number" min={1} max={offer.max} step={1} value={quantity} aria-invalid={!valid}
-            onKeyDown={event => {
-              if (event.key === "Enter" && !event.repeat) { event.preventDefault(); submit(); }
-            }} onChange={event => setQuantity(event.target.value)} disabled={busy} />
-        </label>
-        <button type="button" onClick={() => setQuantity(String(offer.max))} disabled={busy}>Max {formatGold(offer.max)}</button>
-      </div>
-      <p role="status">{!valid ? "Enter a whole number from 1 to " + formatGold(offer.max) :
-        amount > cash ? "Sell stock to cover " + formatGold(amount - cash) :
-        "Cash　" + formatGold(cash) + " → " + formatGold(cash - amount)}</p>
-      <button type="button" className="th-gold" disabled={busy || !valid} onClick={submit}>
-        Invest{valid && " " + formatGold(amount)}
-      </button>
-    </>}
-    <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(null)}>Skip</button>
-  </>;
-}
-
 const arrows: Record<string, string> = { arrowup: "w", arrowdown: "s", arrowleft: "a", arrowright: "d" };
 function Venture({ request, onSubmit, colors = team, busy }: DecisionProps) {
   const grid = useRef<HTMLDivElement>(null);
@@ -483,7 +442,6 @@ function Decision(props: DecisionProps) {
   const square = state.board.squares[Number(data.square_id)];
   const district = square?.property_district;
   if (type === "CHOOSE_VENTURE_CELL") return <Venture {...props} />;
-  if (type === "INVEST") return <Investment {...props} />;
   if (type === "CHOOSE_PATH") return <output className="th-route-description">
     Move with WASD. {Number(data.remaining)} {data.remaining === 1 ? "step" : "steps"} left.
     {getPathKeyActions(request).map(({ key, value, squareId, squareType }) =>
@@ -508,13 +466,39 @@ export function isExchangeRequest(request: InputRequest | null) {
   return request?.type === "BUY_STOCK" || request?.type === "SELL_STOCK" || request?.type === "LIQUIDATION";
 }
 
+// Yes opens the broker locally. Only a decline or a completed order answers
+// the server. A replacement request, even for the same bank, starts afresh.
+export function useStockOffer(request: InputRequest | null) {
+  const [accepted, setAccepted] = useState<InputRequest | null>(null);
+  useEffect(() => {
+    if (accepted && accepted !== request) setAccepted(null);
+  }, [request, accepted]);
+  return {
+    asking: request?.type === "BUY_STOCK" && accepted !== request,
+    open: () => setAccepted(request),
+    back: () => setAccepted(null),
+  };
+}
+
+function StockOffer({ stockOffer, busy, onSubmit }: TrodainHudProps) {
+  return <section className="iv-ask th-stock-ask">
+    <h2 className="iv-question">Buy stocks?</h2>
+    <div className="th-panel th-choice">
+      <button type="button" className="th-gold" data-menu-first disabled={busy} onClick={stockOffer?.open}>Yes</button>
+      <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(null)}>No</button>
+    </div>
+  </section>;
+}
+
 export function TrodainHud(props: TrodainHudProps) {
   const { request, state, turn, onStart, status, children, busy, casting = false } = props;
   useShortcuts(props);
   const trading = isExchangeRequest(request);
-  const buyerId = props.buyerId ?? (request?.type === "BUY_SHOP" || request?.type === "FORCED_BUYOUT"
+  const asking = request?.type === "BUY_STOCK" && props.stockOffer?.asking;
+  const investing = request?.type === "INVEST";
+  const buyerId = props.buyerId ?? (investing || request?.type === "BUY_SHOP" || request?.type === "FORCED_BUYOUT"
     ? request.player_id : undefined);
-  const mapFits = !request || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);
+  const mapFits = !request || asking || investing || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);
   return <div className="th-hud" data-view={onStart ? "preview" : "match"} data-casting={casting} data-overview={props.overview}
     data-request={request?.type}>
     <Paint/>
@@ -529,13 +513,17 @@ export function TrodainHud(props: TrodainHudProps) {
     </header>
     <PlayerRoster key={onStart ? "preview" : "match"} state={state} playerId={props.playerId}
       buyerId={onStart ? undefined : buyerId} colors={props.colors}/>
-    <Tools {...props}/>
+    {!investing && <Tools {...props}/>}
     {!onStart && mapFits && <Locator {...props}/>}
     {status && <output className="th-status" key={status}>{status}</output>}
     {!casting && request?.type === "CHOOSE_VENTURE_CELL" &&
       <h2 className="th-venture-title">Pick a venture card</h2>}
     <div className="th-slot" data-prompt={request?.type} aria-busy={busy}>
-      {!casting && (trading && request ? <Exchange {...props} request={request} /> : children || (onStart || request?.type === "PRE_ROLL" ? <PreRoll {...props} /> : request &&
+      {!casting && (investing ? <Investment {...props} request={request}/>
+        : asking ? <StockOffer {...props}/>
+        : trading && request ? <Exchange {...props} request={request}
+            onBack={request.type === "BUY_STOCK" ? props.stockOffer?.back : props.onBack}/>
+        : children || (onStart || request?.type === "PRE_ROLL" ? <PreRoll {...props} /> : request &&
         <div className={request.type==="CHOOSE_PATH"?"th-route-info":"th-panel th-choice"} key={request.type + JSON.stringify(request.data)}>
           <Decision {...props} request={request} />
         </div>))}

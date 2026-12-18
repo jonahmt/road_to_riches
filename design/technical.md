@@ -154,6 +154,22 @@ has no intro and uses 850 ms. The buying AI acknowledges after
 `intro_ms + len(shops) * stop_ms`. The human viewer sends no acknowledgment.
 Other sessions retain their existing event order and pacing.
 
+The same Trodain flag enables two receipts after successful mutations and
+before the associated price presentations. Neither changes an input payload.
+
+- `stock_trade` carries `player_id`, `district_id`, `side`, actual filled
+  `quantity`, `unit_price`, `total`, `shares_after` and `cash_after`. Human
+  traders acknowledge the receipt explicitly. AI traders use the usual
+  presentation delay. A partial liquidation can lead to another liquidation
+  request. Hide the previous menu while its response is pending.
+- `shop_investment` carries `player_id`, `square_id`, actual invested `amount`
+  and before/after pairs for `value`, `price` (rent) and `max_capital`.
+  The server reconstructs the old value using the applied amount and
+  computes both rents with the same status modifiers. The client shows the
+  value change for `intro_ms` and rent and remaining capital for `stop_ms`
+  (2,000 game milliseconds each). The local human client acknowledges
+  automatically after both messages. AI timing uses their sum on the server.
+
 The event pipeline snapshots current stock prices immediately around every
 event execution and records only authoritative before/after changes on that
 event. Pending buy/sell fluctuation is deliberately excluded because it is not

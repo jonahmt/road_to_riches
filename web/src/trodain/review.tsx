@@ -47,6 +47,14 @@ function clientFor(id: string) {
   if (id === "INVEST") player.position = 22;
   if (id === "CHOOSE_VENTURE_CELL" || id === "venture_card_revealed") player.position = 9;
   const event = snapshot.presentations?.[0];
+  if (event?.type === "stock_trade") {
+    player.ready_cash = Number(event.data.cash_after);
+    player.owned_stock[String(event.data.district_id)] = Number(event.data.shares_after);
+  }
+  if (event?.type === "shop_investment") {
+    gameState.board.squares[Number(event.data.square_id)].shop_current_value = Number(event.data.new_value);
+    player.ready_cash -= Number(event.data.amount);
+  }
   if (event?.type === "promotion_completed") {
     player.position = 0;
     player.level = Number(event.data.next_level);
@@ -119,6 +127,10 @@ function Gallery() {
 }
 
 async function mount() {
+  if (new URLSearchParams(location.search).has("audit")) {
+    const { auditGallery } = await import("./auditGallery");
+    return auditGallery(ids);
+  }
   const root = createRoot(document.getElementById("root")!);
   const listeners = new AbortController();
   import.meta.hot?.dispose(() => {

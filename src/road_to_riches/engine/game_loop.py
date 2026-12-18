@@ -543,6 +543,17 @@ class GameLoop:
             # Leaf mutation events are otherwise handled by log_message().
             case BuyShopEvent() | ForcedBuyoutEvent() if self._shop_purchase_presentations:
                 self._present_shop_purchase(event.square_id)
+            case BuyStockEvent() | SellStockEvent() if self._shop_purchase_presentations:
+                self._present_stock_trade(event)
+            case InvestInShopEvent() if self._shop_purchase_presentations:
+                if investment := event.presentation_data(self.state):
+                    self._execute_event(
+                        PresentationBarrierEvent(
+                            player_id=event.player_id,
+                            presentation_type="shop_investment",
+                            data={**investment, "intro_ms": 2000, "stop_ms": 2000},
+                        )
+                    )
             case CollectSuitEvent() if event.get_result():
                 player = self.state.get_player(event.player_id)
                 # Refresh the HUD before the transient collection effect starts,
@@ -578,13 +589,37 @@ class GameLoop:
                 self.winner = event.player_id
             case _:
                 pass
-        # All other leaf events (InvestInShopEvent, etc.) are
+        # All other leaf events are
         # handled by the generic log_message() call in the main loop.
         # Silent leaf events (RotateSuitEvent,
         # TransferPropertyEvent, TransferCashEvent, ScriptEvent,
         # CloseShopsEvent, GainCommissionEvent, etc.) return None
         # from log_message() and produce no output.
         self._present_stock_price_changes(event)
+
+    def _present_stock_trade(self, event: BuyStockEvent | SellStockEvent) -> None:
+        """Confirm a filled order at its execution price, before turn-end settlement."""
+        quantity = event.quantity if isinstance(event, BuyStockEvent) else event.get_result()
+        if quantity <= 0:
+            return
+        player = self.state.get_player(event.player_id)
+        price = self.state.stock.get_price(event.district_id).current_price
+        self._execute_event(
+            PresentationBarrierEvent(
+                player_id=event.player_id,
+                presentation_type="stock_trade",
+                data={
+                    "player_id": event.player_id,
+                    "district_id": event.district_id,
+                    "side": "buy" if isinstance(event, BuyStockEvent) else "sell",
+                    "quantity": quantity,
+                    "unit_price": price,
+                    "total": quantity * price,
+                    "shares_after": player.owned_stock.get(event.district_id, 0),
+                    "cash_after": player.ready_cash,
+                },
+            )
+        )
 
     def _present_shop_purchase(self, square_id: int) -> None:
         """Visit holdings gaining rent or investment room, returning to the new shop."""

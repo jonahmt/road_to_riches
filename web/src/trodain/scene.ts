@@ -13,6 +13,8 @@ import {
 export interface Frame {
   shot: Shot;
   growth?: PurchaseVisit;
+  investment?: "select" | "amount";
+  investmentResult?: { id:string; squareId:number; oldPrice:number; newPrice:number; oldValue?:number };
   winner: number | null | undefined;
   state: GameState;
   rent: (state:GameState,square:SquareInfo)=>number;
@@ -26,6 +28,8 @@ export interface Frame {
   pick: (id:number,confirm:boolean)=>void;
   step: ()=>void;
 }
+
+const investmentReveal={step:0,revealMs:500,pulseMs:850};
 
 type Pawn = {
   group:T.Group; figure:T.Group; ring:T.Mesh<T.RingGeometry,T.MeshBasicMaterial>;
@@ -85,6 +89,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   }
   const pointer=anchor("court-pointer");
   pointer.hidden=true;
+  const brackets=anchor("court-brackets");
+  brackets.hidden=true;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame=initial,assets:Assets|undefined,disposed=false,raf=0,last=0,lastWall=0;
   let animateCourt: ReturnType<typeof addAmbience> | undefined;
@@ -136,12 +142,16 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
         tiles.set(sq.id,tile);
         scene.add(tile.group);
       } else if(heldDistrict!==null&&sq.property_district===heldDistrict)continue;
-      const staged=prices?.get(sq.id);
+      const result=frame.investmentResult;
+      const staged=result?.squareId===sq.id && revealed<0 ? {
+        rankRent:result.oldValue == null ? result.oldPrice : frame.rent(state,{...sq,shop_current_value:result.oldValue}),
+        price:result.oldPrice,
+      } : prices?.get(sq.id);
       const rent=staged?.rankRent??frame.rent(state,sq);
       if(updateTile(tile,assets,sq,rent,animate&&!staged,staged?.price))renderer.shadowMap.needsUpdate=true;
     }
     angleForGrowth=SHOTS.growth.elevation;
-    const focus=growth&&frame.selected!==null&&tiles.get(frame.selected);
+    const focus=(growth||frame.investmentResult)&&frame.selected!==null&&tiles.get(frame.selected);
     if(focus)for(const tile of tiles.values()) {
       const pos=tile.group.position, target=focus.group.position;
       if(obscuresRent(target,pos,tile.model))angleForGrowth=77;
@@ -159,15 +169,16 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       district=next.focusDistrict===null?null:districtFrame(state.board.squares.filter(sq=>
         sq.type==="SHOP"&&sq.property_district===next.focusDistrict));
     }
-    const visitChanged=next.growth?.id!==prev.growth?.id||next.growth?.step!==prev.growth?.step||!tiles.size;
+    const visitChanged=next.growth?.id!==prev.growth?.id||next.growth?.step!==prev.growth?.step||
+      next.investmentResult?.id!==prev.investmentResult?.id||!tiles.size;
     if(visitChanged) {
       flash.hidden=true;
       heldDistrict=null;
       growthStart=gameClock.now();
       departure.copy(center);
-      if(next.growth){
+      if(next.growth||next.investmentResult){
         manual=overview=false;zoom=1;drag=null;hover.clear();
-        revealed=next.growth.step-(next.growth.revealMs>0?1:0);
+        revealed=next.growth?next.growth.step-(next.growth.revealMs>0?1:0):-1;
       }
     }else if(!next.growth&&state!==prev.state&&!next.demo&&!prev.demo) {
       const district=transferredDistrict(prev.state,state);
@@ -175,6 +186,9 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     }
     const active=state.players[state.current_player_index];
     if(next.selecting&&!prev.selecting){manual=false;zoom=1}
+    if(next.investment&&(prev.selected!==next.selected||next.investment!==prev.investment)) {
+      manual=overview=false;drag=null;zoom=1;hover.clear();
+    }
     if(next.shot==="dice"&&prev.shot!=="dice"&&!overview){manual=false;zoom=1}
     if(next.demo!==prev.demo) {
       manual=false; focus=!next.demo; overview=false;zoom=1;
@@ -260,12 +274,12 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   let tap:{id:number;time:number}|null=null;
   let drag:{x:number;y:number;start:T.Vector3;id:number}|null=null;
   canvas.addEventListener("pointerdown",e=>{
-    if(e.button!==0||frame.growth)return;
+    if(e.button!==0||frame.growth||frame.investmentResult||frame.investment==="amount")return;
     drag={x:e.clientX,y:e.clientY,start:center.clone(),id:e.pointerId};
     canvas.setPointerCapture(e.pointerId);
   },controls);
   canvas.addEventListener("pointermove",e=>{
-    if(frame.growth)return;
+    if(frame.growth||frame.investmentResult||frame.investment==="amount")return;
     if(drag) {
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(dx*dx+dy*dy<20)return;
@@ -288,7 +302,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   },controls);
   canvas.addEventListener("pointercancel",()=>{drag=null},controls);
   function magnify(factor:number) {
-    if(frame.growth)return;
+    if(frame.growth||frame.investmentResult||frame.investment==="amount")return;
     hover.clear();
     zoom=clamp(zoom*factor,.72,3.1);
   }
@@ -309,7 +323,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     lastWall=wallTime;
     if(!reduced.matches)animateCourt?.(t);
     const cursor=frame.shot==="cursor"||frame.shot==="growth";
-    const visit=frame.growth;
+    const visit=frame.growth??(frame.investmentResult?investmentReveal:null);
     const elapsed=now-growthStart;
     const pulseTime=visit?elapsed-visit.revealMs:-1;
     if(heldDistrict!==null&&now>=holdUntil){
@@ -455,10 +469,17 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       place(flash,pos.x,pos.y+.7,pos.z);
     }else if(!flash.hidden)flash.hidden=true;
     const singled=frame.shot==="cursor"&&frame.selected!==null?tiles.get(frame.selected):null;
-    if(pointer.hidden===Boolean(singled))pointer.hidden=!singled;
+    pointer.hidden=!singled||!!frame.investment;
+    brackets.hidden=!singled||frame.investment!=="select";
     if(singled){
       const pos=singled.group.position;
-      place(pointer,pos.x,pos.y+2.9,pos.z-.85);
+      if(!brackets.hidden){
+        const size=4.25*h/vertical;
+        brackets.style.width=size+"px";
+        brackets.style.height=size*Math.sin(angle)+"px";
+        brackets.style.color=ownerColors[player.player_id];
+        place(brackets,pos.x,pos.y+.3,pos.z);
+      }else if(!pointer.hidden)place(pointer,pos.x,pos.y+2.9,pos.z-.85);
     }
     // A portrait and the regular pass share one animation callback. WebGL's
     // framebuffer must be copied before the main camera overwrites it.

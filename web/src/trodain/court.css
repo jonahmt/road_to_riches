@@ -3,6 +3,13 @@
 .court-stage {background:#293548; touch-action:none}
 .court-stage canvas {display:block; width:100%;height:100%;cursor:grab}
 .court-anchor{position:absolute; top:0;left:0;pointer-events:none}
+.court-brackets {
+  translate:-50% -50%;
+  border:clamp(4px,.9vh,10px) solid;
+  border-radius:8%;
+  box-shadow:inset 0 0 0 2px #fff2b2,0 0 0 2px #fff2b2,0 3px 5px #192744aa;
+  clip-path:polygon(-10% -10%,27% -10%,27% 22%,73% 22%,73% -10%,110% -10%,110% 28%,78% 28%,78% 72%,110% 72%,110% 110%,73% 110%,73% 78%,27% 78%,27% 110%,-10% 110%,-10% 72%,22% 72%,22% 28%,-10% 28%);
+}
 .court-wash{pointer-events:none;background:radial-gradient(ellipse at 50% 54%,transparent 47%,#12253d1c 72%,#091a3696 112%)}
 .court-loader{display:grid;place-content:safe center;justify-items:center;gap:14px;overflow:auto;padding:16px;text-align:center;color:#ffebbc;background:radial-gradient(ellipse,#284868,#101f37);font:24px Georgia,serif}
 .court-loader span{color:#ebbd63;font-size:70px}

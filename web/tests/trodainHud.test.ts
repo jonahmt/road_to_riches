@@ -32,7 +32,8 @@ const hooks = registerHooks({
   },
 });
 const { exchangeMarket, exchangeOrder, ExchangeQuantity, exchangeKey } = await import("../src/trodain/Exchange.tsx");
-const { TrodainHud, bindHudKeys } = await import("../src/trodain/TrodainHud.tsx").finally(() => hooks.deregister());
+const { investmentOffers } = await import("../src/trodain/Investment.tsx");
+const { TrodainHud, bindHudKeys, useStockOffer } = await import("../src/trodain/TrodainHud.tsx").finally(() => hooks.deregister());
 const state: GameState = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
 const make = (type: InputRequest["type"], data: InputRequest["data"]): InputRequest => ({ type, player_id: 0, data });
 const noop = () => {};
@@ -161,6 +162,41 @@ test("keyboard shortcuts respect undo eligibility, stock-funded shops, and force
   assert.deepEqual(actions(render(buyout)), ["Buy for 700", "Pass"]);
 });
 
+test("the bank offer is local, can reopen after Back, and resets for a new request", () => {
+  function offer(...steps: ("open" | "back" | "replace")[]) {
+    let request = stock;
+    function Stage() {
+      const stockOffer = useStockOffer(request);
+      const step = steps.shift();
+      if (step === "replace") {
+        stockOffer.open();
+        request = { ...stock };
+      } else if (step) {
+        assert.equal(stockOffer.asking, step === "open");
+        stockOffer[step]();
+      }
+      return createElement(TrodainHud, {
+        state, playerId: 0, request, stockOffer, overview: false,
+        onSubmit: () => assert.fail("opening and closing the market must not place an order"),
+        onOverview: noop, onReset: noop,
+      });
+    }
+    const html = renderToStaticMarkup(createElement(Stage));
+    assert.equal(steps.length, 0);
+    return html;
+  }
+  for (const html of [offer(), offer("open", "back"), offer("replace")]) {
+    assert.match(html, /Buy stocks\?/);
+    assert.deepEqual(actions(html), ["Yes", "No"]);
+    assert.doesNotMatch(html, /court-exchange/);
+  }
+  const reopened = offer("open", "back", "open");
+  assert.match(reopened, /class="court-exchange".*data-phase="district"/);
+  assert.ok(actions(reopened).includes("EscBack"));
+  assert.doesNotMatch(reopened, /Buy stocks\?|Skip/);
+  assert.deepEqual(actions(render(stock, { busy: true, stockOffer: { asking: true, open: noop, back: noop } })), []);
+});
+
 test("share purchase selects first affordable district and enforces cash and 99-share caps", () => {
   const html = render(stock);
   assert.match(html, /data-phase="district"/);
@@ -181,7 +217,10 @@ test("exchange retains the complete district table, highlights the map and calls
   const html = render(stock, { rent: () => 9876, capital: () => 8765 });
   const panel = html.slice(html.indexOf('class="court-exchange"'));
   assert.equal(panel.match(/class="cx-row"/g)?.length, state.stock.stocks.length);
-  assert.equal(panel.match(/class="th-knight"/g)?.length, state.players.length);
+  assert.equal(panel.match(/class="th-knight"/g)?.length, state.players.length + 1);
+  assert.match(panel, /class="cx-bond" aria-label="Stock price"/);
+  assert.equal(panel.match(/ · Level 7 · /g)?.length, 4);
+  assert.equal(render(stock, { rent: () => 9876, baseRent: () => 10 }).match(/ · Level 1 · /g)?.length, 4);
   assert.equal(panel.match(/width="10.8"/g)?.length, 4);
   assert.equal(panel.match(/class="cx-estate"/g)?.length, 4);
   assert.match(panel, /9,876/);
@@ -196,11 +235,33 @@ test("quantity stage displays bounded input, exact order total and cash after ea
   }
   const order = quantity("buy", "2");
   assert.match(order, /min="1" max="2" step="1"/);
-  assert.match(order, /17 × 2 = 34/);
-  assert.match(order, /34 → 0/);
-  assert.match(quantity("sell", "1"), /34 → 51/);
+  assert.match(order, /17G × 2 = 34G/);
+  assert.match(order, /34G → 0G/);
+  assert.match(quantity("sell", "1"), /34G → 51G/);
   assert.match(quantity("liquidate", "2"), /Still needed<\/dt><dd>6/);
   for (const invalid of ["0", "3", "1.5", ""]) assert.match(quantity("buy", invalid), /aria-invalid="true"/);
+});
+
+test("exchange projections include pending trades without repricing the current order", () => {
+  function preview(mode: "buy" | "sell" | "liquidate", amount: string, pendingFluctuation: number) {
+    return renderToStaticMarkup(createElement(ExchangeQuantity, {
+      mode, amount, max: 40, price: 14, pendingFluctuation, id: 0,
+      cash: mode === "liquidate" ? -40 : 260, deficit: 40, setAmount: noop
+    }));
+  }
+  const forced = preview("liquidate", "3", 0);
+  assert.match(forced, />003<\/span>/);
+  assert.match(forced, /14G × 3 = 42G/);
+  assert.match(forced, /-40G → 2G/);
+  assert.match(forced, /14G → <strong>14G/);
+  assert.doesNotMatch(forced, /Still needed/);
+  for (const mode of ["sell", "liquidate"] as const) {
+    const sale = preview(mode, "10", -1);
+    assert.match(sale, /14G → <strong class="cx-fall">12G/);
+    assert.match(sale, /14G × 10 = 140G/);
+  }
+  assert.match(preview("buy", "10", 1), /14G → <strong class="cx-rise">16G/);
+  assert.match(preview("buy", "9", 1), /14G → <strong class="cx-rise">15G/);
 });
 
 test("exchange keys separate navigation, quantity adjustment, confirmation and cancellation across held keys", () => {
@@ -266,10 +327,12 @@ test("sales use exact district holdings, investments respect stock liquidation a
   assert.match(sale, /data-max="150" aria-pressed="true"/);
   assert.deepEqual(exchangeMarket(state, sell).rows[3], { id: 3, price: 15, maximum: 150, initial: 1 });
   const investment = render(invest);
-  assert.match(investment, /max="120"/);
-  assert.match(investment, /Sell stock to cover 1/);
-  assert.ok(actions(investment).includes("Invest 1"));
-  assert.match(render(make("INVEST", { ...invest.data, spendable_cash: 300 })), /max="200"/);
+  assert.deepEqual(actions(investment), ["Yes", "No"]);
+  assert.match(investment, /Would you like to invest/);
+  assert.match(investment, /Buyer summary/);
+  assert.doesNotMatch(investment, /th-roster|th-tools|iv-counter/);
+  assert.equal(investmentOffers(state, invest).offers[0].max, 120);
+  assert.equal(investmentOffers(state, make("INVEST", { ...invest.data, spendable_cash: 300 })).offers[0].max, 200);
   assert.deepEqual(actions(render(make("INVEST", { ...invest.data, spendable_cash: 0 }))), ["Skip"]);
 });
 

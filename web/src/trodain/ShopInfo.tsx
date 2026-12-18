@@ -12,11 +12,13 @@ interface ShopInfoProps {
   square:SquareInfo;
   rent:number;
   buying:boolean;
+  investing?:boolean;
+  capital?:number;
   draw:(canvas:HTMLCanvasElement,id:number)=>void;
   dismiss?:()=>void;
 }
 
-export function ShopInfo({ state, playerId, square, rent, buying, draw, dismiss }:ShopInfoProps) {
+export function ShopInfo({ state, playerId, square, rent, buying, investing, capital, draw, dismiss }:ShopInfoProps) {
   const picture=useRef<HTMLCanvasElement>(null);
   const district=square.property_district!;
   const stock=state.stock.stocks.find(s=>s.district_id===district);
@@ -30,7 +32,7 @@ export function ShopInfo({ state, playerId, square, rent, buying, draw, dismiss 
     const frame=requestAnimationFrame(()=>paint());
     return ()=>cancelAnimationFrame(frame);
   },[square.id,rank,owner]);
-  return <aside className="court-shop" aria-label="Shop information">
+  return <aside className="court-shop" data-investing={investing||undefined} aria-label="Shop information">
     {buying&&stock&&<div className="court-stock-line">
       <span>Share <b>{formatGold(stockPrice(stock))}</b></span>
       {state.players.map(p=><span key={p.player_id} style={{borderColor:ownerColors[p.player_id]}}>
@@ -50,8 +52,9 @@ export function ShopInfo({ state, playerId, square, rent, buying, draw, dismiss 
       <dl>
         <dt>Shop value</dt><dd>{formatGold(square.shop_current_value)}</dd>
         <dt>Shop price</dt><dd>{closedShopTurns(square.statuses)!==null?"Closed":formatGold(adjustedRent(square,rent))}</dd>
+        {owner!==null&&capital!=null&&<><dt>Max. capital</dt><dd>{formatGold(capital)}</dd></>}
       </dl>
     </div>
-    {owner!==null&&<footer style={{borderColor:ownerColors[owner]}}>{playerId===owner?"You":"Player "+owner}</footer>}
+    {owner!==null&&!investing&&<footer style={{borderColor:ownerColors[owner]}}>{playerId===owner?"You":"Player "+owner}</footer>}
   </aside>;
 }

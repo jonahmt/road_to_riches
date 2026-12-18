@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
 from road_to_riches.engine.affordability import stock_liquidation_value
@@ -11,6 +11,7 @@ from road_to_riches.engine.property import (
     count_district_shops,
     count_owned_in_district,
     current_rent,
+    max_capital,
 )
 from road_to_riches.engine.statuses import (
     CLOSED,
@@ -197,6 +198,27 @@ class InvestInShopEvent(GameEvent):
         _update_district_stock_value(state, d_id)
         self._price_after = state.stock.get_price(d_id).current_price
 
+    def presentation_data(self, state: GameState) -> dict | None:
+        """Quote the same shop on both sides of the actual, possibly capped, investment."""
+        if self._invested <= 0:
+            return None
+        board = state.board
+        shop = board.squares[self.square_id]
+        assert shop.shop_current_value is not None
+        old = replace(shop, shop_current_value=shop.shop_current_value - self._invested)
+        modifier = 0 if is_shop_closed(shop.statuses) else get_rent_modifier(shop.statuses)
+        return {
+            "player_id": self.player_id,
+            "square_id": self.square_id,
+            "amount": self._invested,
+            "old_value": old.shop_current_value,
+            "new_value": shop.shop_current_value,
+            "old_price": int(current_rent(board, old) * modifier),
+            "new_price": int(current_rent(board, shop) * modifier),
+            "old_max_capital": max_capital(board, old),
+            "new_max_capital": max_capital(board, shop),
+        }
+
     def log_message(self) -> str | None:
         amount = self._invested if self._invested > 0 else self.amount
         msg = f"Player {self.player_id} invested {amount}G in square {self.square_id}!"
@@ -252,12 +274,14 @@ class SellStockEvent(GameEvent):
     player_id: int
     district_id: int
     quantity: int
+    _sold: int | None = field(default=None, init=False, repr=False)
 
     def execute(self, state: GameState) -> None:
         player = state.get_player(self.player_id)
         price = state.stock.get_price(self.district_id)
         held = player.owned_stock.get(self.district_id, 0)
         sell_qty = min(self.quantity, held)
+        self._sold = sell_qty
 
         total_value = sell_qty * price.current_price
         player.ready_cash += total_value
@@ -270,8 +294,12 @@ class SellStockEvent(GameEvent):
             delta = price.current_price // 16 + 1
             price.pending_fluctuation -= delta
 
+    def get_result(self) -> int:
+        return self._sold or 0
+
     def log_message(self) -> str | None:
-        return f"Player {self.player_id} sold {self.quantity} stock in district {self.district_id}."
+        quantity = self.quantity if self._sold is None else self._sold
+        return f"Player {self.player_id} sold {quantity} stock in district {self.district_id}."
 
 
 # =============================================================================

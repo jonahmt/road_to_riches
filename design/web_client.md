@@ -924,14 +924,30 @@ the engine and protocol. The current prototype still displays numbers
 pending the board naming pass tracked in `road_to_riches-eo09`.
 
 WASD moves through menus and board choices. Space confirms and Escape
-backs out where allowed. Clicks remain available. Stock buying, selling
-and forced sales share a two-stage exchange. The first view groups a
+backs out where allowed. Clicks remain available. The bank first offers
+to buy stocks with the full roster and locator still visible. Yes opens
+the exchange and starts its music. Back from the district list returns
+to the offer. No declines the request. Buying, selling and forced sales
+share a two-stage exchange. The first view groups a
 district map, prices, all four holdings, funds and shop details. W/S
 selects a district. Space opens the quantity and cash projection. Each
 purchase starts at the largest affordable quantity, up to 99 shares.
 A voluntary sale starts at one share. A forced sale starts at the number
 needed to cover the deficit, limited to the shares held in that district.
 A/D adjusts shares, W sets the maximum and S sets the minimum. Space submits.
+The order shows the execution price, projected cash and projected price
+even when the quote is unchanged. The price projection includes earlier
+pending trades. A filled order gets its own receipt before any settlement.
+The active player's Space or click releases it. AI trades advance automatically.
+
+Investing starts with a yes/no offer, then a board picker with a shop card
+and district holdings. WASD navigates eligible shops spatially and Q/E cycles
+through them. Space opens the largest amount allowed by remaining capital and
+the server's spendable balance. A/D picks a digit, W/S changes it, and Space
+submits. Escape returns one step. The comparison shows shop value, rent,
+remaining capital and the immediate district quote. A warning identifies the
+amount that would require selling stock. The camera moves to the improved
+shop for two timed messages, then a separate market change if applicable.
 
 The [stock drop at 41:39](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=2499s)
 in the Castle Trodain footage pairs a blue arrow with red figures. The
@@ -970,13 +986,18 @@ closures and sales. Results stay on screen after the server closes.
 **Back to courtyard** returns to the preview.
 
 The development [screen gallery](http://127.0.0.1:5187/trodain-review.html)
-runs 46 examples through the same client components in a single embedded preview. Select an
+runs 49 examples through the same client components in a single embedded preview. Select an
 example or use the arrows. Alt+G returns focus to the selector. Submitting
 advances to another example without connecting to a match. The fixtures
 include choices found on other boards, including cannon destinations
 and vacant plots. The Arcade intro and three reel outcomes are previews.
 The current server gives no prize on the Arcade tile. The gallery stays
 out of the production build.
+
+Use `/trodain-review.html?audit` to test the examples and eight additional
+interaction states at five viewport sizes in one reused preview. The
+[courtyard comparison](trodain_parity.md) records the video timestamps,
+window and text measurements, checks and differences from the Wii footage.
 
 #### Shop price reveals
 

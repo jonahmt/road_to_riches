@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
 import type { SquareInfo } from "../protocol";
-import { closedShopTurns } from "../shopStatusPresentation";
+import { adjustedRent, closedShopTurns, rankOf } from "../shopStatusPresentation";
 import { paintFlatIcon } from "./icons";
 import s1 from "../../../artifacts/star_shops/glb/level-1.glb?url";
 import s2 from "../../../artifacts/star_shops/glb/level-2.glb?url";
@@ -28,7 +28,7 @@ const urls = {
   ...Object.fromEntries(characters.map(name=>[name,`/trodain/${name}.glb`]))
 };
 const sizes = [.82,.76,.694,.683,.682,.645,.715];
-export const rankOf = (rent:number) => 1+[50,100,300,1000,3000,5000].filter(n=>rent>=n).length;
+export { rankOf };
 
 // Grain stays locked to the model when a token spins or the camera pans.
 function inkWash(material:T.MeshStandardMaterial) {
@@ -105,14 +105,7 @@ export function clearPiece(piece:T.Object3D) {
 }
 
 // Temporary effects change the till, but never the architecture.
-export function adjustedRent(sq:SquareInfo, rent:number) {
-  let multiplier=1;
-  for(const {type,modifier} of sq.statuses) {
-    if(type==="discount")multiplier-=modifier/100;
-    if(type==="price_hike")multiplier+=modifier/100;
-  }
-  return Math.trunc(rent*multiplier);
-}
+export { adjustedRent };
 
 function paintTile(canvas:HTMLCanvasElement,sq:SquareInfo,display:string|number) {
   const shop=sq.type==="SHOP", owner=sq.property_owner;

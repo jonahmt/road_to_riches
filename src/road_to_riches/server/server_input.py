@@ -944,10 +944,12 @@ class WebSocketPlayerInput(PlayerInput):
         )
         self._presentation_ack_ready.wait()
         if self.ai_pacing is not None and request.player_id != 0:
-            purchase = request.data if request.presentation_type == "shop_purchase" else None
-            self.ai_pacing.wait(
-                ai_presentation_seconds(self.ai_pacing.presentation_delay, purchase)
-            )
+            if request.presentation_type == "shop_investment":
+                duration = (request.data["intro_ms"] + request.data["stop_ms"]) / 1000
+            else:
+                purchase = request.data if request.presentation_type == "shop_purchase" else None
+                duration = ai_presentation_seconds(self.ai_pacing.presentation_delay, purchase)
+            self.ai_pacing.wait(duration)
         self._broadcast(msg_presentation_resolved(request.request_id, game_id=self._game_id))
         self._pending_presentation = None
         logger.debug("Presentation %s acknowledged", request.request_id)

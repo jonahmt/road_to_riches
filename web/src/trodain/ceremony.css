@@ -77,13 +77,40 @@
 }
 @media(prefers-reduced-motion:reduce){.ce-dialog{animation:none}}
 
+/* Keep the shop in view for investment. A trade gets a centered receipt. */
+.ce-overlay.ce-investment {background:transparent; padding-top:7vh}
+.ce-overlay.ce-trade {
+  place-items:safe center;
+  padding:12px;
+  background:#08122573;
+}
+:is(.ce-trade,.ce-investment) .ce-dialog {
+  width:min(67vw,1280px); min-height:15.5vh;
+  display:grid; align-items:center;
+  padding:.48em .85em;
+  font-size:clamp(16px,min(2.16vw,3.84vh),46px);
+  background:var(--grain),linear-gradient(#fffefa,#fff7e6);
+}
+.ce-trade .ce-dialog {padding-inline:1.45em 4em}
+:is(.ce-trade,.ce-investment) .ce-dialog::before,:is(.ce-trade,.ce-investment) .ce-dialog::after {display:none}
+:is(.ce-trade,.ce-investment) .ce-dialog h2 {margin:0; font-size:1em; line-height:1.2; text-wrap:balance}
+.ce-trade .ce-continue {
+  position:absolute; right:1.15em; margin:0; min-height:34px; min-width:34px;
+  padding:.25em .38em; gap:.26em; font-size:clamp(12px,1.6vh,22px);
+}
+@media(max-width:780px),(max-aspect-ratio:13/10) {
+  :is(.ce-trade,.ce-investment) .ce-dialog {width:100%; min-height:84px}
+  .ce-trade .ce-dialog {padding-inline:1em 3.6em}
+  .ce-trade .ce-continue kbd {display:none}
+}
+
 /* A broad painted arrow moves over the lit court behind the price and four seats. */
 .ce-market {
   z-index:auto;
-  --quote-height:clamp(92px,min(19vh,27vw),250px);
+  --quote-height:clamp(92px,min(19.8vh,27vw),250px);
   --market-color:#ffdd78;
   --market-ink:#ffdd78;
-  padding-top:7vh;
+  padding-top:6.5vh;
   background:transparent;
 }
 /* Leave the painted arrows below the HUD, but keep pointer input modal. */
@@ -132,7 +159,7 @@
   }
 }
 .ce-market .ce-dialog {
-  z-index:22; width:min(56vw,112vh); padding:0;
+  z-index:22; width:min(55.7vw,112vh); padding:0;
   border:0; background:none; box-shadow:none;
 }
 .ce-market .ce-quote {
@@ -146,7 +173,7 @@
 }
 .ce-prices {
   gap:.25em;
-  font:900 calc(var(--quote-height) * .41)/1 Georgia,serif;
+  font:900 calc(var(--quote-height) * .38)/1 Georgia,serif;
   color:#ffda69;
   text-shadow:0 .055em #7a4519,0 .102em #142036;
 }
@@ -155,7 +182,7 @@
 .ce-prices strong { color:var(--market-ink); }
 .ce-prices small {margin-left:.07em}
 .ce-holdings {
-  width:100%; margin-top:4vh;
+  width:99%; margin:4.25vh auto 0;
   height:clamp(85px,min(19vh,26vw),244px);
   display:flex; gap:2px;
   font:750 clamp(13px,min(2.37vw,3.94vh),55px)/1 system-ui,sans-serif;
@@ -186,14 +213,14 @@
   transform:translateY(-100%); margin:0; padding:.18em .3em; min-height:0;
   gap:.24em; border-radius:.36em; font-size:clamp(12px,1.8vh,22px);
 }
-.ce-market .ce-continue span {
+:is(.ce-market,.ce-trade) .ce-continue span {
   position:absolute; width:1px; height:1px;
   clip-path:inset(50%); overflow:hidden; white-space:nowrap;
 }
-.ce-market .ce-continue:enabled::after {
+:is(.ce-market,.ce-trade) .ce-continue:enabled::after {
   content:""; border:.38em solid transparent; border-right:0; border-left:.5em solid #192845;
 }
-.ce-market .ce-continue:disabled::after {content:"…"; line-height:1}
+:is(.ce-market,.ce-trade) .ce-continue:disabled::after {content:"…"; line-height:1}
 @media(max-aspect-ratio:13/10),(max-width:780px) {
   .ce-market .ce-dialog {width:min(100%,40em)}
   .ce-market-trail {inset-inline:7%}

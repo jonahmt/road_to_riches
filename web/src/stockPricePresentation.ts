@@ -44,8 +44,9 @@ export function stockPriceChangeFacts(
   data: Record<string, unknown>,
   fallbackPlayerId: number,
 ): StockPriceChangeFacts {
-  const oldPrice = Math.max(0, finiteInteger(data.old_price, 0));
-  const newPrice = Math.max(0, finiteInteger(data.new_price, oldPrice));
+  // The server's settled quote is signed. Clamping can turn a fall into a tie.
+  const oldPrice = finiteInteger(data.old_price, 0);
+  const newPrice = finiteInteger(data.new_price, oldPrice);
   return {
     playerId: finiteInteger(data.player_id, fallbackPlayerId),
     districtId: finiteInteger(data.district_id, -1),

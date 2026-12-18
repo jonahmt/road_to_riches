@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { build } from "vite";
-import type { PresentationState } from "../src/presentationQueue.ts";
+import {
+  dismissNonblockingPresentation,
+  enqueuePresentation,
+  resolvePresentation,
+  type PresentationState,
+} from "../src/presentationQueue.ts";
 import { reviewEvents } from "../src/trodain/reviewEvents.ts";
 
 const state = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
@@ -22,6 +27,12 @@ const bundle = await build({
   root: fileURLToPath(new URL("../", import.meta.url)),
   configFile: false,
   logLevel: "error",
+  plugins: [{
+    name: "ceremony-clock",
+    transform(code, id) {
+      if (id.endsWith("/trodain/CourtEvent.tsx")) return code + "\nexport { gameClock };";
+    },
+  }],
   build: {
     ssr: "./src/trodain/CourtEvent.tsx",
     write: false,
@@ -35,7 +46,7 @@ const hooks = "data:text/javascript," + encodeURIComponent(`
   export let mount, panel;
   export const setMount = (fn, node) => { mount = fn; panel = node; };
   export const useRef = () => ({current: panel});
-  export const useEffect = fn => mount(fn);
+  export const useEffect = (fn, deps) => { if (!deps) mount(fn); };
 `);
 const { setMount } = await import(hooks);
 const source = bundle.output[0].code.replace(react, hooks);
@@ -49,7 +60,8 @@ function exercise(presentation: PresentationState, viewer = 0, firstKey?: string
   target.removeEventListener = (name, listener, options) =>
     remove(name, listener, typeof options === "boolean" ? { capture: options } : options);
   const dataset = { gameplayHotkeysSuppressed: "false" };
-  const canAdvance = viewer === presentation.playerId && !presentation.acknowledgmentPending;
+  const timed = presentation.type === "shop_investment";
+  const canAdvance = !timed && viewer === presentation.playerId && !presentation.acknowledgmentPending;
   let focused = "";
   const panel = {
     focus() { focused = "dialog"; },
@@ -81,14 +93,18 @@ function exercise(presentation: PresentationState, viewer = 0, firstKey?: string
     }));
     assert.match(html, /class="ce-overlay[^"]*" role="dialog" aria-modal="true"/);
     assert.doesNotMatch(html, /promotion-overlay|payment-overlay|stock-price-change-overlay|venture-card-reveal|NaN/);
-    assert.equal((html.match(/<button\b/g) ?? []).length, 1);
+    assert.equal((html.match(/<button\b/g) ?? []).length, timed ? 0 : 1);
     assert.equal(calls, 0, "initial display and promotion page turn cannot acknowledge the event");
     for (const shiftKey of [false, true]) {
       focused = "";
       assert.equal(press("Tab", { shiftKey }), true);
       assert.equal(focused, canAdvance ? "continue" : "dialog");
     }
-    if (canAdvance) {
+    if (timed) {
+      assert.equal(press(" "), true);
+      assert.equal(press("Enter"), true);
+      assert.equal(calls, 0, "keyboard input cannot skip an investment receipt");
+    } else if (canAdvance) {
       assert.match(html, /<kbd>Space<\/kbd>/);
       assert.equal(press("Enter", { altKey: true }), false);
       assert.equal(press(" ", { repeat: true }), true);
@@ -104,7 +120,7 @@ function exercise(presentation: PresentationState, viewer = 0, firstKey?: string
       }
     } else {
       assert.match(html, /<button[^>]*disabled/);
-      assert.match(html, presentation.acknowledgmentPending ? /Continuing/ : /Waiting for Player 0/);
+      assert.ok(html.includes(presentation.acknowledgmentPending ? "Continuing" : "Waiting for Player " + presentation.playerId));
       press("Enter");
       press(" ");
       assert.equal(calls, 0);
@@ -168,6 +184,132 @@ test("stock changes keep unaffected players neutral and an unchanged price has n
   assert.match(flat, /data-direction="flat".*District D stock price holds/);
   assert.doesNotMatch(flat, /ce-market-sweep|ce-market-trail|stock price falls|stock price rises/);
 });
+
+test("a buy receipt shows the traded quantity, district and execution cost", () => {
+  const receipt: PresentationState = {
+    requestId: "stock-buy", type: "stock_trade", playerId: 0,
+    requiresAcknowledgment: true, acknowledgmentPending: false,
+    data: { player_id: 0, district_id: 3, side: "buy", quantity: 1, unit_price: 9,
+      total: 9, shares_after: 19, cash_after: 100 },
+  };
+  assert.match(exercise(receipt), /ce-trade.*You bought 1 share in District D for 9G\./);
+  assert.match(exercise(receipt, 1), /Player 0 bought 1 share in District D for 9G\./);
+  assert.match(exercise({ ...receipt, acknowledgmentPending: true }), /Continuing/);
+});
+
+test("investment shows value, then price and capital, releasing only the owner on game time", async t => {
+  exercise(example("shop_investment"));
+  // Retain state between server renders and run the receipt's timed effect
+  // without the browser keyboard listener.
+  const timers = "data:text/javascript," + encodeURIComponent(`
+    export * from "${react}";
+    export const useEffectEvent = fn => fn;
+    export let effect;
+    export const useEffect = (fn, deps) => { if (deps) effect = fn; };
+    let index, values;
+    export function reset(start) { index = 0; if (start) values = []; }
+    export function useState(initial) {
+      const slot = index++;
+      return [values[slot] ?? initial, v => values[slot] = v];
+    }
+  `);
+  const effects = await import(timers);
+  const code = bundle.output[0].code.replace(react, timers);
+  const { default: Screen, gameClock } = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  t.mock.method(performance, "now", () => Date.now());
+  let calls = 0;
+  function draw(start = false, playerId = 0, acknowledgmentPending = false, price = 53) {
+    effects.reset(start);
+    return renderToStaticMarkup(createElement(Screen, {
+      presentation: {
+        type: "shop_investment", requestId: "investment", playerId,
+        acknowledgmentPending, requiresAcknowledgment: true,
+        data: {
+          player_id: playerId, square_id: 1, old_value: 190, new_value: 250, amount: 60,
+          old_price: 33, new_price: price, old_max_capital: 95, new_max_capital: 35,
+          intro_ms: 2000, stop_ms: 2000,
+        },
+      },
+      state, assignedPlayerId: 0, onContinue: () => calls++,
+    }));
+  }
+  const first = draw(true);
+  assert.match(first, /ce-investment.*Shop value rises by 60G to 250G!/);
+  assert.doesNotMatch(first, /<button|Max capital|Continue/);
+  const cleanup = effects.effect();
+  t.mock.timers.tick(1000);
+  gameClock.setSpeed(2);
+  t.mock.timers.tick(499);
+  assert.equal(draw(), first);
+  t.mock.timers.tick(1);
+  const second = draw();
+  assert.match(second, /Shop price rises by 20G to 53G.*Max capital is now 35G/);
+  assert.doesNotMatch(second, /<button|Shop value|Continue/);
+  assert.match(draw(false, 0, false, 33), /Shop price stays at 33G/);
+  t.mock.timers.tick(999);
+  assert.equal(calls, 0);
+  t.mock.timers.tick(1);
+  assert.equal(calls, 1);
+  cleanup();
+  draw(true);
+  const cancel = effects.effect();
+  cancel();
+  draw(true, 2);
+  const remote = effects.effect();
+  t.mock.timers.tick(2500);
+  const observed = draw(false, 2);
+  assert.match(observed, /Shop price rises by 20G to 53G.*Max capital is now 35G/);
+  assert.doesNotMatch(observed, /<button|Continue/);
+  remote();
+  draw(true, 0, true);
+  const pending = effects.effect();
+  t.mock.timers.tick(2500);
+  pending();
+  assert.equal(calls, 1, "unmounted, CPU and pending receipts cannot acknowledge");
+});
+
+test("signed stock quotes below zero still show their actual direction", () => {
+  const event = example("stock_price_changed-fall");
+  const html = exercise({ ...event, data: { ...event.data, old_price: 0, new_price: -1, holdings: [] } });
+  assert.match(html, /data-direction="fall".*ce-market-trail.*0 to -1.*<strong>-1<small>G/);
+});
+
+// Same District B settlement as tests/test_trodain_stock_sales.py.
+for (const playerId of [0, 1]) {
+  test(`a ${playerId === 0 ? "human" : "CPU"} sale still presents a falling quote when the last shares are sold`, () => {
+    // The price settles at turn end. The seller no longer has a position,
+    // and the server reports all four holdings after the sale.
+    const sale: PresentationState = {
+      requestId: "settlement-" + playerId,
+      type: "stock_price_changed", playerId,
+      requiresAcknowledgment: true, acknowledgmentPending: false,
+      data: {
+        player_id: playerId, district_id: 1, cause_event: "StockFluctuationEvent",
+        old_price: 5, new_price: 4, delta: -1,
+        holdings: [0, 1, 2, 3].map(player_id => ({ player_id, quantity: 0, value_change: 0 })),
+      },
+    };
+    const receipt: PresentationState = {
+      requestId: "receipt-" + playerId, type: "stock_trade", playerId,
+      requiresAcknowledgment: true, acknowledgmentPending: false,
+      data: { player_id: playerId, district_id: 1, side: "sell", quantity: 10, unit_price: 5,
+        total: 50, shares_after: 0, cash_after: 1 },
+    };
+    const suit = example("suit_collected-heart");
+    const orders = dismissNonblockingPresentation(enqueuePresentation([suit], receipt), suit.requestId);
+    const confirmation = exercise(orders[0]);
+    assert.ok(confirmation.includes((playerId ? "Player 1" : "You") + " sold 10 shares in District B for 50G."));
+    assert.doesNotMatch(confirmation, /ce-market|Game Event/);
+    const queue = enqueuePresentation(resolvePresentation(orders, receipt.requestId), sale);
+    assert.deepEqual(queue, [sale]);
+    const html = exercise(queue[0]);
+    assert.match(html, /data-direction="fall".*ce-market-trail.*District B stock price falls!/);
+    assert.match(html, /<b>5<small>G<\/small><\/b>.*<strong>4<small>G<\/small><\/strong>/);
+    assert.equal((html.match(/data-gain="0"/g) ?? []).length, 4);
+    assert.deepEqual(resolvePresentation(queue, sale.requestId), []);
+  });
+}
 
 test("the illustrated card retains the server name, number and description, with a generic fallback", () => {
   const card = example("venture_card_revealed");

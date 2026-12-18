@@ -194,7 +194,9 @@ test("native prompts respect stock, investment and Venture limits", async () => 
   const invest = render("INVEST", {
     investable: [{ square_id: 4, max_capital: 500 }], cash: 300, spendable_cash: 415,
   });
-  assert.match(invest, /max="415"/);
+  assert.match(invest, /Would you like to invest/);
+  assert.match(invest, /class="th-map"/);
+  assert.match(invest, /class="th-buyer"/);
   const venture = render("CHOOSE_VENTURE_CELL", { cells: [[0, 0, 0, null]] });
   assert.match(venture, /aria-label="A1 claimed"[^>]*disabled/);
   assert.match(venture, /Claim A4[^<]*40/);

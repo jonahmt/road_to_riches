@@ -75,7 +75,10 @@ for (const prompt of reviewPrompts) {
     } else {
       assert.ok(html.includes('class="game-side"'));
       assert.ok(html.includes("panel action-panel"));
-      assert.ok(html.includes('class="court-seal"'));
+      if (prompt.type === "LIQUIDATION") {
+        assert.match(html,/Choose an asset to sell.*175G.*Sell stocks.*Sell a shop/);
+        assert.match(html,/class="th-buyer".*Stocks.*Ready cash.*Net worth/);
+      } else assert.ok(html.includes('class="court-seal"'));
     }
     if (["CHOOSE_SHOP_BUY", "CHOOSE_SHOP_SELL", "CHOOSE_SHOP_AUCTION", "CHOOSE_ANY_SQUARE"].includes(prompt.type)) {
       assert.ok(html.includes('data-square-picker="active"'));
@@ -93,6 +96,10 @@ for (const prompt of reviewPrompts) {
       if (prompt.type === "VACANT_PLOT_TYPE") assert.ok(html.includes("Checkpoint"));
     }
     const section = html.slice(html.indexOf(screens[prompt.type] === "hud" ? 'class="th-slot"' : "panel action-panel"));
+    if (prompt.type === "BUY_STOCK") {
+      assert.match(section, /th-stock-ask.*Buy stocks\?.*data-menu-first[^>]*>Yes<.*data-menu-back[^>]*>No</);
+      assert.doesNotMatch(section, /court-exchange|cx-confirm/);
+    }
     if (prompt.type === "CHOOSE_PATH") {
       assert.ok(section.includes("Move with WASD"));
       assert.ok(section.includes("Undo step"));
@@ -102,6 +109,14 @@ for (const prompt of reviewPrompts) {
     assert.ok(!/No investment available|No open venture cards|Watching the Board/.test(section));
   });
 }
+
+test("submitted financial prompts stay closed between settlement receipts", async () => {
+  for (const pendingRequest of reviewPrompts.filter(p =>
+    ["BUY_STOCK", "SELL_STOCK", "LIQUIDATION", "INVEST"].includes(p.type))) {
+    const html = await review({pendingRequest, responsePending:true});
+    assert.doesNotMatch(html, /class="court-exchange"|th-stock-ask|Choose an asset to sell|Would you like to invest/);
+  }
+});
 
 const eventDetails: Record<string, string[]> = {
   venture_card_revealed: ["Lucky Roll"],
@@ -113,6 +128,9 @@ const eventDetails: Record<string, string[]> = {
   "rent_payment-payouts": ["Square #25", "Commissions", "Stock dividends"],
   "stock_price_changed-rise": ["District D stock price rises!"],
   "stock_price_changed-fall": ["District D stock price falls!"],
+  "stock_trade-sell": ["You sold 10 shares in District D for 1,240G."],
+  "stock_trade-buy": ["You bought 5 shares in District D for 620G."],
+  shop_investment: ["Shop value rises by 40G to 130G!"],
   "suit_collected-heart": [],
   "suit_collected-wild": [],
   arcade_intro: ["Suit Reels", "Spin the reels"],

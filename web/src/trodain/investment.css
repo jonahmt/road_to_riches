@@ -1,0 +1,291 @@
+/* Size the three views against the same 880 by 495 composition. */
+.trodain:has(.th-hud[data-request=INVEST]) {
+  --iv-unit: min(.113636vw, .20202dvh);
+  --iv-type: clamp(12px, calc(16 * var(--iv-unit)), 28px);
+}
+.trodain .th-hud[data-request=INVEST] .th-slot[data-prompt] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  font-size: var(--iv-type);
+  pointer-events: none;
+}
+.trodain .th-hud[data-request=INVEST] .th-slot > :is(.iv-ask,.iv-flow) { pointer-events:none; }
+.th-hud[data-request=INVEST] button { pointer-events: auto; }
+.trodain .th-hud[data-request=INVEST][data-overview=true] .th-map { visibility:visible; }
+.th-hud[data-request=INVEST]:has([data-phase=amount]) { background: #07132695; }
+.trodain:has(.th-hud[data-request=INVEST]) .court-speed {
+  right: 42vw;
+  top: max(5px,1.1vh);
+  height: 2.25em;
+  font-size: clamp(10px,1.25vw,15px);
+}
+.trodain:has(.th-hud[data-request=INVEST]) .court-notice { visibility:hidden; }
+.th-hud[data-request=INVEST] .th-buyer {
+  bottom: 12%;
+  right: 6.25vw;
+  width: min(20.6vw,37dvh);
+  font-size: min(1.64vw,2.91dvh);
+}
+.iv-question, .iv-counter, .iv-quote, .iv-actions, .iv-shares,
+.th-hud[data-request=INVEST] .th-slot .th-choice { position:absolute; }
+.iv-question {
+  margin:0;
+  left:6.25%;
+  top:5.65%;
+  width:36.15%;
+  min-height:9.1%;
+  padding:.24em .74em;
+  display:flex;
+  align-items:center;
+  background:var(--panel);
+  border-block: .12em solid var(--gilt);
+  border-radius: 2px 1.1em 1.1em 2px;
+  box-shadow: var(--relief);
+  color:var(--vellum);
+  font:700 1.16em/1.14 var(--title);
+}
+.th-hud[data-request=INVEST] .th-slot .th-choice {
+  top:17%;
+  left:6.25%;
+  width:27%;
+  pointer-events:auto;
+  gap:.18em;
+  padding:.3em;
+}
+.th-hud[data-request=INVEST] .th-choice button {
+  padding:.18em .65em;
+  justify-content:flex-start;
+  font-size:1.13em;
+  min-height:1.6em;
+}
+.iv-shares {
+  right:5.9%;
+  top:3.64%;
+  width:26.82%;
+  height:13.74%;
+  display:grid;
+  grid-template-columns:1.24fr repeat(4,1fr);
+  gap:.12em;
+  color:white;
+  font:bold 1em/1 system-ui,sans-serif;
+}
+.iv-shares > div {
+  min-width:0;
+  display:grid;
+  grid-template-rows: 1fr 44%;
+  justify-items:center;
+  border-radius: .35em;
+  padding:.15em;
+  background:linear-gradient(155deg,#fff5,transparent 35%),var(--banner,#d7ab62);
+  box-shadow:0 2px 3px #080f25af,inset 0 0 0 1px #fff2c38c;
+}
+.th-hud[data-request=INVEST] .iv-shares svg {
+  position:static;
+  display:block;
+  height:100%;
+  width:100%;
+  min-height:0;
+  transform:none;
+}
+.iv-shares .iv-certificate svg { width:80%; height:90%; align-self:center; }
+.iv-shares b {
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:.24em;
+  background:#111b32;
+}
+.iv-shares small,.iv-quote small { margin-left:.16em; color:var(--gold); font-size:.75em; }
+.trodain .court-shop[data-investing] {
+  top:17.8%;
+  right:6.25%;
+  width:25.57%;
+  max-height:none;
+  overflow:visible;
+  font-size:var(--iv-type);
+  line-height:1.1;
+  border-radius: 4px 1em 4px 4px;
+}
+.trodain .court-shop[data-investing] header { padding:.18em .43em; font-size:1.05em; }
+.court-shop[data-investing] .court-shop-info { padding:.4em .55em; gap:.18em; min-height:8.95em; }
+.court-shop[data-investing] dt, .iv-quote dt {
+  text-transform:none;
+  color:#ffedc9;
+  font-size:1em;
+  font-weight:600;
+}
+.court-shop[data-investing] figure { width:41%; }
+.court-shop[data-investing] canvas { max-height:none; }
+.court-shop[data-investing] dd { font-size:1.16em; }
+.court-shop[data-investing] dd + dt { margin-top:.25em; }
+.iv-counter {
+  display:flex;
+  z-index:1;
+  top:20.4%;
+  left:50%;
+  transform:translateX(-50%);
+  color:#101831;
+  padding:.06em .08em;
+  background:linear-gradient(#747b8c,#e0e7ef 48%,#b5bac6);
+  border:.12em ridge #c5c9d0;
+  border-radius:.26em;
+  box-shadow:0 .08em .16em #07132a;
+  font:bold 2.25em/1 system-ui,sans-serif;
+}
+.th-hud .iv-counter button {
+  border:0;
+  padding:0;
+  min-height:0;
+  box-shadow:none;
+  font:inherit;
+  color:inherit;
+  text-shadow:0 1px 0 white;
+}
+.th-hud .iv-counter > button {
+  position:relative;
+  width:.82em;
+  height:1.12em;
+  border-radius:.05em;
+  background:linear-gradient(#8c9097,#fdfdfd 44%,#f7f7f7 62%,#a2a8ac);
+  box-shadow:inset 0 0 0 1px #10183160;
+}
+.iv-counter > button[aria-pressed=true]::after {
+  content:"";
+  position:absolute;
+  inset:-.15em -.06em;
+  border:.11em solid var(--banner);
+  border-radius:.15em;
+  box-shadow:inset 0 0 0 1px #091638,0 0 0 1px #fffeef;
+  clip-path:polygon(0 0,100% 0,100% 34%,75% 34%,75% 66%,100% 66%,100% 100%,0 100%,0 66%,25% 66%,25% 34%,0 34%);
+  z-index:1;
+}
+.iv-arrows {
+  position:absolute;
+  inset-block:-.7em;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  pointer-events:none;
+}
+.th-hud .iv-arrows button {
+  font-size:.61em;
+  color:#96fa57;
+  background:transparent;
+  -webkit-text-stroke:1px #eeffde;
+  filter:drop-shadow(0 1px 2px #0a183d);
+  text-shadow:none;
+}
+.iv-quote {
+  top:31.5%;
+  left:calc(50% + 20 * var(--iv-unit));
+  transform:translateX(-50%);
+  width:calc(360 * var(--iv-unit));
+  display:grid;
+  grid-template-columns:32% 1fr;
+  background:var(--panel);
+  box-shadow:var(--relief);
+  border:2px solid var(--gilt);
+  border-radius:4px 1em 4px 4px;
+}
+.iv-quote header {
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:.17em .8em;
+  background:var(--paper);
+  color:var(--ink);
+  font:700 1.1em/1.15 var(--title);
+  border-radius: 2px .85em 0 0;
+}
+.iv-quote figure { margin:0; align-self:center; text-align:center; }
+.iv-quote figcaption { color:var(--gold); font-size:.93em; }
+.iv-quote canvas { display:block; width:100%; mask-image:radial-gradient(ellipse,#000 58%,transparent 85%); }
+.iv-quote dl { margin:0; padding:.36em .78em .42em .3em; }
+.iv-quote dl div {
+  display:grid;
+  grid-template-columns: 1fr 1.45em 1fr;
+  align-items:center;
+  justify-items:end;
+  line-height:1.25;
+}
+.iv-quote dt { grid-column:1/-1; justify-self:start; }
+.iv-quote dd {
+  margin:0;
+  width:100%;
+  padding:0 .2em;
+  text-align:right;
+  background:#070f21a6;
+  font-size:1.16em;
+  font-weight:800;
+}
+.iv-quote dl div + div { margin-top:.22em; }
+.iv-quote i { font-style:normal; justify-self:center; font-weight:900; }
+.iv-quote .iv-up { color:#8df283; }
+.iv-quote .iv-down { color:#ff8880; }
+.iv-actions {
+  display:flex;
+  justify-content:center;
+  gap:.36em;
+  bottom:5.5%;
+  left:50%;
+  transform:translateX(-50%);
+  font-size:.9em;
+  white-space:nowrap;
+}
+.iv-actions button, .iv-actions output {
+  padding:.42em .8em;
+  background:var(--panel);
+  color:var(--vellum);
+  font:700 1em/1.1 var(--title);
+  border-radius:1em;
+  border:1px solid #f3d89a;
+  box-shadow:0 2px 1px #0c1c36;
+}
+.iv-actions button:last-child { background:var(--lit); color:var(--ink); }
+.iv-actions kbd { font:700 .86em system-ui,sans-serif; }
+.iv-actions output {
+  position:absolute;
+  bottom:calc(100% + .65em);
+  color:var(--gold);
+}
+@media (max-aspect-ratio: 13/10), (max-width:779px) {
+  .trodain:has(.th-hud[data-request=INVEST]) { --iv-unit:min(.245vw,.18dvh); --iv-type:clamp(11px,calc(15 * var(--iv-unit)),19px); }
+  .trodain:has(.th-hud[data-request=INVEST]) .court-speed { top:1vh; right:3vw; }
+  .iv-question { left:3vw; top:1vh; width:66vw; min-height:32px; }
+  .th-hud[data-request=INVEST] .th-slot .th-choice { left:3vw; width:41vw; top:13vh; }
+  .iv-shares { right:3vw; top:8vh; width:min(51vw,265px); height:min(10vh,68px); }
+  .trodain .court-shop[data-investing] { right:3vw; top:19vh; width:min(50vw,250px); }
+  .th-hud[data-request=INVEST] .th-buyer {
+    bottom:10vh;
+    right:3vw;
+    width:min(46vw,215px);
+    font-size:clamp(11px,3vw,15px);
+  }
+  .iv-actions { bottom:2.2vh; gap:.35em; font-size:clamp(11px,2.35vw,15px); }
+  .iv-actions button { padding:.56em .64em; }
+  .iv-counter { top:22vh; }
+  .iv-quote { left:50%; width:min(94vw,450px); top:34vh; }
+  .iv-quote dl { padding:.2em .5em .35em; }
+  .iv-quote dl div { line-height:1.14; }
+  .th-hud[data-request=INVEST] .th-map { bottom:12vh !important; }
+}
+@media (max-height:520px) and (max-width:779px) {
+  .iv-question { width:39%; min-height:25px; }
+  .iv-shares { top:11%; width:27%; height:14%; }
+  .iv-counter { top:12%; }
+  .iv-quote { top:30%; width:min(49vw,340px); }
+  .iv-quote dl div { line-height:1.02; }
+  .th-hud[data-request=INVEST] .th-slot .th-choice { width:32%; }
+  .trodain .court-shop[data-investing] { width:35%; top:26%; }
+  .th-hud[data-request=INVEST] .th-buyer { bottom:2%; width:22%; font-size:10px; }
+  .th-hud[data-request=INVEST] .th-map {
+    --locator:min(15vw,21vh);
+    display:block;
+    bottom:19vh !important;
+  }
+  .iv-actions { left:42%; }
+  .iv-actions output { right:100%; bottom:0; white-space:normal; width:9em; }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatGold as gold, readableType } from "../format";
 import { SUIT_COLORS } from "../boardColors";
 import { rentPaymentFacts } from "../paymentPresentation";
@@ -9,6 +9,7 @@ import type { GameState } from "../protocol";
 import { Knight } from "./TrodainHud";
 import { team, suitMarks } from "./Locator";
 import { VentureReveal } from "./VentureReveal";
+import { gameClock } from "./gameClock";
 import "./ceremony.css";
 
 interface Props {
@@ -132,6 +133,31 @@ function MarketArrow(){
   </div>;
 }
 
+function InvestmentReceipt({data,autoAck,onContinue}:{
+  data:PresentationState["data"];autoAck:boolean;onContinue:()=>void;
+}){
+  const [price,setPrice]=useState(false);
+  const valueMs=Number(data.intro_ms)||2000;
+  const priceMs=Number(data.stop_ms)||2000;
+  const finish=useEffectEvent(onContinue);
+  useEffect(()=>{
+    const change=gameClock.setTimeout(()=>setPrice(true),valueMs);
+    // Everyone watches the same two panels. The server releases CPU turns.
+    const done=autoAck?gameClock.setTimeout(()=>finish(),valueMs+priceMs):undefined;
+    return ()=>{
+      gameClock.clearTimeout(change);
+      gameClock.clearTimeout(done);
+    };
+  },[autoAck,valueMs,priceMs]);
+  const difference=Number(data.new_price)-Number(data.old_price);
+  return <h2 id="ce-title" aria-live="polite" aria-atomic="true">
+    {price ? <>
+      Shop price {difference>0?`rises by ${gold(difference)}G to`:"stays at"} {gold(Number(data.new_price))}G.
+      <br/>Max capital is now {gold(Number(data.new_max_capital))}G.
+    </> : <>Shop value rises by {gold(Number(data.amount))}G to {gold(Number(data.new_value))}G!</>}
+  </h2>;
+}
+
 export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onContinue}:Props){
   const dialog=useRef<HTMLDivElement>(null);
   const [showSalary,setSalary]=useState(false);
@@ -140,12 +166,14 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
   // Only the player at the bank can turn the page before a remote roll resumes.
   const salary=promotion&&(showSalary||playerId!==me);
   const venture=type==="venture_card_revealed";
+  const trade=type==="stock_trade";
+  const investment=type==="shop_investment";
   const market=type==="stock_price_changed"?stockPriceChangeFacts(data,playerId):null;
   const direction=market ? market.delta>0?"rise":market.delta<0?"fall":"flat" : undefined;
   const mine=!p.requiresAcknowledgment||playerId===me;
   const enabled=mine&&!p.acknowledgmentPending;
   const advance=()=>{
-    if(!enabled)return;
+    if(!enabled||investment)return;
     if(promotion&&!salary)setSalary(true);
     else onContinue();
   };
@@ -187,6 +215,15 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
       {!!pay.dividends.length&&<div className="ce-payouts"><b>Stock dividends</b>
         {pay.dividends.map(d=><span key={d.playerId}>{d.playerId===me?"You":"Player "+d.playerId} <b>{signed(d.amount)}</b></span>)}</div>}
     </>;
+  }else if(investment){
+    body=<InvestmentReceipt data={data} autoAck={enabled} onContinue={onContinue}/>;
+  }else if(trade){
+    // Use execution proceeds here. A later district price change settles separately.
+    const trader=playerId===me?"You":"Player "+playerId;
+    const quantity=Number(data.quantity), district=districtLabel(Number(data.district_id));
+    body=<h2 id="ce-title">
+      {trader} {data.side==="sell"?"sold":"bought"} {gold(quantity)} {quantity===1?"share":"shares"} in {district} for {gold(Number(data.total))}G.
+    </h2>;
   }else if(market){
     const result=direction==="rise"?"Profit":direction==="fall"?"Loss":"Change";
     body=<>
@@ -218,15 +255,15 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
   }else if(venture)body=<VentureReveal data={data}/>;
   else body=<><span className="ce-kicker">Game Event</span><h2 id="ce-title">{readableType(type)}</h2>
     {typeof data.description==="string"&&<p>{data.description}</p>}</>;
-  return <div className={"ce-overlay"+(promotion?" ce-promotion":"")+(venture?" ce-venture":"")+(market?" ce-market":"")}
+  return <div className={"ce-overlay"+(promotion?" ce-promotion":"")+(venture?" ce-venture":"")+(trade?" ce-trade":"")+(investment?" ce-investment":"")+(market?" ce-market":"")}
     role="dialog" aria-modal="true" data-direction={direction} ref={dialog} tabIndex={-1} aria-labelledby={venture?"venture-card-title":"ce-title"}>
     {market&&direction!=="flat"&&<><MarketSweep/><MarketArrow/></>}
     <section className="ce-dialog" key={salary?"salary":type} style={banner(playerId)}>
       {body}
-      <button className="ce-continue" type="button" onClick={advance} disabled={!enabled} autoFocus={enabled}>
+      {!investment&&<button className="ce-continue" type="button" onClick={advance} disabled={!enabled} autoFocus={enabled}>
         {enabled&&<kbd>Space</kbd>} <span>{enabled?(promotion&&!salary?"View salary":"Continue"):
           p.acknowledgmentPending?"Continuing…":"Waiting for Player "+playerId+"…"}</span>
-      </button>
+      </button>}
     </section>
   </div>;
 }

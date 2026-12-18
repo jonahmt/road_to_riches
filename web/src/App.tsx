@@ -1,3 +1,5 @@
+import { currentShopRent, remainingShopCapital } from "./shopQuotes";
+export { currentShopRent };
 import { createContext, lazy, Suspense, useContext } from "react";
 import { useMenuKeys } from "./trodain/menuKeys";
 import { SpeedControl } from "./trodain/SpeedControl";
@@ -120,82 +122,6 @@ const DEFAULT_URI = import.meta.env.VITE_GAME_SERVER_URL ?? "ws://localhost:8765
 const DEFAULT_BACKSTREET_COLOR = "#56cfff";
 
 const SUIT_ORDER = ["SPADE", "HEART", "DIAMOND", "CLUB"];
-const RENT_MULTIPLIERS: Record<string, number> = {
-  "1:1": 1,
-  "1:2": 1,
-  "2:2": 2,
-  "1:3": 1,
-  "2:3": 1.5,
-  "3:3": 3.75,
-  "1:4": 1,
-  "2:4": 1.25,
-  "3:4": 2.5,
-  "4:4": 5,
-  "1:5": 1,
-  "2:5": 1.25,
-  "3:5": 2,
-  "4:5": 3.25,
-  "5:5": 6,
-  "1:6": 1,
-  "2:6": 1.25,
-  "3:6": 2,
-  "4:6": 2.75,
-  "5:6": 4.25,
-  "6:6": 6.75,
-  "1:7": 1,
-  "2:7": 1.25,
-  "3:7": 1.75,
-  "4:7": 2.75,
-  "5:7": 3.75,
-  "6:7": 5.25,
-  "7:7": 7.5,
-  "1:8": 1,
-  "2:8": 1.25,
-  "3:8": 1.75,
-  "4:8": 2.5,
-  "5:8": 3.5,
-  "6:8": 4.5,
-  "7:8": 6,
-  "8:8": 8,
-};
-const MAX_CAP_MULTIPLIERS: Record<string, number> = {
-  "1:1": 2,
-  "1:2": 1.5,
-  "2:2": 3,
-  "1:3": 1.5,
-  "2:3": 2.25,
-  "3:3": 6,
-  "1:4": 1.5,
-  "2:4": 2,
-  "3:4": 4,
-  "4:4": 10,
-  "1:5": 1.5,
-  "2:5": 2,
-  "3:5": 4,
-  "4:5": 10,
-  "5:5": 12,
-  "1:6": 1.5,
-  "2:6": 2,
-  "3:6": 4,
-  "4:6": 10,
-  "5:6": 12,
-  "6:6": 14,
-  "1:7": 1.5,
-  "2:7": 2,
-  "3:7": 4,
-  "4:7": 10,
-  "5:7": 12,
-  "6:7": 14,
-  "7:7": 16,
-  "1:8": 1.5,
-  "2:8": 2,
-  "3:8": 4,
-  "4:8": 10,
-  "5:8": 12,
-  "6:8": 14,
-  "7:8": 16,
-  "8:8": 19,
-};
 const BOARD_TILE_SIZE = 4;
 const BOARD_TILE_RADIUS = BOARD_TILE_SIZE / 2;
 const BOARD_TILE_STROKE_WIDTH = 0.24;
@@ -821,7 +747,11 @@ function App({ review }: AppProps = {}) {
     }
   }, [courtyard, preview, live.playerId, live.gameId, wire.setGameSpeed]);
   const clientState = demo ? { ...live, gameState: sample as unknown as GameState } : live;
-  const nativeRequest = courtyard && (!live.pendingRequest || screens[live.pendingRequest.type] === "hud");
+  // The answered prompt stays in the wire snapshot until the next request.
+  // Do not briefly reopen the transaction during the gap between receipts.
+  const submittedTransaction = courtyard && live.responsePending && !!live.pendingRequest &&
+    ["BUY_STOCK", "SELL_STOCK", "LIQUIDATION", "INVEST"].includes(live.pendingRequest.type);
+  const nativeRequest = courtyard && (!live.pendingRequest || submittedTransaction || screens[live.pendingRequest.type] === "hud");
 
   const [uri, setUri] = useState(DEFAULT_URI);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
@@ -1063,7 +993,7 @@ function App({ review }: AppProps = {}) {
   const isRollingOrMoving = rollPhaseVisibility.movementDie;
 
   const menuEnabled = courtyard && !blockingPresentationActive && !clientState.responsePending &&
-    !reporterOpen && !stockRequest;
+    !reporterOpen && (!stockRequest || stockRequest.type === "BUY_STOCK");
   useMenuKeys(menuEnabled || (courtyard && activePresentation?.type === "shop_purchase"));
 
   // Pointer input and the keyboard use the same eligible squares and confirmation callback.
@@ -1191,9 +1121,9 @@ function App({ review }: AppProps = {}) {
           <section className="game-layout">
             <BoardPanel
               session={courtyard ? {
-                client: live, demo, requestVisible: nativeRequest && !reporterOpen && !blockingPresentationActive,
+                client: live, demo, requestVisible: nativeRequest && !submittedTransaction && !reporterOpen && !blockingPresentationActive,
                 onStart: () => connect(uri), onSubmit: submitResponse, rent: currentShopRent, capital: remainingShopCapital,
-                liquidationStock: liquidationAssetMode === "stock" ? liquidationRequest : null,
+                liquidationStock: !submittedTransaction && !blockingPresentationActive && liquidationAssetMode === "stock" ? liquidationRequest : null,
                 backFromSale: () => setLiquidationAssetMode("choose"),
                 onPurchaseComplete: () => {
                   if (activePresentation?.type !== "shop_purchase") return;
@@ -2808,69 +2738,6 @@ function MinimapSquareIcon({ square, x, y }: { square: SquareInfo; x: number; y:
   return null;
 }
 
-function rentMultiplier(numOwned: number, numTotal: number): number {
-  if (numOwned <= 0) {
-    return 0;
-  }
-  return RENT_MULTIPLIERS[`${numOwned}:${numTotal}`] ?? 1;
-}
-
-function countDistrictShops(state: GameState, districtId: number): number {
-  return state.board.squares.filter(
-    (square) => square.type === "SHOP" && square.property_district === districtId,
-  ).length;
-}
-
-function countOwnedDistrictShops(state: GameState, districtId: number, ownerId: number): number {
-  return state.board.squares.filter(
-    (square) =>
-      square.type === "SHOP" &&
-      square.property_district === districtId &&
-      square.property_owner === ownerId,
-  ).length;
-}
-
-export function currentShopRent(state: GameState, square: SquareInfo): number {
-  if (square.property_owner === null) {
-    return square.shop_base_rent ?? 0;
-  }
-  if (
-    square.shop_base_rent === null ||
-    square.shop_base_value === null ||
-    square.shop_current_value === null ||
-    square.property_district === null
-  ) {
-    return 0;
-  }
-
-  const numTotal = countDistrictShops(state, square.property_district);
-  const numOwned = countOwnedDistrictShops(state, square.property_district, square.property_owner);
-  const multiplier = rentMultiplier(numOwned, numTotal);
-  return Math.floor(
-    (multiplier * square.shop_base_rent * (2 * square.shop_current_value - square.shop_base_value)) /
-      square.shop_base_value,
-  );
-}
-
-function remainingShopCapital(state: GameState, square: SquareInfo): number {
-  if (
-    square.property_owner === null ||
-    square.shop_base_value === null ||
-    square.shop_current_value === null ||
-    square.property_district === null
-  ) {
-    return 0;
-  }
-  const numTotal = countDistrictShops(state, square.property_district);
-  const numOwned = countOwnedDistrictShops(
-    state,
-    square.property_district,
-    square.property_owner,
-  );
-  const multiplier = MAX_CAP_MULTIPLIERS[`${numOwned}:${numTotal}`] ?? 1;
-  return Math.max(0, Math.floor(multiplier * square.shop_base_value - square.shop_current_value));
-}
-
 function rawGold(value: number | null | undefined): string {
   return formatGold(value);
 }
@@ -3866,16 +3733,24 @@ export function LiquidationChoiceWidget({
 }) {
   const cash = asNumber(request.data.cash);
   const court = useContext(CourtControls);
+  if (court) return (
+    <section className="panel action-panel liquidation-choice-widget" aria-label="Choose an asset to sell">
+      <h2>You're short {formatGold(-cash)}G. What would you like to sell?</h2>
+      <div className="liquidation-asset-options">
+        <button type="button" disabled={!hasStock} onClick={() => onChoose("stock")}>Sell stocks</button>
+        <button type="button" disabled={!hasShops} onClick={() => onChoose("shop")}>Sell a shop</button>
+      </div>
+    </section>
+  );
   return (
     <section className="panel action-panel liquidation-choice-widget" aria-label="Choose an asset to sell">
       <header className="panel-header prompt-header">
         <CourtSeal/>
         <div>
-          <p className="eyebrow">{court ? "Cash shortfall" : "Negative Ready Cash"}</p>
+          <p className="eyebrow">Negative Ready Cash</p>
           <h2>Choose What to Sell</h2>
           <p>
-            {court ? `Raise ${formatGold(-cash)} gold to cover your shortfall.` :
-              `Ready cash is ${formatGold(cash)}. Sell assets until it is nonnegative.`}
+            Ready cash is {formatGold(cash)}. Sell assets until it is nonnegative.
           </p>
         </div>
       </header>

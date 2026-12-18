@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { CourtNotice } from "./CourtNotice";
 import { Growth, purchaseTour } from "./Growth";
 import { adjustedRent } from "./models";
-import { isExchangeRequest, TrodainHud } from "./TrodainHud";
+import { isExchangeRequest, TrodainHud, useStockOffer } from "./TrodainHud";
 import { TrodainDie } from "./TrodainDie";
 import { ROUTE_MS, STEP_MS } from "./camera";
 import { CourtSound } from "./sound";
 import { createCourt, type Frame } from "./scene";
+import { useInvestment } from "./Investment";
 import { ShopInfo } from "./ShopInfo";
 import { getPathKeyActions } from "../controls";
 import { readableType } from "../format";
@@ -63,14 +64,19 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   const [visit,setVisit]=useState({id:"",index:0});
   const index=visit.id===active?.requestId?visit.index:0;
   const tour=purchaseTour(active,index);
-  const target=!!active&&tour.active ? tour.stop?.square_id??Number(active.data.square_id) : null;
+  const investmentResult=active?.type==="shop_investment"?{
+    id:active.requestId,squareId:Number(active.data.square_id),oldPrice:Number(active.data.old_price),
+    newPrice:Number(active.data.new_price),oldValue:active.data.old_value==null?undefined:Number(active.data.old_value),
+  }:undefined;
+  const target=active&&tour.active ? tour.stop?.square_id??Number(active.data.square_id) : investmentResult?.squareId;
   const pending=client.pendingRequest;
   const purchased=client.responsePending&&(pending?.type==="BUY_SHOP"||pending?.type==="FORCED_BUYOUT");
   const request=session.liquidationStock ?? (requestVisible&&!purchased?pending:null);
   const winding=!!armed&&request===armed&&!demo&&!cpu&&!active&&client.status==="connected"&&
     client.gameOverWinner===undefined&&ready;
   const casting=!active&&(winding||aiCast||rolling);
-  const trading=isExchangeRequest(request);
+  const stockOffer=useStockOffer(request);
+  const trading=isExchangeRequest(request)&&!stockOffer.asking;
   const hudRequest=casting||landing||handoff?null:request;
   const cpuWindup=useRef(0);
   const busy=client.responsePending||!!active||client.status==="connecting"||casting||landing||handoff||!ready;
@@ -92,11 +98,13 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     released.current=true;
     onSubmit("roll");
   }
-  const selection=active||trading||request?.type==="INVEST"?null:squareSelection;
+  const investment=useInvestment(state,hudRequest);
+  const investing=investment&&investment.phase!=="ask"?investment:undefined;
+  const selection=active||trading||stockOffer.asking||pending?.type==="INVEST"?null:squareSelection;
   const winner=client.gameOverWinner;
-  const shot=winner!=null?"victory":tour.active?"growth":focusDistrictId!==null?"market":
+  const shot=winner!=null?"victory":(tour.active||investmentResult)?"growth":focusDistrictId!==null?"market":
     trading?"exchange":(winding||aiCast)?"dice":
-    selection?(selectedSquare&&selection.eligibleSquareIds.has(selectedSquare.id)?"cursor":"survey"):
+    investing?"cursor":selection?(selectedSquare&&selection.eligibleSquareIds.has(selectedSquare.id)?"cursor":"survey"):
     request?.type==="FORCED_BUYOUT"?"purchase":"follow";
   const paths=new Map<number,string>();
   for(const choice of choices) {
@@ -107,19 +115,27 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     if(id!==undefined)paths.set(id,choice.key.toUpperCase());
   }
   const frame:Frame={
-    shot,winner,
+    shot,winner,investmentResult,
+    investment:investment?.phase==="ask"?undefined:investment?.phase,
     growth:active&&tour.active?{
       id:active.requestId, purchased:Number(active.data.square_id), stops:tour.stops,
       step:tour.step, revealMs:tour.revealMs, pulseMs:tour.pulseMs,
     }:undefined,
     state:state!,rent,demo,focusDistrict:focusDistrictId,
-    selecting:!!selection, chosen:selection?.chosenSquareIds,
+    selecting:!!selection||!!investing, chosen:selection?.chosenSquareIds,
     paths,
-    eligible:selection?.eligibleSquareIds??new Set(choices.flatMap(c=>c.squareId===undefined?[]:[c.squareId])),
-    selected:target ?? (selection?selectedSquare?.id??null:inspect),
+    eligible:investing?.eligible??selection?.eligibleSquareIds??new Set(choices.flatMap(c=>c.squareId===undefined?[]:[c.squareId])),
+    selected:target ?? investing?.square?.id ?? (selection?selectedSquare?.id??null:inspect),
     step:()=>audio.current.play("step"),
     pick(id,confirm){
-      if(busy)return;
+      if(busy||stockOffer.asking)return;
+      if(investment) {
+        if(investment.phase==="select"&&investment.eligible.has(id)){
+          audio.current.play("click");
+          investment.change(confirm?"amount":"select",id);
+        }
+        return;
+      }
       // Pointer interaction during travel inspects the tile only.
       if(selection) {
         if(!selection.eligibleSquareIds.has(id))return;
@@ -154,7 +170,8 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     scene.current?.reset();
     setOverview(false);
     setInspect(null);
-  },[demo,client.pendingRequest?.type,winner,active?.requestId,session.liquidationStock]);
+  },[demo,client.pendingRequest?.type,winner,active?.requestId,session.liquidationStock,
+    investment?.phase,investing?.square?.id,stockOffer.asking]);
   // A charge belongs to this exact prompt. A resync or change of turn
   // must not allow the next Space press to answer a different question.
   useEffect(()=>{
@@ -215,7 +232,8 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   const buying=request?.type==="BUY_SHOP"||request?.type==="FORCED_BUYOUT";
   const landingId=!landing&&!overview&&!casting&&(request?.type==="CONFIRM_STOP"||buying)
     ? Number(request.data.square_id):null;
-  const sq=selection||active||!ready?null:state.board.squares.find(s=>s.id===(inspect??landingId));
+  const sq=selection||active||!ready||investment?.phase==="amount"?null:
+    investment?investment.square:state.board.squares.find(s=>s.id===(inspect??landingId));
   const current=state.players[state.current_player_index];
   const status=demo?(client.status==="connecting"?"Joining match…":undefined):
     !active&&!casting&&!inspect&&handoff?(cpu?"Player "+current?.player_id+"’s turn":"Your turn"):undefined;
@@ -232,8 +250,10 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
         }
       }}/>}
     {ready&&<TrodainHud state={state} casting={casting} request={hudRequest} playerId={demo?null:client.playerId}
-      buyerId={active?.type==="shop_purchase"?Number(active.data.buyer_id??active.playerId):purchased?pending?.player_id:undefined}
-      rent={(s,sq)=>adjustedRent(sq,rent(s,sq))} capital={session.capital} onBack={session.backFromSale}
+      buyerId={active?.type==="shop_purchase"?Number(active.data.buyer_id??active.playerId):
+        purchased||(!active&&pending?.type==="LIQUIDATION"&&!client.responsePending)?pending?.player_id:undefined}
+      investment={investment} stockOffer={stockOffer} draw={(canvas,id)=>scene.current?.illustrate(canvas,id)}
+      baseRent={rent} rent={(s,sq)=>adjustedRent(sq,rent(s,sq))} capital={session.capital} onBack={session.backFromSale}
       onSubmit={submit} onStart={demo?()=>{
         audio.current.enable(sound);
         void audio.current.startMusic();
@@ -246,6 +266,8 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
       sound={sound} onSound={()=>{audio.current.enable(!sound);audio.current.play("click");setSound(!sound)}}
       onZoom={n=>scene.current?.magnify(n)}/>}
     {sq?.type==="SHOP"?<ShopInfo state={state} playerId={demo?null:client.playerId} square={sq} rent={rent(state,sq)}
+      investing={!!investment}
+      capital={investment?.offer?.square.id===sq.id?investment.offer.capital:session.capital(state,sq)}
       buying={buying&&inspect===null} draw={(canvas,id)=>scene.current?.illustrate(canvas,id)}
       dismiss={inspect!==null?()=>setInspect(null):undefined}/>:
       sq&&inspect!==null&&<button className="court-details" onClick={()=>setInspect(null)}>

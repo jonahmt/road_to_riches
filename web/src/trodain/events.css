@@ -207,6 +207,22 @@
 }
 .trodain .game-side .action-panel button:disabled { opacity: .55; filter: saturate(.4); }
 
+/* Keep Send visible with the adjustment. On a short board the map would
+   occupy the space directly under this taller negotiation panel. */
+.trodain.is-playing:has(.counter-offer-widget) .th-map { display:none; }
+.trodain.is-playing .game-side .action-panel:has(.counter-offer-widget) {
+  --event-clearance: 3vh;
+}
+@media (min-width:780px) and (min-aspect-ratio:13/10) {
+  .trodain.is-playing .game-side .action-panel:has(.counter-offer-widget) {
+    --event-width:clamp(300px,32vw,480px);
+  }
+}
+@media (max-height:470px) {
+  .trodain .game-side .action-panel:has(.counter-offer-widget) .prompt-header p { display:none; }
+  .trodain .game-side .action-panel:has(.counter-offer-widget) .court-seal { width:2em; }
+}
+
 @media (height < 710px), (width < 780px), (max-aspect-ratio: 13/10) {
   .trodain.is-playing:has(.game-side .action-panel) .th-map { display: none; }
   .trodain.is-playing { --event-clearance: 3vh; }
@@ -255,5 +271,58 @@
   .trodain.is-playing:has(.court-shop header button) .game-side .action-panel,
   .trodain.is-playing:has(.court-shop header button) .th-slot[data-prompt=INVEST] .th-panel {
     max-height: calc(100dvh - var(--event-top) - var(--inspection-space));
+  }
+}
+
+/* Forced sale begins with the same short choice and personal balance strip
+   as the original court. Leave the center of the board unobstructed. */
+.trodain.is-playing .game-side .action-panel.liquidation-choice-widget {
+  --event-width:min(36vw,64vh);
+  backdrop-filter:none;
+  left:6.25vw;
+  padding:0;
+  background:none;
+  border:0;
+  box-shadow:none;
+  overflow:visible;
+  color:#fff6d9;
+  font:700 clamp(15px,min(2.15vw,3.85vh),36px)/1.2 Georgia,serif;
+}
+.th-hud .th-buyer .th-value b[data-deficit] { color:#ff9288; }
+.trodain .liquidation-choice-widget h2 {
+  font:inherit;
+  color:inherit;
+  margin:0;
+  padding:.55em .72em;
+  background:var(--event-night);
+  border-block:2px solid #d8b574;
+  box-shadow:var(--event-frame);
+}
+.trodain .game-side .liquidation-choice-widget .liquidation-asset-options {
+  display:grid;
+  width:78%;
+  gap:0;
+  grid-template-columns:1fr;
+  background:var(--event-night);
+  border-block:2px solid #d8b574;
+  padding:.18em;
+}
+.trodain.is-playing .game-side .liquidation-choice-widget .liquidation-asset-options button {
+  display:block;
+  min-height:1.58em;
+  padding:.12em .45em;
+  border:none;
+  box-shadow:none;
+  font:inherit;
+  text-align:left;
+}
+.trodain.is-playing .game-side .liquidation-choice-widget .liquidation-asset-options button:not([data-court-focus],:hover,:focus-visible) {
+  background:transparent;
+  color:inherit;
+}
+@media(max-width:780px),(max-aspect-ratio:13/10) {
+  .trodain.is-playing .game-side .action-panel.liquidation-choice-widget {
+    --event-width:min(75vw,310px);
+    top:max(96px,15vh);
   }
 }
