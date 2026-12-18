@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
@@ -240,7 +241,7 @@ export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,ani
   }
   if(tile.model===name && tile.owner===owner) return moved;
   const replaced=tile.piece!==null;
-  tile.birth=animate&&replaced?performance.now():0;
+  tile.birth=animate&&replaced?gameClock.now():0;
   tile.owner=owner;
   tile.model=name;
   if(tile.piece) clearPiece(tile.piece);

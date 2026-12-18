@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
@@ -156,10 +157,10 @@ function Balances({ cash, worth, buyer = false }: { cash: number; worth: number;
       return;
     }
     // Interrupt a count at the visible value when another payment arrives.
-    const began = performance.now();
+    const began = gameClock.now();
     let frame = 0;
-    function tick(now: number) {
-      const t = Math.min(1, Math.max(0, (now - began) / 540));
+    function tick(wallTime: number) {
+      const t = Math.min(1, Math.max(0, (gameClock.now(wallTime) - began) / 540));
       const remaining = (1 - t) ** 3;
       const next = {
         cash: Math.round(cash + (start.cash - cash) * remaining),
@@ -177,8 +178,8 @@ function Balances({ cash, worth, buyer = false }: { cash: number; worth: number;
 
   useEffect(() => {
     if (!change.amount) return;
-    const timer = window.setTimeout(() => setChange({ amount: 0, id: change.id }), 1850);
-    return () => window.clearTimeout(timer);
+    const timer = gameClock.setTimeout(() => setChange({ amount: 0, id: change.id }), 1850);
+    return () => gameClock.clearTimeout(timer);
   }, [change]);
 
   return <>

@@ -6,7 +6,7 @@ import ts from "typescript";
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === "../stockOverlay") return next(specifier + ".ts", context);
+    if (specifier === "../stockOverlay" || specifier === "./gameClock") return next(specifier + ".ts", context);
     return next(specifier, context);
   },
   load(url, context, next) {

@@ -10,6 +10,7 @@ import asyncio
 import logging
 import threading
 from collections import deque
+from time import monotonic
 from typing import Any
 
 from road_to_riches.engine.affordability import stock_liquidation_value
@@ -22,6 +23,7 @@ from road_to_riches.protocol import (
     InputRequest,
     InputRequestType,
     PresentationRequest,
+    ai_presentation_seconds,
     encode,
     msg_dice,
     msg_game_over,
@@ -39,6 +41,32 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAX_OUTBOUND_MESSAGES = 128
 
 
+class AIPacing:
+    """One adjustable AI clock per local game, waited on only by its game thread."""
+
+    def __init__(self, decision_delay: float, presentation_delay: float) -> None:
+        self.decision_delay = decision_delay
+        self.presentation_delay = presentation_delay
+        self._changed = threading.Condition()
+        self._speed = 1.0
+        self._deadline = 0.0
+
+    def set_speed(self, speed: float) -> None:
+        with self._changed:
+            now = monotonic()
+            # Only the remaining game time changes, including on a slower setting.
+            remaining = max(0.0, self._deadline - now) * self._speed
+            self._speed = speed
+            self._deadline = now + remaining / speed
+            self._changed.notify()
+
+    def wait(self, seconds: float) -> None:
+        with self._changed:
+            self._deadline = monotonic() + seconds / self._speed
+            while (remaining := self._deadline - monotonic()) > 0:
+                self._changed.wait(remaining)
+
+
 class WebSocketPlayerInput(PlayerInput):
     """PlayerInput that routes requests to specific player clients.
 
@@ -53,11 +81,13 @@ class WebSocketPlayerInput(PlayerInput):
         game_id: str | None = None,
         *,
         max_outbound_messages: int = DEFAULT_MAX_OUTBOUND_MESSAGES,
+        ai_pacing: AIPacing | None = None,
     ) -> None:
         if max_outbound_messages < 1:
             raise ValueError("max_outbound_messages must be at least 1")
         self._loop = loop
         self._game_id = game_id
+        self.ai_pacing = ai_pacing
         self._max_outbound_messages = max_outbound_messages
         self._player_ws: dict[int, Any] = {}  # player_id -> WebSocket
         self._ws_players: dict[int, list[int]] = {}  # ws id -> list of player_ids
@@ -430,6 +460,10 @@ class WebSocketPlayerInput(PlayerInput):
         self._response_ready.wait()
         self._expecting_player = None
         self._expecting_request_type = None
+        # The browser already has the prompt. Wait after the authorized AI
+        # response so disconnects during this interval cannot strand the turn.
+        if self.ai_pacing is not None and req.player_id != 0:
+            self.ai_pacing.wait(self.ai_pacing.decision_delay)
         self._pending_request = None
         logger.debug("Got response: %r", self._response)
         return self._response
@@ -909,6 +943,11 @@ class WebSocketPlayerInput(PlayerInput):
             request.player_id,
         )
         self._presentation_ack_ready.wait()
+        if self.ai_pacing is not None and request.player_id != 0:
+            purchase = request.data if request.presentation_type == "shop_purchase" else None
+            self.ai_pacing.wait(
+                ai_presentation_seconds(self.ai_pacing.presentation_delay, purchase)
+            )
         self._broadcast(msg_presentation_resolved(request.request_id, game_id=self._game_id))
         self._pending_presentation = None
         logger.debug("Presentation %s acknowledged", request.request_id)

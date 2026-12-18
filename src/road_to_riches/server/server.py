@@ -48,7 +48,7 @@ from road_to_riches.server.reporting import (
     ReportValidationError,
     find_repo_root,
 )
-from road_to_riches.server.server_input import WebSocketPlayerInput
+from road_to_riches.server.server_input import AIPacing, WebSocketPlayerInput
 from road_to_riches.server.session import (
     DEFAULT_AI_DELAY,
     DEFAULT_AI_PRESENTATION_DELAY,
@@ -178,6 +178,9 @@ class GameServer:
                 msg_type = msg.get("msg")
                 if msg_type == "list_games":
                     await ws.send(encode(msg_games_list(self._discoverable_sessions())))
+                    continue
+                if msg_type == "set_game_speed":
+                    self._set_game_speed(ws, msg)
                     continue
                 try:
                     session = self._sessions.resolve_message_session(msg)
@@ -467,11 +470,38 @@ class GameServer:
             debug_mode=self._debug_mode,
         )
 
+    def _set_game_speed(self, ws: ServerConnection, msg: dict) -> None:
+        """Only the current local courtyard player can adjust AI pacing."""
+        session = self._default_session
+        speed = msg.get("speed")
+        if (
+            session is None
+            or session.finished
+            or msg.get("game_id") != session.session_id
+            or type(msg.get("player_id")) is not int
+            or msg["player_id"] != 0
+            or session.player_to_ws.get(0) is not ws
+            or session.player_input is None
+            or session.player_input.ai_pacing is None
+            or type(speed) not in (int, float)
+            or speed not in (1, 1.5, 2)
+        ):
+            logger.warning("Ignoring invalid or unauthorized game speed request")
+            return
+        session.player_input.ai_pacing.set_speed(speed)
+
     def _prepare_session(self, session: GameSession) -> None:
         if session.player_input is None:
             assert self._loop is not None
+            pacing = None
+            if (
+                session is self._default_session
+                and session.num_humans == 1
+                and os.environ.get("RTR_TRODAIN_SHOP_PRESENTATIONS") == "1"
+            ):
+                pacing = AIPacing(session.ai_delay, session.ai_presentation_delay)
             session.attach_player_input(
-                WebSocketPlayerInput(self._loop, game_id=session.session_id)
+                WebSocketPlayerInput(self._loop, game_id=session.session_id, ai_pacing=pacing)
             )
 
     def _discoverable_sessions(self) -> list[dict]:
@@ -747,6 +777,9 @@ class GameServer:
 
     def _spawn_ai_clients(self, session: GameSession, host: str, port: int) -> None:
         """Spawn AI client subprocesses for each AI player slot."""
+        server_paced = (
+            session.player_input is not None and session.player_input.ai_pacing is not None
+        )
         for i in range(session.num_ai):
             player_id = session.num_humans + i
             cmd = [
@@ -760,9 +793,9 @@ class GameServer:
                 "--player-id",
                 str(player_id),
                 "--delay",
-                str(session.ai_delay),
+                str(0 if server_paced else session.ai_delay),
                 "--presentation-delay",
-                str(session.ai_presentation_delay),
+                str(0 if server_paced else session.ai_presentation_delay),
                 "--game-id",
                 session.session_id,
             ]
@@ -815,17 +848,11 @@ class GameServer:
         assert session.player_input is not None
         assert self._loop is not None
 
-        # Purchase tours are enabled only by the dedicated courtyard launcher.
-        courtyard = (
-            session is self._default_session
-            and session.num_humans == 1
-            and os.environ.get("RTR_TRODAIN_SHOP_PRESENTATIONS") == "1"
-        )
         session.game_loop = GameLoop(
             session.config,
             session.player_input,
             saved_state=session.saved_state,
-            shop_purchase_presentations=courtyard,
+            shop_purchase_presentations=session.player_input.ai_pacing is not None,
         )
         logger.info(
             "Game started: %s, %d players (%d human, %d AI)",

@@ -11,6 +11,13 @@ const bundle = await build({
   root: fileURLToPath(new URL("../", import.meta.url)),
   configFile: false,
   logLevel: "error",
+  // Expose the component's own bundled clock so speed changes reach its timers.
+  plugins: [{
+    name: "growth-clock",
+    transform(code, id) {
+      if (id.endsWith("/trodain/Growth.tsx")) return code + '\nexport { gameClock };';
+    },
+  }],
   build: {
     ssr: "./src/trodain/Growth.tsx",
     write: false,
@@ -18,7 +25,7 @@ const bundle = await build({
   },
 });
 assert.ok("output" in bundle && bundle.output[0].type === "chunk");
-function load(code: string): Promise<typeof import("../src/trodain/Growth.tsx")> {
+function load(code: string): Promise<typeof import("../src/trodain/Growth.tsx") & typeof import("../src/trodain/gameClock.ts")> {
   return import("data:text/javascript;base64," + Buffer.from(code + "\n//# sourceURL=growth.mjs").toString("base64"));
 }
 const source = bundle.output[0].code;
@@ -97,9 +104,8 @@ test("human confirmations follow the glow, while AI tours end without a human AC
   `);
   const mounted = await load(source.replace(import.meta.resolve("react"), hooks));
   const effects = await import(hooks);
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  Object.defineProperty(globalThis, "window", { configurable: true, value: globalThis });
-  t.after(() => { Reflect.deleteProperty(globalThis, "window"); });
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  t.mock.method(performance, "now", () => Date.now());
   let calls = 0;
   function draw(presentation: PresentationState, index = 0) {
     effects.reset();
@@ -163,4 +169,25 @@ test("human confirmations follow the glow, while AI tours end without a human AC
   start({ ...aiExpansion, requiresAcknowledgment: false }, 4);
   t.mock.timers.tick(2550);
   assert.equal(calls, 6, "the offline AI gallery advances on its own");
+
+  start(first);
+  t.mock.timers.tick(250);
+  mounted.gameClock.setSpeed(2);
+  t.mock.timers.tick(299);
+  assert.equal(calls, 6);
+  t.mock.timers.tick(1);
+  assert.equal(calls, 7, "only the remaining 600 game milliseconds run at double speed");
+
+  const sped = { ...expansion, requestId: "accelerated" };
+  start(sped, 1);
+  t.mock.timers.tick(249);
+  assert.doesNotMatch(draw(sped, 1), /Rent/);
+  t.mock.timers.tick(1);
+  assert.match(draw(sped, 1), /Rent/);
+  mounted.gameClock.setSpeed(1.5);
+  t.mock.timers.tick(566);
+  assert.doesNotMatch(draw(sped, 1), /<button/);
+  t.mock.timers.tick(1);
+  assert.match(draw(sped, 1), /aria-label="Continue"/);
+  assert.equal(calls, 7, "speed changes never confirm a human purchase");
 });

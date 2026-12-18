@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { GameSpeed } from "./trodain/gameClock";
 import {
   PLAYER_CONTROL_REPLACED_CLOSE_CODE,
   playerControlReplacementReason,
@@ -472,6 +473,15 @@ export function useGameClient(defaultUri: string, keepResults = false) {
     [send],
   );
 
+  const setGameSpeed = useCallback((speed: GameSpeed) => {
+    // A pacing change is independent of any outstanding choice or acknowledgment.
+    const game = gameIdRef.current;
+    const player = playerIdRef.current;
+    if (game !== LOCAL_DEFAULT_GAME_ID || player !== LOCAL_DEFAULT_PLAYER_ID ||
+        socketRef.current?.readyState !== WebSocket.OPEN) return;
+    send({ msg: "set_game_speed", speed, game_id: game, player_id: player });
+  }, [send]);
+
   const saveGame = useCallback(
     (saveName?: string) => {
       send({
@@ -557,6 +567,7 @@ export function useGameClient(defaultUri: string, keepResults = false) {
     connect,
     disconnect,
     submitResponse,
+    setGameSpeed,
     saveGame,
     requestSync,
     submitReport,

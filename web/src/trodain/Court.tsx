@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import { useEffect, useRef, useState } from "react";
 import { CourtNotice } from "./CourtNotice";
 import { Growth, purchaseTour } from "./Growth";
@@ -164,15 +165,15 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
       setLanding(false);return;
     }
     setLanding(true);
-    const id=window.setTimeout(()=>setLanding(false),request.type==="CONFIRM_STOP"?360:STEP_MS);
-    return ()=>clearTimeout(id);
+    const id=gameClock.setTimeout(()=>setLanding(false),request.type==="CONFIRM_STOP"?360:STEP_MS);
+    return ()=>gameClock.clearTimeout(id);
   },[request]);
   useEffect(()=>{
     if(!dice?.animationId){setRolling(false);return}
-    clearTimeout(cpuWindup.current);setHandoff(false);setAiCast(false);
+    gameClock.clearTimeout(cpuWindup.current);setHandoff(false);setAiCast(false);
     setArmed(null);setRolling(true);audio.current.play("dice");
-    const id=setTimeout(()=>setRolling(false),cpu?STEP_MS*4.25:ROUTE_MS);
-    return ()=>clearTimeout(id);
+    const id=gameClock.setTimeout(()=>setRolling(false),cpu?STEP_MS*4.25:ROUTE_MS);
+    return ()=>gameClock.clearTimeout(id);
   },[dice?.animationId]);
   useEffect(()=>{
     if(active&&active.type!=="suit_collected")audio.current.play(sounds[active.type as keyof typeof sounds]??"click");
@@ -206,9 +207,9 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     const entering=!demo&&!active&&winner===undefined&&(cpu||request?.type==="PRE_ROLL");
     setHandoff(entering);
     if(!entering)return;
-    const enter=cpuWindup.current=window.setTimeout(()=>{setHandoff(false);if(cpu)setAiCast(true)},cpu?220:420);
-    const timeout=window.setTimeout(()=>setAiCast(false),950);
-    return ()=>{clearTimeout(enter);clearTimeout(timeout)};
+    const enter=cpuWindup.current=gameClock.setTimeout(()=>{setHandoff(false);if(cpu)setAiCast(true)},cpu?220:420);
+    const timeout=gameClock.setTimeout(()=>setAiCast(false),950);
+    return ()=>{gameClock.clearTimeout(enter);gameClock.clearTimeout(timeout)};
   },[state?.current_player_index,demo,winner]);
   if(!state)return null;
   const buying=request?.type==="BUY_SHOP"||request?.type==="FORCED_BUYOUT";

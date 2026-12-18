@@ -840,6 +840,18 @@ Ctrl+C stops both services and the AI processes.
 Set `RTR_TRODAIN_WEB_PORT` and `RTR_TRODAIN_SERVER_PORT` to distinct
 unused ports to run a separate preview alongside an existing match.
 
+**Tab** cycles courtyard speed through **1× → 1.5× → 2× → 1×**. The
+speed indicator also works as a button. A held key advances only once.
+The speed selected in preview carries into the match and is sent again
+on reconnect. Text editing, report forms and modified shortcuts keep their
+keyboard behavior. A page reload starts at 1×.
+
+The courtyard clock tracks game time continuously across speed changes
+and reschedules the remaining time on active waits. Scene motion, dice,
+the arcade, shop tours and HUD counters use that clock. CSS animations
+and transitions use the same playback rate. Keyboard timing, sound and
+music stay on real time. Player choices still wait for input at every speed.
+
 **Play match** starts *Pennants in the Sun*, an original, soft orchestral
 piece in 6/8 at 66⅔ dotted quarters per minute. The recording combines
 local GarageBand instruments with custom plucked strings and percussion.

@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import { useEffect, useEffectEvent, useState } from "react";
 import { formatGold } from "../format";
 import type { PresentationState } from "../presentationQueue";
@@ -75,13 +76,13 @@ export function Growth({ presentation, index, onAdvance, playerId }: GrowthProps
   const advance = useEffectEvent(onAdvance);
   useEffect(() => {
     if (!active) return;
-    const show = revealMs ? window.setTimeout(() => reveal(stepKey), revealMs) : undefined;
-    const ready = pulseMs ? window.setTimeout(() => finish(stepKey), revealMs + pulseMs) : undefined;
-    const next = automatic ? window.setTimeout(() => advance(), duration) : undefined;
+    const show = revealMs ? gameClock.setTimeout(() => reveal(stepKey), revealMs) : undefined;
+    const ready = pulseMs ? gameClock.setTimeout(() => finish(stepKey), revealMs + pulseMs) : undefined;
+    const next = automatic ? gameClock.setTimeout(() => advance(), duration) : undefined;
     return () => {
-      window.clearTimeout(show);
-      window.clearTimeout(ready);
-      window.clearTimeout(next);
+      gameClock.clearTimeout(show);
+      gameClock.clearTimeout(ready);
+      gameClock.clearTimeout(next);
     };
   }, [stepKey, active, automatic, revealMs, pulseMs, duration]);
 

@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import * as T from "three";
 import { SHOTS, GAME_FOV, STEP_MS, OPENING_ANGLE, openingFrame, districtFrame, blend, frameDelta, shopSlide, heightAt, type Shot } from "./camera";
 import { addAmbience } from "./ambience";
@@ -85,7 +86,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   const pointer=anchor("court-pointer");
   pointer.hidden=true;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-  let frame=initial,assets:Assets|undefined,disposed=false,raf=0,last=0;
+  let frame=initial,assets:Assets|undefined,disposed=false,raf=0,last=0,lastWall=0;
   let animateCourt: ReturnType<typeof addAmbience> | undefined;
   const keys=new Map<number,HTMLElement>();
   let overview=false,zoom=1,manual=false,focus=!initial.demo;
@@ -162,7 +163,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     if(visitChanged) {
       flash.hidden=true;
       heldDistrict=null;
-      growthStart=performance.now();
+      growthStart=gameClock.now();
       departure.copy(center);
       if(next.growth){
         manual=overview=false;zoom=1;drag=null;hover.clear();
@@ -170,7 +171,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       }
     }else if(!next.growth&&state!==prev.state&&!next.demo&&!prev.demo) {
       const district=transferredDistrict(prev.state,state);
-      if(district!==null){heldDistrict=district;holdUntil=performance.now()+140}
+      if(district!==null){heldDistrict=district;holdUntil=gameClock.now()+140}
     }
     const active=state.players[state.current_player_index];
     if(next.selecting&&!prev.selecting){manual=false;zoom=1}
@@ -233,7 +234,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       if(pawn.to.distanceToSquared(dest)>.0001) {
         renderer.shadowMap.needsUpdate=true;
         const hop=pawn.square!==-1&&next.demo===prev.demo&&pawn.square!==player.position;
-        pawn.began=hop?performance.now():0;
+        pawn.began=hop?gameClock.now():0;
         pawn.from.copy(hop?pawn.group.position:dest);
         pawn.to.copy(dest);
         if(hop) frame.step();
@@ -295,13 +296,17 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-100,100)*.002));
   },{passive:false,signal:controls.signal});
 
-  function tick(now:number) {
+  function tick(wallTime:number) {
     if(disposed)return;
     raf=requestAnimationFrame(tick);
-    if(document.hidden||now<=last)return;
-    const dt=frameDelta(now,last);
+    const now=gameClock.now(wallTime);
+    if(document.hidden||wallTime<=lastWall||now<=last)return;
+    // Apply the long-frame limit to wall time. A normal 30 Hz frame at
+    // double speed advances by 66.7 game milliseconds, including mid-frame changes.
+    const dt=(now-last)*frameDelta(wallTime,lastWall)/(wallTime-lastWall);
     const t=now*.001;
     last=now;
+    lastWall=wallTime;
     if(!reduced.matches)animateCourt?.(t);
     const cursor=frame.shot==="cursor"||frame.shot==="growth";
     const visit=frame.growth;
@@ -462,8 +467,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       portraitRequest=null;
       if(target.isConnected) drawPortrait(target,id);
     }
-    if(moving||wasMoving||(!reduced.matches&&now-lastShadow>=230))renderer.shadowMap.needsUpdate=true;
-    if(renderer.shadowMap.needsUpdate)lastShadow=now;
+    if(moving||wasMoving||(!reduced.matches&&wallTime-lastShadow>=230))renderer.shadowMap.needsUpdate=true;
+    if(renderer.shadowMap.needsUpdate)lastShadow=wallTime;
     wasMoving=moving;
     renderer.render(scene,camera);
   }

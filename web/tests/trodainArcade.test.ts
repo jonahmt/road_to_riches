@@ -11,7 +11,7 @@ import type { PresentationState } from "../src/presentationQueue.ts";
 const hooks = registerHooks({
   resolve(path, context, next) {
     if (path === "./Locator") return next(path + ".tsx", context);
-    if (path === "../boardColors" || path === "../format") return next(path + ".ts", context);
+    if (path === "../boardColors" || path === "../format" || path === "./gameClock") return next(path + ".ts", context);
     return next(path, context);
   },
   load(url, context, next) {

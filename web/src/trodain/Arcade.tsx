@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import { type CSSProperties, useEffect, useState } from "react";
 import { SUIT_COLORS } from "../boardColors";
 import { formatGold } from "../format";
@@ -51,8 +52,8 @@ function Cabinet({ presentation, assignedPlayerId, onContinue }: ArcadeProps) {
 
   useEffect(() => {
     if (!spinning) return;
-    const timer = window.setTimeout(() => setSpinning(false), stops[2] + 90);
-    return () => window.clearTimeout(timer);
+    const timer = gameClock.setTimeout(() => setSpinning(false), stops[2] + 90);
+    return () => gameClock.clearTimeout(timer);
   }, [spinning]);
 
   useEffect(() => {

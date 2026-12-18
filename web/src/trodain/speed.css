@@ -1,0 +1,99 @@
+/* Keep the rate beside the camera controls without changing the board's hit area. */
+.trodain .court-speed {
+  position: fixed;
+  z-index: 48;
+  top: 2vh;
+  right: calc(2vw + 18.5em);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .34em;
+  min-height: 0;
+  height: 3.18em;
+  padding: 0 .83em;
+  border: 1.5px solid #ebc87e;
+  border-radius: 5px 13px 5px 12px;
+  background: linear-gradient(145deg, #2b4260, #12213b 70%, #1c3050);
+  box-shadow: inset 0 0 0 2px #142139, inset 0 0 0 3px #dcb56c89,
+    0 2px 0 1px #101c30, 0 4px 10px #1015205e;
+  color: #ffdb88;
+  font: 700 clamp(12px, 1vw, 15px)/1 system-ui, sans-serif;
+  touch-action: manipulation;
+  user-select: none;
+}
+.court-speed kbd {
+  padding: .21em .38em;
+  background: linear-gradient(#fff4cf, #f0c378);
+  border: 1px solid #fff0ba;
+  border-radius: 4px;
+  box-shadow: 0 2px #a4723a, 0 3px #091124;
+  color: #18253c;
+  font: inherit;
+}
+.court-speed svg { width: 1.12em; }
+.court-speed span {
+  width: 1.95em;
+  font: bold 1.32em/1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: 0 2px #101b32;
+}
+.court-speed:active kbd { transform: translateY(1px); }
+.trodain:has(.th-hud[data-view=preview]) .court-speed {
+  top: clamp(16px, 3.2vh, 38px);
+  right: calc(clamp(16px, 2vw, 36px) + 11.2em);
+}
+@media (max-height: 685px), (max-width: 1020px) {
+  .trodain .court-speed { height: 34px; font-size: 12px; right: calc(2vw + 200px); }
+  .trodain:has(.th-hud[data-view=preview]) .court-speed { top: 14px; right: 136px; }
+}
+@media (max-aspect-ratio: 13/10), (width < 780px) {
+  .trodain .court-speed, .trodain:has(.th-hud[data-view=preview]) .court-speed {
+    top: max(12px, env(safe-area-inset-top));
+    right: 196px;
+    height: 32px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 640px) {
+  .trodain .court-speed {
+    top: calc(max(12px, env(safe-area-inset-top)) + 37px);
+    right: 12px;
+    height: 28px;
+    padding-inline: .68em;
+  }
+  .court-speed svg { display: none; }
+  .court-speed kbd { padding-block: .08em; }
+}
+@media (max-width: 470px) {
+  .trodain .court-speed, .trodain:has(.th-hud[data-view=preview]) .court-speed {
+    top: calc(max(12px, env(safe-area-inset-top)) + 33px);
+    right: 80px;
+    height: 29px;
+  }
+  .trodain:has([data-prompt=INVEST],.game-side .action-panel) .court-speed {
+    right: 12px;
+    top: calc(max(12px, env(safe-area-inset-top)) + 71px);
+  }
+}
+@media (max-width: 360px), (471px <= width <= 530px) {
+  .trodain:has(.th-hud[data-view=preview]) .court-speed { top: auto; bottom: 18px; right: auto; left: 12px; }
+}
+@media (max-width: 340px) {
+  .trodain .court-speed { padding-inline: .38em; gap: .15em; }
+  .court-speed span { width: 1.73em; }
+  .court-speed kbd { padding-inline: .25em; }
+}
+/* Full-screen events and the market replace the camera tools. */
+.trodain:has(.court-exchange,.ce-overlay,.court-growth,.ta-overlay) .court-speed {
+  top: max(7px, 1.4vh, env(safe-area-inset-top));
+  right: max(12px, 2vw);
+}
+@media (max-width: 780px), (max-aspect-ratio: 1/1) {
+  .trodain:has(.court-exchange,.ce-overlay,.court-growth,.ta-overlay) .court-speed {
+    top: max(6px, env(safe-area-inset-top));
+    height: 28px;
+  }
+  .trodain .court-exchange, .trodain .ta-overlay { padding-top: max(40px, env(safe-area-inset-top)); }
+  .trodain .ce-overlay { padding-top: max(42px, 6vh); }
+}

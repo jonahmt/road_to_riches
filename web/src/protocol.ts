@@ -163,6 +163,7 @@ export type ServerMessage =
   | { msg: "game_starting"; game_id: string; summary: Record<string, unknown> };
 
 export type ClientMessage =
+  | { msg: "set_game_speed"; speed: 1 | 1.5 | 2; player_id: number; game_id: string }
   | { msg: "input_response"; value: unknown; player_id?: number; game_id?: string }
   | { msg: "presentation_ack"; request_id: string; player_id?: number; game_id?: string }
   | { msg: "save_game"; player_id?: number; save_name?: string; game_id?: string }

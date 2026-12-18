@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import { useEffect, useRef, useState } from "react";
 import { districtLabel } from "../stockOverlay";
 import type { GameClientState } from "../useGameClient";
@@ -118,8 +119,8 @@ export function CourtNotice({ client }: { client: GameClientState }) {
 
   useEffect(() => {
     if (!current || hidden) return;
-    const timer = window.setTimeout(() => setQueue(q => q.slice(1)), 2400);
-    return () => window.clearTimeout(timer);
+    const timer = gameClock.setTimeout(() => setQueue(q => q.slice(1)), 2400);
+    return () => gameClock.clearTimeout(timer);
   }, [current, hidden]);
 
   if (!current || hidden) return null;

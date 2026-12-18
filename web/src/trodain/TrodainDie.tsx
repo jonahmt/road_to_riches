@@ -1,3 +1,4 @@
+import { gameClock } from "./gameClock";
 import { type CSSProperties, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Matrix4 } from "three";
 import {
@@ -60,16 +61,16 @@ function Roll({ dice, showSettled, winding, launch, cpu }: DieProps & { dice: Di
   useEffect(() => {
     if (!dice.animationId) return;
     if (!event) {
-      const timer = window.setTimeout(() => setPhase("done"), duration);
-      return () => window.clearTimeout(timer);
+      const timer = gameClock.setTimeout(() => setPhase("done"), duration);
+      return () => gameClock.clearTimeout(timer);
     }
     if (import.meta.env.DEV && window.location.pathname.endsWith("/trodain-review.html")) return;
     const leave = duration + EVENT_DICE_HOLD_DURATION_MS;
-    const leaveTimer = window.setTimeout(() => setPhase("leaving"), leave);
-    const endTimer = window.setTimeout(() => setPhase("done"), leave + EVENT_DICE_FADE_DURATION_MS);
+    const leaveTimer = gameClock.setTimeout(() => setPhase("leaving"), leave);
+    const endTimer = gameClock.setTimeout(() => setPhase("done"), leave + EVENT_DICE_FADE_DURATION_MS);
     return () => {
-      window.clearTimeout(leaveTimer);
-      window.clearTimeout(endTimer);
+      gameClock.clearTimeout(leaveTimer);
+      gameClock.clearTimeout(endTimer);
     };
   }, [dice.animationId, event, duration]);
 
@@ -109,15 +110,15 @@ function Cube({ phase, label, value, launch, duration = 0, serial = 0 }: CubePro
     const release = launch.current ?? hoverPose(.7);
     const matrix = new Matrix4();
     let frame = 0;
-    const start = performance.now();
+    const start = gameClock.now();
     function reset() {
       cancelAnimationFrame(frame);
       root.style.removeProperty("transform");
       die.style.removeProperty("transform");
     }
-    function draw(now: number) {
+    function draw(wallTime?: number) {
       if (motion.matches) return reset();
-      const elapsed = Math.max(0, now - start);
+      const elapsed = Math.max(0, gameClock.now(wallTime) - start);
       const pose = charging ? hoverPose(elapsed / 1000) : throwPose(release, elapsed / flight, value!, serial);
       if (charging) launch!.current = pose;
       const m = matrix.makeRotationFromQuaternion(pose.orientation).elements;
@@ -130,10 +131,10 @@ function Cube({ phase, label, value, launch, duration = 0, serial = 0 }: CubePro
     }
     function preferenceChanged() {
       reset();
-      draw(performance.now());
+      draw();
     }
     motion.addEventListener("change", preferenceChanged);
-    draw(start);
+    draw();
     return () => {
       motion.removeEventListener("change", preferenceChanged);
       reset();

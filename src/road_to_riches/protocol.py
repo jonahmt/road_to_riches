@@ -62,6 +62,16 @@ class PresentationRequest:
     data: dict = field(default_factory=dict)
 
 
+def ai_presentation_seconds(default: float, purchase: dict | None = None) -> float:
+    """A purchase tour holds one presentation for its intro and all shop stops."""
+    if purchase:
+        shops = purchase.get("shops")
+        stop_ms = purchase.get("stop_ms")
+        if isinstance(shops, list) and shops and isinstance(stop_ms, int) and stop_ms > 0:
+            return (purchase.get("intro_ms", 0) + len(shops) * stop_ms) / 1000
+    return default
+
+
 # --- Message encoding/decoding ---
 
 

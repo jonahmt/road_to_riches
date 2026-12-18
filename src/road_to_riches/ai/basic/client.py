@@ -31,6 +31,7 @@ from road_to_riches.models.square_type import SquareType
 from road_to_riches.protocol import (
     InputRequest,
     InputRequestType,
+    ai_presentation_seconds,
     decode,
     encode,
     msg_identify,
@@ -97,7 +98,8 @@ class BasicAIClient:
         if req.player_id != self.player_id:
             return None
 
-        time.sleep(self.delay)
+        if self.delay:
+            time.sleep(self.delay)
 
         # Replan route before making path decisions
         if req.type in (InputRequestType.CHOOSE_PATH, InputRequestType.PRE_ROLL):
@@ -127,15 +129,10 @@ class BasicAIClient:
         """Automatically acknowledge this AI's presentation after readable pacing."""
         if owner_player_id != self.player_id:
             return None
-        delay = self.presentation_delay
-        if purchase:
-            # The viewer steps through a single barrier, one stop at a time.
-            shops = purchase.get("shops")
-            stop_ms = purchase.get("stop_ms")
-            if isinstance(shops, list) and shops and isinstance(stop_ms, int) and stop_ms > 0:
-                intro_ms = purchase.get("intro_ms", 0)
-                delay = (intro_ms + len(shops) * stop_ms) / 1000
-        time.sleep(delay)
+        # The courtyard server runs its own adjustable clock and passes zero
+        # here so even multi-stop purchases are paced only once.
+        if self.presentation_delay:
+            time.sleep(ai_presentation_seconds(self.presentation_delay, purchase))
         return msg_presentation_ack(request_id, self.player_id, game_id=game_id)
 
 

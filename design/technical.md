@@ -575,6 +575,17 @@ releases the barrier. Launchers and server/session fallbacks share both
 defaults, while explicit flags or the `ai_delay` and `ai_presentation_delay`
 lobby session values can override them independently.
 
+The local single-human courtyard launcher enables `set_game_speed` on
+the default game. The server accepts this message only on the socket
+assigned to player 0, with matching `game_id`, `player_id` and a numeric
+`speed` of 1, 1.5 or 2. It changes pacing independently of game inputs
+and presentation acknowledgements. The AI subprocesses respond without
+sleeping. The game thread holds each response or presentation for the
+configured delay, including the intro and individual stops on shop tours.
+A condition variable lets the WebSocket handler retime the remaining
+delay when the rate changes. The setting is local to that session and
+does not enter saved game state or affect multiplayer sessions.
+
 The standalone Basic AI client retains its deliberately slower baseline than a
 server-spawned match, but that baseline is also 35% longer: 0.675 seconds rather
 than 0.5 seconds when no `--delay` is supplied directly. Its standalone

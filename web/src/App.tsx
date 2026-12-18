@@ -1,5 +1,8 @@
 import { createContext, lazy, Suspense, useContext } from "react";
 import { useMenuKeys } from "./trodain/menuKeys";
+import { SpeedControl } from "./trodain/SpeedControl";
+import { gameClock } from "./trodain/gameClock";
+import { bindAnimationSpeed } from "./trodain/animationSpeed";
 import { bindSquareKeys, initialSquare } from "./trodain/squareKeys";
 import sample from "./trodain/showcase.json";
 import { screens } from "./trodain/screens";
@@ -807,6 +810,16 @@ function App({ review }: AppProps = {}) {
   const acknowledgePresentation = preview?.next ?? wire.acknowledgePresentation;
   const dismissPresentation = preview?.next ?? wire.dismissPresentation;
   const demo = courtyard && !live.gameState;
+  const gameRoot = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (courtyard && gameRoot.current) return bindAnimationSpeed(gameRoot.current);
+  }, [courtyard]);
+  // Include speed selected on the preview screen, or before a reconnect.
+  useEffect(() => {
+    if (courtyard && !preview && live.playerId !== null && live.gameId) {
+      wire.setGameSpeed(gameClock.speed);
+    }
+  }, [courtyard, preview, live.playerId, live.gameId, wire.setGameSpeed]);
   const clientState = demo ? { ...live, gameState: sample as unknown as GameState } : live;
   const nativeRequest = courtyard && (!live.pendingRequest || screens[live.pendingRequest.type] === "hud");
 
@@ -1124,9 +1137,11 @@ function App({ review }: AppProps = {}) {
       resume: options.length ? () => setPickerMenu(false) : undefined,
     } : null}>
     <main
+      ref={gameRoot}
       data-square-picker={picker ? "active" : undefined}
       className={`app-shell layout-immersive ${courtyard ? "trodain" : ""} ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""}`}
     >
+      {courtyard && <SpeedControl onChange={wire.setGameSpeed} />}
       {!courtyard && rollPhaseVisibility.gameHeader && (
         <header className="game-header">
           <div className="brand-lockup">
