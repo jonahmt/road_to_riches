@@ -1,6 +1,7 @@
 import * as T from "three";
 import { SHOTS, GAME_FOV, STEP_MS, OPENING_ANGLE, openingFrame, districtFrame, blend, frameDelta, shopSlide, heightAt, type Shot } from "./camera";
 import { addAmbience } from "./ambience";
+import { changedActor, createTileHover } from "./tileHover";
 import { obscuresRent, transferredDistrict, visitPrices, visitProgress, type PurchaseVisit } from "./shopReveal";
 import "./shopReveal.css";
 import type { GameState, SquareInfo } from "../protocol";
@@ -87,13 +88,15 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   let frame=initial,assets:Assets|undefined,disposed=false,raf=0,last=0;
   let animateCourt: ReturnType<typeof addAmbience> | undefined;
   const keys=new Map<number,HTMLElement>();
-  let hover:number|null=null,overview=false,zoom=1,manual=false,focus=!initial.demo;
+  let overview=false,zoom=1,manual=false,focus=!initial.demo;
   let w=1,h=1,vertical=0,angle=0,fov=0;
   let opening=openingFrame(w,h);
   let district:ReturnType<typeof districtFrame>=null;
   const center=new T.Vector3(),pan=new T.Vector3(),goal=new T.Vector3();
   const controls=new AbortController();
+  const hover=createTileHover(canvas,controls.signal);
   const resize=new ResizeObserver(()=>{
+    hover.clear();
     w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);
     opening=openingFrame(w,h);
     renderer.setSize(w,h,false);
@@ -149,6 +152,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     frame=next;
     if(!assets) return;
     const {state}=frame;
+    if(changedActor(prev.state,state)||prev.shot!==next.shot||prev.selecting!==next.selecting||
+       (next.selecting&&prev.selected!==next.selected))hover.clear();
     if(!tiles.size||state!==prev.state||prev.focusDistrict!==next.focusDistrict) {
       district=next.focusDistrict===null?null:districtFrame(state.board.squares.filter(sq=>
         sq.type==="SHOP"&&sq.property_district===next.focusDistrict));
@@ -160,7 +165,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       growthStart=performance.now();
       departure.copy(center);
       if(next.growth){
-        manual=overview=false;zoom=1;drag=null;hover=null;
+        manual=overview=false;zoom=1;drag=null;hover.clear();
         revealed=next.growth.step-(next.growth.revealMs>0?1:0);
       }
     }else if(!next.growth&&state!==prev.state&&!next.demo&&!prev.demo) {
@@ -263,11 +268,12 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     if(drag) {
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(dx*dx+dy*dy<20)return;
+      if(hover.id!==null)hover.clear();
       manual=true;
       pan.set(clamp(drag.start.x-dx*vertical/h,-22,22),drag.start.y,clamp(drag.start.z-dy*vertical/h/Math.sin(angle),-27,21));
       canvas.style.cursor="grabbing";return;
     }
-    hover=hit(e);canvas.style.cursor=hover!==null?"pointer":"grab";
+    hover.set(hit(e));
   },controls);
   canvas.addEventListener("pointerup",e=>{
     if(!drag||e.pointerId!==drag.id)return;
@@ -280,8 +286,11 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     drag=null;canvas.style.cursor="grab";
   },controls);
   canvas.addEventListener("pointercancel",()=>{drag=null},controls);
-  canvas.addEventListener("pointerleave",()=>{hover=null},controls);
-  function magnify(factor:number) {if(!frame.growth)zoom=clamp(zoom*factor,.72,3.1)}
+  function magnify(factor:number) {
+    if(frame.growth)return;
+    hover.clear();
+    zoom=clamp(zoom*factor,.72,3.1);
+  }
   canvas.addEventListener("wheel",e=>{
     e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-100,100)*.002));
   },{passive:false,signal:controls.signal});
@@ -308,7 +317,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     const shining=visit&&pulseTime>=0&&pulseTime<visit.pulseMs&&!reduced.matches;
     const intensity=shining?(1-pulseTime/visit.pulseMs)**2:0;
     const shiftBlend=reduced.matches?1:shopSlide(dt);
-    if(hover!==lastHover)needsPaint=true;
+    if(hover.id!==lastHover)needsPaint=true;
     if(needsPaint)accents.clear();
     const mapView=overview||(frame.selecting&&!cursor);
     const clearPrices=mapView||frame.shot==="growth";
@@ -330,7 +339,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
         const sq=frame.state.board.squares[id];
         const accent=frame.eligible.has(id)||(frame.focusDistrict!==null&&sq.property_district===frame.focusDistrict);
         const inactive=frame.selecting&&!frame.eligible.has(id);
-        const highlight=!inactive&&(accent||hover===id||frame.selected===id);
+        const highlight=!inactive&&(accent||hover.id===id||frame.selected===id);
         tile.surface.material.color.set(inactive?0x747b91:frame.chosen?.has(id)?0xafffbd:0xffffff);
         tile.border.color.set(inactive?0x303853:highlight?0xffe486:tile.edge);
         tile.border.emissive.set(frame.chosen?.has(id)?0x2dff78:highlight?0xffb431:0);
@@ -349,7 +358,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       }
     }
     needsPaint=false;
-    lastHover=hover;
+    lastHover=hover.id;
     const pulse=.65+(reduced.matches?0:.32*Math.sin(t*5));
     for(const id of accents)tiles.get(id)!.border.emissiveIntensity=pulse;
     for(const [id,pawn] of pawns){
@@ -413,6 +422,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     vertical=T.MathUtils.lerp(vertical,scale,mix);
     angle=T.MathUtils.lerp(angle,targetAngle,mix);
     fov=T.MathUtils.lerp(fov,targetFov,mix);
+    hover.observeCamera(center.x,center.y,center.z,vertical,angle,fov);
     const radius=vertical/heightAt(1,fov);
     camera.position.set(center.x,center.y+radius*Math.sin(angle),center.z+radius*Math.cos(angle));
     camera.lookAt(center);
@@ -515,8 +525,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   }
   return {
     update,magnify,illustrate,
-    map(enabled:boolean){overview=enabled;manual=false;zoom=1},
-    reset(){manual=false;focus=!frame.demo;overview=false;zoom=1},
+    map(enabled:boolean){hover.clear();overview=enabled;manual=false;zoom=1},
+    reset(){hover.clear();manual=false;focus=!frame.demo;overview=false;zoom=1},
     dispose(){
       disposed=true;
       controls.abort();resize.disconnect();cancelAnimationFrame(raf);

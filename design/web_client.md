@@ -1008,6 +1008,13 @@ including two-key diagonals and the reverse direction for undo. Clicking a
 tile only inspects it. Enter or Space rolls the die or confirms a stop.
 The server still decides every legal destination.
 
+Pointer hover lasts only while the same player, square and camera view
+remain in place. Moving with WASD, panning, zooming, resizing or losing
+pointer or window focus clears the previous hover. The renderer compares
+the camera pose with the pose at the last pointer hit, avoiding a raycast
+on every frame. Legal destinations, selected properties and highlighted
+districts remain independent of hover.
+
 ## Non-Goals for This Pass
 
 * No online hosting or auth.
