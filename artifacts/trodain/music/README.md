@@ -32,3 +32,24 @@ python3.11 "$src/mix.py"
 afconvert -f flac -d flac game.wav pennants.flac
 afconvert -f m4af -d aac -b 224000 audition.wav Pennants.m4a
 ```
+
+## Pocket Change
+
+[Three passes](Pocket-Change-preview.wav) · [Loop](Pocket-Change.wav) · [Editable score](Pocket-Change.mid)
+
+This standalone stock-screen audition is a four-bar swing phrase in B flat
+at 112 BPM. The stereo loop runs for 378,000 frames at 44.1 kHz. Play it
+from frame zero to the end, then return to zero. The room reflections and
+instrument tails wrap back to the first beat. Only the preview fades out.
+
+The brass, saxophone and bass use local GarageBand instruments through the
+same sampler as the courtyard score. The piano and drum kit are synthesized.
+To render all three files from the repository root with Python 3.11 and NumPy
+1.26 on the production Mac, run the following commands.
+
+```sh
+music="$PWD/artifacts/trodain/music"
+mkdir -p .runtime/stock-preview
+cd .runtime/stock-preview
+PYTHONPATH="$music/source" python3.11 "$music/stock/render.py"
+```
