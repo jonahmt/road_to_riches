@@ -1,11 +1,10 @@
-"""Four-bar General MIDI export of Pocket Change, in quarter-note units."""
+"""General MIDI export for stock themes, in quarter-note units."""
 
 from collections import defaultdict
 from pathlib import Path
 from struct import pack
 
 PPQ = 960
-END = 16 * PPQ
 # Zero-based channel and program numbers.
 PARTS = {
     "sax": ("Alto sax", 0, 65),
@@ -25,31 +24,32 @@ def _vlq(n):
     return bytes(reversed(result))
 
 
-def _track(name, messages):
+def _track(name, messages, end):
     data = bytearray(b"\0\xff\x03" + _vlq(len(name)) + name.encode("ascii"))
     tick = 0
     for at, _, message in sorted(messages):
         data.extend(_vlq(at - tick) + message)
         tick = at
-    data.extend(_vlq(END - tick) + b"\xff\x2f\0")
+    data.extend(_vlq(end - tick) + b"\xff\x2f\0")
     return b"MTrk" + pack(">I", len(data)) + data
 
 
-def write(path, events):
-    tempo = round(60_000_000 / 112).to_bytes(3, "big")
+def write(path, events, *, title="Pocket Change", bpm=112, bars=4, instruments=PARTS, drums=DRUMS):
+    end = bars * 4 * PPQ
+    tempo = round(60_000_000 / bpm).to_bytes(3, "big")
     conductor = [
         (0, 0, b"\xff\x51\x03" + tempo),
         (0, 1, b"\xff\x58\x04\x04\x02\x18\x08"),
     ]
-    tracks = [_track("Pocket Change", conductor)]
-    parts = {part: {} for part in PARTS}
+    tracks = [_track(title, conductor, end)]
+    parts = {part: {} for part in instruments}
     for inst, start, length, pitch, velocity, pan in events:
-        if inst in DRUMS:
-            inst, pitch = "kit", DRUMS[inst]
+        if inst in drums:
+            inst, pitch = "kit", drums[inst]
         tick = max(0, round(start * PPQ))
-        if tick >= END or length <= 0 or velocity <= 0:
+        if tick >= end or length <= 0 or velocity <= 0:
             continue
-        stop = min(END, max(tick + 1, round((start + length) * PPQ)))
+        stop = min(end, max(tick + 1, round((start + length) * PPQ)))
         # Merge simultaneous unisons before resolving overlaps.
         notes = parts[inst]
         pitch = int(pitch)
@@ -60,7 +60,7 @@ def write(path, events):
     for part, notes in parts.items():
         if not notes:
             continue
-        name, ch, program = PARTS[part]
+        name, ch, program = instruments[part]
         messages = []
         if program is not None:
             messages.append((0, 0, bytes([0xC0 | ch, program])))
@@ -68,7 +68,7 @@ def write(path, events):
         next_attack = {}
         pans = defaultdict(list)
         for (tick, pitch), (stop, velocity, pan) in sorted(notes.items(), reverse=True):
-            stop = min(stop, next_attack.get(pitch, END))
+            stop = min(stop, next_attack.get(pitch, end))
             next_attack[pitch] = tick
             messages.append((stop, 1, bytes([0x80 | ch, pitch, 0])))
             messages.append((tick, 3, bytes([0x90 | ch, pitch, velocity])))
@@ -79,7 +79,7 @@ def write(path, events):
             if value != previous:
                 messages.append((tick, 2, bytes([0xB0 | ch, 10, value])))
                 previous = value
-        tracks.append(_track(name, messages))
+        tracks.append(_track(name, messages, end))
 
     header = pack(">4sIHHH", b"MThd", 6, 1, len(tracks), PPQ)
     Path(path).write_bytes(header + b"".join(tracks))

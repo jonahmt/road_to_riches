@@ -55,3 +55,24 @@ mkdir -p .runtime/stock-preview
 cd .runtime/stock-preview
 PYTHONPATH="$music/source" python3.11 "$music/stock/render.py"
 ```
+
+## Ticker Tape
+
+[Two passes](Ticker-Tape-preview.wav) · [Loop](Ticker-Tape.wav) · [Editable score](Ticker-Tape.mid)
+
+This separate stock-screen audition runs for eight bars at 96 BPM. The
+marimba and electric piano trade phrases over fingerstyle bass, cross-stick
+and hand drums. The WAV loops from the end back to the first frame every
+20 seconds. The listening copy fades during its last two seconds.
+
+The renderer synthesizes the keys, marimba and percussion and uses the
+local GarageBand Fingerstyle Electric Bass library for the pluck. With
+the same Python and NumPy setup as the courtyard score, run from the
+repository root.
+
+```sh
+music="$PWD/artifacts/trodain/music"
+mkdir -p .runtime/ticker-preview
+cd .runtime/ticker-preview
+PYTHONPATH="$music/source:$music/stock" python3.11 "$music/ticker/render.py"
+```
