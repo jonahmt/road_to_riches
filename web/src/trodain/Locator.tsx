@@ -40,29 +40,23 @@ function Mark({ square }: { square: SquareInfo }) {
   }
 }
 
-export function Locator({ state, colors = team, overview, onOverview }: LocatorProps) {
+export function LocatorMap({ state, colors = team, district }: Pick<LocatorProps, "state" | "colors"> & { district?: number }) {
   const squares = state.board.squares;
   const players = state.players.filter(p => !p.bankrupt);
   const active = state.players[state.current_player_index];
   const byId = new Map(squares.map(s => [s.id, s]));
-  return <button type="button" className="th-map" onClick={onOverview}
-    aria-label={overview ? "Return to courtyard" : "View board"} aria-pressed={overview}
-    style={{
-      position: "absolute", bottom: "var(--locator-bottom)",
-      left: "max(var(--margin), 14.6vw - var(--locator) / 2)",
-      width: "var(--locator)", aspectRatio: "1", pointerEvents: "auto",
-      padding: 0, border: 0, borderRadius: "9%", background: "#081223a6",
-      boxShadow: "inset 0 0 0 1px #ffdc8566, 0 2px 5px #080c1699",
-    }}>
-    <svg viewBox="0 0 120 120" aria-hidden="true" style={{ display: "block", width: "100%" }}>
+  return <svg viewBox="0 0 120 120" aria-hidden="true" style={{ display: "block", width: "100%" }}>
       {squares.map(s => {
         const shop = s.type === "SHOP";
         const owner = s.property_owner;
         const color = owner === null ? UNOWNED_MINIMAP_SHOP_COLOR : colors[owner % colors.length];
-        return <g key={s.id} transform={`translate(${project(s.position[0])} ${project(s.position[1])})`}>
+        const selected = shop && s.property_district === district;
+        return <g opacity={district == null || !shop || selected ? 1 : .42} key={s.id} transform={`translate(${project(s.position[0])} ${project(s.position[1])})`}>
           <rect x="-5" y="-5" width="10" height="10" strokeWidth="1"
             stroke={shop ? DISTRICT_BORDER_COLORS[s.property_district ?? 0] : "#fff5d4"}
             fill={shop ? color : "#090e18"} />
+          {selected && <rect x="-5.4" y="-5.4" width="10.8" height="10.8" fill="none" rx=".8"
+            stroke="#ffe178" strokeWidth="1.6"/>}
           {shop
             ? <path d="M-4 4V-4H4" stroke="#ffefca88" fill="none"/>
             : <Mark square={s}/>}
@@ -85,6 +79,19 @@ export function Locator({ state, colors = team, overview, onOverview }: LocatorP
         </g>;
       })}
     </svg>
+}
+
+export function Locator({ state, colors = team, overview, onOverview }: LocatorProps) {
+  return <button type="button" className="th-map" onClick={onOverview}
+    aria-label={overview ? "Return to courtyard" : "View board"} aria-pressed={overview}
+    style={{
+      position: "absolute", bottom: "var(--locator-bottom)",
+      left: "max(var(--margin), 14.6vw - var(--locator) / 2)",
+      width: "var(--locator)", aspectRatio: "1", pointerEvents: "auto",
+      padding: 0, border: 0, borderRadius: "9%", background: "#081223a6",
+      boxShadow: "inset 0 0 0 1px #ffdc8566, 0 2px 5px #080c1699",
+    }}>
+    <LocatorMap state={state} colors={colors}/>
     <span aria-hidden="true" style={{
       position: "absolute", top: "calc(100% + 3px)", left: 0, width: "max-content",
       minWidth: "100%", display: "flex", gap: ".4em", alignItems: "center",

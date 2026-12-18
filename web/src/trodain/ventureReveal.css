@@ -1,0 +1,104 @@
+.tv-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: clamp(4px, .95dvh, 10px);
+  width: min(100%, 88vw, 450px, max(290px, 55dvh));
+  box-sizing: border-box;
+  padding: clamp(14px, 2.6dvh, 24px);
+  color: #11233d;
+  text-align: center;
+  font: 600 clamp(16px, min(4.6vw, 2.55dvh), 23px)/1.28 Georgia, "Times New Roman", serif;
+  text-shadow: none;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  border: 3px solid #121d35;
+  border-radius: 15px;
+  background:
+    radial-gradient(ellipse at 44% 72%, #fff8df 8%, transparent 71%),
+    linear-gradient(118deg, #f5ca87, #ffedbe 35%, #f6d698 84%, #e9bb77);
+  box-shadow:
+    inset 0 0 0 2px #ffdf92, inset 0 0 0 3px #966333,
+    inset 0 0 0 6px #ffe8ad, inset 0 0 0 7px #8c592999,
+    0 3px 0 #b17a42, 0 5px 0 #12223b, 0 14px 32px #06152d66;
+}
+
+.tv-heading {
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  max-width: 100%;
+  font: 800 max(12px, .7em)/1.2 system-ui, sans-serif;
+  color: #65411e;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+}
+
+.tv-heading span {
+  display: inline-block;
+  padding-left: .7em;
+  border-left: 1px solid #a26e35;
+  font: bold 1.18em/1 Georgia, serif;
+  letter-spacing: .04em;
+  color: #162d44;
+}
+
+.tv-engraving {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 37dvh;
+}
+
+.tv-card > strong {
+  max-width: 100%;
+  font: 700 clamp(24px, min(8.6vw, 4.85dvh), 42px)/1.08 Georgia, "Times New Roman", serif;
+  letter-spacing: -.035em;
+  color: #132a43;
+  text-wrap: balance;
+}
+
+.tv-description {
+  max-width: 97%;
+  padding-bottom: .22em;
+  color: #422b20;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+
+/* Keep the whole inscription available on short landscape screens. */
+@media (max-height: 490px) and (min-width: 470px) {
+  .tv-card {
+    width: min(100%, 88vw, 450px);
+    grid-template-columns: 43% minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 17px;
+  }
+  .tv-engraving { grid-area: 1 / 1 / 4 / 2; max-height: 53dvh; }
+  .tv-heading { font-size: 11px; align-self: end; }
+  .tv-description { align-self: start; }
+}
+
+@media (max-height: 490px) and (width < 470px) {
+  .tv-engraving { max-height: 28dvh; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-card { animation: tv-unveil 320ms cubic-bezier(.16,.68,.27,1); }
+  .tv-star { animation: tv-gleam 480ms 280ms ease-out; transform-origin: 180px 258px; }
+}
+
+@keyframes tv-unveil {
+  from { opacity: 0; transform: perspective(850px) rotateY(-76deg) rotateZ(-5deg) scale(.85); }
+  to { opacity: 1; transform: perspective(850px) rotateY(0) rotateZ(0) scale(1); }
+}
+
+@keyframes tv-gleam {
+  50% { transform: scale(1.23); fill: white; }
+}

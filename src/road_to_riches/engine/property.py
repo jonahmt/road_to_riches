@@ -27,10 +27,12 @@ def count_owned_in_district(board: BoardState, district_id: int, owner_id: int) 
     )
 
 
-def current_rent(board: BoardState, square: SquareInfo) -> int:
+def current_rent(board: BoardState, square: SquareInfo, *, num_owned: int | None = None) -> int:
     """Calculate current rent for a shop.
 
     Formula: LUT * base_rent * (2 * current_value - base_value) / base_value
+
+    Supply num_owned to quote a previous ownership count without mutating the board.
     """
     if square.property_owner is None:
         return 0
@@ -41,7 +43,8 @@ def current_rent(board: BoardState, square: SquareInfo) -> int:
 
     district_id = square.property_district
     num_total = count_district_shops(board, district_id)
-    num_owned = count_owned_in_district(board, district_id, square.property_owner)
+    if num_owned is None:
+        num_owned = count_owned_in_district(board, district_id, square.property_owner)
 
     lut = rent_multiplier(num_owned, num_total)
     base_rent = square.shop_base_rent

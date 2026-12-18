@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CourtNotice } from "./CourtNotice";
+import { Growth, purchaseStops } from "./Growth";
+import { adjustedRent } from "./models";
 import { TrodainHud } from "./TrodainHud";
 import { TrodainDie } from "./TrodainDie";
 import { WINDUP_MS, ROUTE_MS, STEP_MS } from "./camera";
@@ -20,6 +22,10 @@ export interface CourtSession {
   onSubmit:(v:unknown)=>void;
   onStart:()=>void;
   rent:Frame["rent"];
+  capital:Frame["rent"];
+  onPurchaseComplete:()=>void;
+  liquidationStock:GameClientState["pendingRequest"];
+  backFromSale:()=>void;
 }
 interface Props {
   session:CourtSession;
@@ -31,7 +37,7 @@ interface Props {
   squareSelection:{eligibleSquareIds:ReadonlySet<number>;chosenSquareIds?:ReadonlySet<number>;onConfirmSquare:(id:number)=>void}|null;
   focusDistrictId:number|null;
 }
-const sounds={promotion_completed:"promotion",suit_collected:"suit",stock_price_changed:"stock",rent_payment:"pay",venture_card_revealed:"card"} as const;
+const sounds={promotion_completed:"promotion",shop_purchase:"buy",stock_price_changed:"stock",rent_payment:"pay",venture_card_revealed:"card"} as const;
 
 export default function Court({session,state,dice,showDice,onSelectSquare,squareSelection,focusDistrictId,selectedSquare}:Props){
   const {client,demo,requestVisible,onSubmit,onStart,rent}=session;
@@ -53,13 +59,21 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   const cpu=actor?.player_id!==client.playerId;
   const casting=winding||aiCast||rolling;
   const active=client.presentations[0];
-  const request=requestVisible?client.pendingRequest:null;
+  const [visit,setVisit]=useState({id:"",index:0});
+  const stops=purchaseStops(active);
+  const index=visit.id===active?.requestId?visit.index:0;
+  const stop=stops[index];
+  const pending=client.pendingRequest;
+  const purchased=client.responsePending&&(pending?.type==="BUY_SHOP"||pending?.type==="FORCED_BUYOUT");
+  const request=session.liquidationStock ?? (requestVisible&&!purchased?pending:null);
+  const trading=request && ["BUY_STOCK","SELL_STOCK","LIQUIDATION"].includes(request.type);
+  const cpuWindup=useRef(0);
   const busy=client.responsePending||!!active||client.status==="connecting"||casting||landing||handoff||!ready;
   const choices=request&&!casting&&!landing&&!client.responsePending?getPathKeyActions(request):[];
   function submit(v:unknown){
     if(busy)return;
     if(overview){scene.current?.map(false);setOverview(false)}
-    audio.current.play(v===true&&request?.type==="BUY_SHOP"?"buy":"click");
+    audio.current.play("click");
     setInspect(null);
     if(v==="roll"&&request?.type==="PRE_ROLL"){
       setWinding(true);
@@ -67,9 +81,9 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     }
     onSubmit(v);
   }
-  const selection=request?.type==="INVEST"||request?.type==="BUY_STOCK"||request?.type==="SELL_STOCK"?null:squareSelection;
+  const selection=active||trading||request?.type==="INVEST"?null:squareSelection;
   const winner=client.gameOverWinner;
-  const shot=winner!=null?"victory":(winding||aiCast)?"dice":
+  const shot=winner!=null?"victory":stop?"growth":trading?"exchange":(winding||aiCast)?"dice":
     selection?(selectedSquare&&selection.eligibleSquareIds.has(selectedSquare.id)?"cursor":"survey"):
     request?.type==="FORCED_BUYOUT"?"purchase":"follow";
   const paths=new Map<number,string>();
@@ -86,7 +100,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     selecting:!!selection, chosen:selection?.chosenSquareIds,
     paths,
     eligible:selection?.eligibleSquareIds??new Set(choices.flatMap(c=>c.squareId===undefined?[]:[c.squareId])),
-    selected:selection?selectedSquare?.id??null:inspect,
+    selected:stop?.square_id ?? (selection?selectedSquare?.id??null:inspect),
     step:()=>audio.current.play("step"),
     pick(id,confirm){
       if(busy)return;
@@ -116,11 +130,15 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     return ()=>{live=false;cancelAnimationFrame(start);scene.current?.dispose();audio.current.dispose()};
   },[]);
   useEffect(()=>{scene.current?.update(frame)});
+  // A gallery example can be revisited with the same request ID.
+  useEffect(()=>{
+    if(visit.id && visit.id!==active?.requestId)setVisit({id:"",index:0});
+  },[active?.requestId,visit.id]);
   useEffect(()=>{
     scene.current?.reset();
     setOverview(false);
     setInspect(null);
-  },[demo,client.pendingRequest?.type,winner]);
+  },[demo,client.pendingRequest?.type,winner,active?.requestId,session.liquidationStock]);
   // A single roll command includes the wind-up. Do not consume an input for
   // the next turn if the prompt was withdrawn during the animation.
   useEffect(()=>{
@@ -140,13 +158,13 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   },[request]);
   useEffect(()=>{
     if(!dice?.animationId){setRolling(false);return}
-    setAiCast(false);
+    clearTimeout(cpuWindup.current);setHandoff(false);setAiCast(false);
     setWinding(false);setRolling(true);audio.current.play("dice");
     const id=setTimeout(()=>setRolling(false),cpu?STEP_MS*4.25:ROUTE_MS);
     return ()=>clearTimeout(id);
   },[dice?.animationId]);
   useEffect(()=>{
-    if(active)audio.current.play(sounds[active.type as keyof typeof sounds]??"click");
+    if(active&&active.type!=="suit_collected")audio.current.play(sounds[active.type as keyof typeof sounds]??"click");
   },[active?.requestId]);
   useEffect(()=>{if(client.gameOverWinner!==undefined)audio.current.play("victory")},[client.gameOverWinner]);
   const previous=useRef<number|null>(null);
@@ -164,7 +182,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     const entering=!demo&&winner===undefined&&(cpu||request?.type==="PRE_ROLL");
     setHandoff(entering);
     if(!entering)return;
-    const enter=window.setTimeout(()=>{setHandoff(false);if(cpu)setAiCast(true)},cpu?220:420);
+    const enter=cpuWindup.current=window.setTimeout(()=>{setHandoff(false);if(cpu)setAiCast(true)},cpu?220:420);
     const timeout=window.setTimeout(()=>setAiCast(false),950);
     return ()=>{clearTimeout(enter);clearTimeout(timeout)};
   },[state?.current_player_index,demo,winner]);
@@ -180,7 +198,16 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     <div className="court-stage" ref={host}/>
     <div className="court-wash"/>
     <CourtNotice client={client}/>
+    {ready && active && stop && <Growth key={active.requestId} presentation={active}
+      index={index} playerId={client.playerId} onAdvance={()=>{
+        if(index+1===stops.length)session.onPurchaseComplete();
+        else {
+          audio.current.play("step");
+          setVisit({id:active.requestId,index:index+1});
+        }
+      }}/>}
     {ready&&<TrodainHud state={state} casting={casting} request={casting||landing||handoff?null:request} playerId={demo?null:client.playerId}
+      rent={(s,sq)=>adjustedRent(sq,rent(s,sq))} capital={session.capital} onBack={session.backFromSale}
       onSubmit={submit} onStart={demo?()=>{
         audio.current.enable(sound);audio.current.play("enter");setOverview(false);setInspect(null);onStart()
       }:undefined}
@@ -189,7 +216,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
       onReset={()=>{scene.current?.reset();setOverview(false);setInspect(null)}}
       sound={sound} onSound={()=>{audio.current.enable(!sound);audio.current.play("click");setSound(!sound)}}
       onZoom={n=>scene.current?.magnify(n)}/>}
-    {sq?.type==="SHOP"?<ShopInfo state={state} square={sq} rent={rent(state,sq)}
+    {sq?.type==="SHOP"?<ShopInfo state={state} playerId={demo?null:client.playerId} square={sq} rent={rent(state,sq)}
       buying={buying&&inspect===null} draw={(canvas,id)=>scene.current?.illustrate(canvas,id)}
       dismiss={inspect!==null?()=>setInspect(null):undefined}/>:
       sq&&inspect!==null&&<button className="court-details" onClick={()=>setInspect(null)}>

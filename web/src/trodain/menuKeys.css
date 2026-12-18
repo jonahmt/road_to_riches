@@ -1,0 +1,56 @@
+/* Keep one warm gilt selection on the parchment, even before the first key. */
+.trodain .th-menu:has([data-court-focus]) button:is(.th-roll, [aria-pressed=true]):not([data-court-focus]) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+.trodain .th-choice:has([data-court-focus]) button.th-gold:not([data-court-focus]) {
+  background: var(--grain), linear-gradient(165deg, #3c5573, #223752 68%, #1b2d48);
+  border-color: #bf995e;
+  box-shadow: inset 0 0 0 2px #172436, 0 2px 1px #0d1729;
+  color: var(--vellum);
+}
+.trodain .th-slot button[data-court-focus]:not(.th-play) {
+  color: #1c273d;
+  border-color: #fff0a0;
+  background: var(--grain, linear-gradient(transparent, transparent)),
+    linear-gradient(100deg, #ffe49a, #fff4b3 34%, #ffca51 78%, #ec9c2c);
+  box-shadow: inset 0 0 0 1px #814728, inset 0 0 0 3px #fff0aa, inset 0 -5px 7px #ab521655;
+  text-shadow: 0 1px #fff6da;
+  outline: 2px solid #683e26;
+  outline-offset: -2px;
+}
+.trodain.is-playing .action-panel button[data-court-focus] span:not(.keycap) { color: inherit; }
+.trodain .th-slot .th-play[data-court-focus],
+.trodain :is(.court-growth, .court-loader, .tr-results) button[data-court-focus],
+.trodain .th-slot input[data-court-focus] {
+  outline: 3px solid #fff1ac;
+  outline-offset: 3px;
+  filter: drop-shadow(0 0 6px #ffb943aa);
+}
+.trodain .th-slot .th-offers [data-court-focus] {
+  outline: 2px solid #182339;
+  outline-offset: -3px;
+}
+.trodain .th-slot .th-offers button[aria-pressed="true"]:not([data-court-focus]) {
+  background: #273d55;
+  color: #ffeeb1;
+  box-shadow: inset 4px 0 #ffce54;
+}
+.trodain .th-quantity::after,
+.trodain .game-side .action-panel :is(.investment-amount-input, .amount-input):has(input[type=number])::after {
+  content: "A / D  Adjust   ·   Space  Confirm";
+  display: block;
+  grid-column: 1 / -1;
+  color: #72502a;
+  font: 650 max(11px, .84em)/1.25 system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.trodain .th-quantity::after { color: #ebd7aa; }
+@media (forced-colors: active) {
+  .trodain button[data-court-focus], .trodain input[data-court-focus] {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px;
+  }
+}

@@ -54,10 +54,22 @@ function inkWash(material:T.MeshStandardMaterial) {
 export async function loadModels() {
   const loader=new GLTFLoader();
   const result=new Map<string,T.Group>();
+  // The five landmark exports embed the same Parchment PNG and sampler.
+  // Share one GPU texture within this court, so teardown still owns its maps.
+  let parchment:T.Texture|undefined;
   await Promise.all(Object.entries(urls).map(async ([name,url])=>{
     const {scene}=await loader.loadAsync(url);
+    const landmark=["bank","spade","heart","club","diamond"].includes(name);
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh)) return;
+      const map=o.material.map;
+      if(landmark && map?.name==="Parchment"){
+        parchment??=map;
+        if(map!==parchment){
+          o.material.map=parchment;
+          map.dispose();
+        }
+      }
       o.castShadow=true;
       o.receiveShadow=true;
       inkWash(o.material);
@@ -99,10 +111,8 @@ export function adjustedRent(sq:SquareInfo, rent:number) {
   return Math.trunc(rent*multiplier);
 }
 
-export function tileArt(sq:SquareInfo,amount:number) {
+function paintTile(canvas:HTMLCanvasElement,sq:SquareInfo,display:string|number) {
   const shop=sq.type==="SHOP", owner=sq.property_owner;
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=512;
   const c=canvas.getContext('2d')!;
   c.fillStyle="#142036";
   c.fillRect(0,0,512,512);
@@ -112,8 +122,7 @@ export function tileArt(sq:SquareInfo,amount:number) {
   } else {
     paintFlatIcon(c,sq.type);
   }
-  const label=shop ? (closedShopTurns(sq.statuses)!==null?"CLOSED":amount.toLocaleString("en-US")) :
-    (sq.suit??sq.type.replaceAll("_"," "));
+  const label=typeof display==="number"?display.toLocaleString("en-US"):display.replaceAll("_"," ");
   c.fillStyle=SUIT_COLORS[label]??"#fff9e9";
   c.font=shop?"1000 125px Arial Black, sans-serif":"1000 76px Arial Black, sans-serif";
   c.textAlign="center";c.textBaseline=shop?"alphabetic":"middle";
@@ -122,10 +131,6 @@ export function tileArt(sq:SquareInfo,amount:number) {
   const y=shop?474:455;
   c.strokeText(label,256,y,469);
   c.fillText(label,256,y,469);
-  const map=new T.CanvasTexture(canvas);
-  map.colorSpace=T.SRGBColorSpace;
-  map.anisotropy=8;
-  return map;
 }
 
 // World units. The castle and paving sit at zero. Nothing in the scenery
@@ -185,27 +190,51 @@ export function makeTile() {
   surface.receiveShadow=true;
   surface.castShadow=true;
   group.add(base,surface);
-  return {group,border,surface,piece:null as T.Group|null,key:"",birth:0,edge:"",spin:false};
+  return {
+    group,border,surface,piece:null as T.Group|null,birth:0,edge:"",spin:false,
+    model:"",owner:null as number|null,display:null as string|number|null,
+  };
 }
 export type Tile=ReturnType<typeof makeTile>;
 
-export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,animate:boolean) {
+// Only a changed shadow caster needs a shadow pass. Labels can change independently.
+export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,animate:boolean):boolean {
   const shop=sq.type==="SHOP",owner=sq.property_owner,rank=rankOf(rent);
-  const amount=owner===null?sq.shop_current_value??0:adjustedRent(sq,rent);
-  const key=[sq.type,owner,rank,amount,closedShopTurns(sq.statuses),sq.suit,sq.property_district].join("/");
-  if(tile.key===key) return;
-  tile.birth=animate&&tile.key?performance.now():0;
-  tile.key=key;
-  tile.group.position.set(sq.position[0]-16,BOARD_HEIGHT,sq.position[1]-16+BOARD_OFFSET_Z);
-  tile.edge=shop?DISTRICT_BORDER_COLORS[sq.property_district??0]:"#fff2d2";
-  tile.border.color.set(tile.edge);
-  tile.surface.material.map?.dispose();
-  tile.surface.material.map=tileArt(sq,amount);
-  tile.surface.material.needsUpdate=true;
+  const name=shop?"s"+rank:(sq.suit??sq.type).toLowerCase();
+  const display=!shop ? sq.suit??sq.type : closedShopTurns(sq.statuses)!==null ? "CLOSED" :
+    owner===null ? sq.shop_current_value??0 : adjustedRent(sq,rent);
+  const edge=shop?DISTRICT_BORDER_COLORS[sq.property_district??0]:"#fff2d2";
+  if(tile.edge!==edge){
+    tile.edge=edge;
+    tile.border.color.set(edge);
+  }
+  const x=sq.position[0]-16,z=sq.position[1]-16+BOARD_OFFSET_Z;
+  const moved=!tile.model || tile.group.position.x!==x || tile.group.position.z!==z;
+  if(moved) tile.group.position.set(x,BOARD_HEIGHT,z);
+  if(tile.display!==display || tile.owner!==owner){
+    const material=tile.surface.material;
+    let map=material.map instanceof T.CanvasTexture ? material.map : null;
+    if(!map){
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=512;
+      map=new T.CanvasTexture(canvas);
+      map.colorSpace=T.SRGBColorSpace;
+      map.anisotropy=8;
+      material.map=map;
+      material.needsUpdate=true;
+    }
+    paintTile(map.image,sq,display);
+    map.needsUpdate=true;
+    tile.display=display;
+  }
+  if(tile.model===name && tile.owner===owner) return moved;
+  const replaced=tile.piece!==null;
+  tile.birth=animate&&replaced?performance.now():0;
+  tile.owner=owner;
+  tile.model=name;
   if(tile.piece) clearPiece(tile.piece);
   tile.spin=sq.type==="SUIT";
-  const name=shop?"s"+rank:(sq.suit??sq.type).toLowerCase();
-  if(!assets.has(name)){tile.piece=null;return;}
+  if(!assets.has(name)){tile.piece=null;return moved||replaced;}
   const piece=instantiate(assets,name,owner===null?"#999b9e":ownerColors[owner]);
   if(shop)piece.scale.setScalar(sizes[rank-1]);
   const b=new T.Box3().setFromObject(piece);
@@ -216,4 +245,5 @@ export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,ani
   pivot.add(piece);
   tile.piece=pivot;
   tile.group.add(pivot);
+  return true;
 }

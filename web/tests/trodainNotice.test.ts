@@ -60,6 +60,20 @@ test("investments, buyouts, deals, liquidations and venture rewards get short no
     ["Investment", "Buyout", "Deal accepted", "Auction won", "Venture bonus", "Lucky Roll"]);
 });
 
+test("growth replaces only its own sale log, with old-server buyout notices preserved", () => {
+  for (const [verb, title] of [["bought shop at", "Shop purchased"], ["forced buyout of", "Buyout"]]) {
+    const sale = `Player 3 ${verb} square 10!`;
+    const shown = { buyer_id: 3, square_id: 10 };
+    assert.deepEqual(noticeBatch([], [sale], 3, shown).notices, []);
+    assert.equal(noticeBatch([], [sale], 3).notices[0].title, title);
+    const others = [`Player 2 ${verb} square 10!`, `Player 3 ${verb} square 11!`];
+    assert.deepEqual(
+      noticeBatch([], [...others, sale, sale], 3, shown).notices,
+      noticeBatch([], [...others, sale], 3).notices,
+    );
+  }
+});
+
 test("movement, dedicated presentations and diagnostic messages stay out of notices", () => {
   assert.deepEqual(noticeBatch([], [
     "Moved to square 23 (TAKE_A_BREAK).", "Player 2 pays 45G rent to Player 0.",

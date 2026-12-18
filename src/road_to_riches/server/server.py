@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -814,10 +815,17 @@ class GameServer:
         assert session.player_input is not None
         assert self._loop is not None
 
+        # Only the dedicated courtyard launcher has a human viewer for AI purchases.
+        courtyard = (
+            session is self._default_session
+            and session.num_humans == 1
+            and os.environ.get("RTR_TRODAIN_SHOP_PRESENTATIONS") == "1"
+        )
         session.game_loop = GameLoop(
             session.config,
             session.player_input,
             saved_state=session.saved_state,
+            shop_purchase_viewer=0 if courtyard else None,
         )
         logger.info(
             "Game started: %s, %d players (%d human, %d AI)",

@@ -826,7 +826,8 @@ shop transforms and prices match the previous study.
 The [five individual GLBs](../artifacts/star_shops/landmarks/glb/) each
 contain one mesh and one material, excluding the labeled board tile.
 Keep both the vertex colors and the embedded wash texture when importing.
-The bank uses 3,056 triangles. The suits range from 640 to 2,422.
+The bank uses 3,054 triangles after removing coincident roof trim. The
+suits range from 640 to 2,422.
 
 ### Playable Castle Trodain courtyard
 
@@ -836,6 +837,8 @@ read-only preview from a seeded match. **Play match** connects to the local
 WebSocket server at `ws://127.0.0.1:8877` for a new game with one human and
 three AI players. The server controls turns, rolls, legal moves and prices.
 Ctrl+C stops both services and the AI processes.
+Set `RTR_TRODAIN_WEB_PORT` and `RTR_TRODAIN_SERVER_PORT` to distinct
+unused ports to run a separate preview alongside an existing match.
 
 React reuses the game client and App widgets for decisions and events.
 Three.js draws the [castle, gardens and pieces](../artifacts/trodain/) from
@@ -851,6 +854,11 @@ Shops and price strips share one horizontal face. A tile spans 3.986 units
 on a four-unit pitch. The rim is 0.33 units wide, with a 0.368-unit outer
 corner radius and a 0.038-unit inner radius. Its eight contour rings share
 one geometry per tile. Overview shifts the knights off the price strips.
+The Arcade faces the front of the board. Price changes reuse the shop mesh
+and repaint the existing tile texture. The renderer follows the display
+refresh rate, interpolates shop offsets using elapsed time, limits updates
+to the moving ranges of the fountain and flag meshes, and reuses the
+shadow map between changes.
 
 #### Screens and review
 
@@ -859,8 +867,28 @@ input types to a renderer. The upper-left menu handles turn actions, shop
 purchases, investments and stocks. A locator at lower left and the player
 tray at lower right leave the center clear for movement. The overview
 temporarily hides both in a live game. Narrow windows stack the roster
-along the bottom. The venture grid, card reveal, promotions, payment,
-market changes and final standings use the center of the screen.
+along the bottom. The venture grid, card reveal, promotions, payments,
+market changes and final standings use illustrated courtyard panels.
+The local promotion shows the level change first, then itemizes the salary
+and resulting cash balance. AI promotions show the new level and salary
+together during their timed turn. Collecting a suit updates the tray immediately.
+
+The intended player-facing label for a square is its name. IDs belong in
+the engine and protocol. The current prototype still displays numbers
+pending the board naming pass tracked in `road_to_riches-eo09`.
+
+WASD moves through menus and board choices. Space confirms and Escape
+backs out where allowed. Clicks remain available. Stock buying, selling
+and forced sales share a two-stage exchange. The first view groups a
+district map, prices, all four holdings, funds and shop details. W/S
+selects a district. Space opens the quantity and cash projection. A/D
+adjusts shares, W sets the maximum and S sets the minimum. Space submits.
+
+For a first shop the purchase display advances automatically after 850 ms.
+For district growth the camera visits the purchased shop and each affected
+holding, showing the rent change and waiting for Space at each stop. This
+applies to both human and AI purchases. A 77° view keeps the price strip
+clear of the foreground buildings and moves the knights back.
 
 The shared transaction controls handle auctions, offers, counteroffers,
 trades and liquidation. They receive selections from the same 3D board.
@@ -870,7 +898,7 @@ closures and sales. Results stay on screen after the server closes.
 **Back to courtyard** returns to the preview.
 
 The development [screen gallery](http://127.0.0.1:5187/trodain-review.html)
-runs the same client components in a single embedded preview. Select an
+runs 44 examples through the same client components in a single embedded preview. Select an
 example or use the arrows. Alt+G returns focus to the selector. Submitting
 advances to another example without connecting to a match. The fixtures
 include choices found on other boards, including cannon destinations

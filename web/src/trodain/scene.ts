@@ -1,5 +1,5 @@
 import * as T from "three";
-import { SHOTS, GAME_FOV, STEP_MS, blend, heightAt, type Shot } from "./camera";
+import { SHOTS, GAME_FOV, STEP_MS, blend, frameDelta, shopSlide, heightAt, type Shot } from "./camera";
 import { addAmbience } from "./ambience";
 import type { GameState, SquareInfo } from "../protocol";
 import {
@@ -24,7 +24,7 @@ export interface Frame {
 
 type Knight = {
   group:T.Group; figure:T.Group; ring:T.Mesh<T.RingGeometry,T.MeshBasicMaterial>;
-  size:number; crowded:boolean; from:T.Vector3; to:T.Vector3; began:number; square:number; marker:HTMLElement;
+  size:number; crowded:boolean; from:T.Vector3; to:T.Vector3; began:number; square:number;
 };
 
 const clamp=T.MathUtils.clamp;
@@ -57,7 +57,14 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   fill.position.set(15,7,-18);scene.add(fill);
   host.append(canvas);
   const tiles=new Map<number,Tile>(),pawns=new Map<number,Knight>();
-  const anchors=new Map<number,HTMLElement>();
+  const occupied=new Set<number>();
+  const accents=new Set<number>();
+  let needsPaint=true, lastHover:number|null=null;
+  let portraitRequest:{target:HTMLCanvasElement;id:number}|null=null;
+  let lastShadow=0,wasMoving=false;
+  let growthStart=0;
+  const pointer=anchor("court-pointer");
+  pointer.hidden=true;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame=initial,assets:Assets|undefined,disposed=false,raf=0,last=0;
   let animateCourt: ReturnType<typeof addAmbience> | undefined;
@@ -72,17 +79,16 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   });
   resize.observe(host);
 
-  function anchor(cls:string,id:number) {
+  function anchor(cls:string) {
     const el=document.createElement("i");
     el.className="court-anchor "+cls;
-    if(cls==="board-square-tile") el.dataset.squareId=String(id);
-    else if(cls==="player-token-svg")el.dataset.playerId=String(id);
     host.append(el);
     return el;
   }
   function place(el:HTMLElement,x:number,y:number,z:number) {
     point.set(x,y,z).project(camera);
-    el.style.transform="translate("+Math.round((point.x+1)*w/2)+"px,"+Math.round((1-point.y)*h/2)+"px)";
+    const transform="translate("+Math.round((point.x+1)*w/2)+"px,"+Math.round((1-point.y)*h/2)+"px)";
+    if(el.style.transform!==transform)el.style.transform=transform;
   }
   function newKnight(id:number) {
     const group=new T.Group();
@@ -91,11 +97,18 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     ring.rotation.x=-Math.PI/2;ring.position.y=.012;
     group.add(figure,ring);
     scene.add(group);
-    return {group,figure,ring,size:1,crowded:false,from:new T.Vector3(),to:new T.Vector3(),began:0,square:-1,marker:anchor("player-token-svg",id)};
+    return {group,figure,ring,size:1,crowded:false,from:new T.Vector3(),to:new T.Vector3(),began:0,square:-1};
   }
 
   function update(next:Frame) {
     const prev=frame;
+    if(prev.shot!==next.shot||prev.selected!==next.selected) {
+      growthStart=next.shot==="growth"?performance.now():0;
+      if(prev.shot==="growth"&&prev.selected!==null) {
+        const old=tiles.get(prev.selected);
+        if(old?.piece&&!old.birth)old.piece.scale.y=1;
+      }
+    }
     frame=next;
     if(!assets) return;
     const {state}=frame;
@@ -105,12 +118,15 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     if(next.demo!==prev.demo) {
       manual=false; focus=!next.demo; overview=false;zoom=1;
     }
+    needsPaint=true;
     for(const [id,key] of keys) {
       if(!frame.paths.has(id)){key.remove();keys.delete(id)}
     }
     for(const [id,label] of frame.paths) {
-      const key=keys.get(id)??anchor("court-route",id);
+      const key=keys.get(id)??anchor("court-route");
       const back=!frame.eligible.has(id);
+      if(key.dataset.label===label && key.classList.contains("court-back")===back)continue;
+      key.dataset.label=label;
       key.classList.toggle("court-back",back);
       const cap=key.firstElementChild??key.appendChild(document.createElement("kbd"));
       const chord=label.split("").sort((a,b)=>Number("WS".includes(b))-Number("WS".includes(a))).join("+");
@@ -128,15 +144,17 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
         tile=makeTile();
         tiles.set(sq.id,tile);
         scene.add(tile.group);
-        if(sq.type==="SUIT") anchors.set(sq.id,anchor("board-square-tile",sq.id));
       }
-      updateTile(tile,assets,sq,frame.rent(state,sq),next.demo===prev.demo);
+      if(updateTile(tile,assets,sq,frame.rent(state,sq),next.demo===prev.demo))renderer.shadowMap.needsUpdate=true;
     }
+    occupied.clear();
     for(const player of state.players) {
       const id=player.player_id;
       const pawn=pawns.get(id)??newKnight(id);
       pawns.set(id,pawn);
+      if(pawn.group.visible===player.bankrupt)renderer.shadowMap.needsUpdate=true;
       pawn.group.visible=!player.bankrupt;
+      if(!player.bankrupt)occupied.add(player.position);
       const square=tiles.get(player.position);
       if(!square)continue;
       const companions=state.players.filter(p=>p.position===player.position&&!p.bankrupt);
@@ -157,6 +175,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
         dest.z+=isActive&&!next.demo?.68:.46;
       }
       if(pawn.to.distanceToSquared(dest)>.0001) {
+        renderer.shadowMap.needsUpdate=true;
         const hop=pawn.square!==-1&&next.demo===prev.demo&&pawn.square!==player.position;
         pawn.began=hop?performance.now():0;
         pawn.from.copy(hop?pawn.group.position:dest);
@@ -169,13 +188,11 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       pawn.ring.material.color.set(isActive?"#ffe187":ownerColors[id]);
       pawn.ring.visible=isActive||!crowded;
     }
-    renderer.shadowMap.needsUpdate=true;
   }
 
-  const ray=new T.Raycaster();
+  const ray=new T.Raycaster(),pointerPos=new T.Vector2();
   function hit(e:PointerEvent) {
-    const b=canvas.getBoundingClientRect();
-    ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/w-1,1-2*(e.clientY-b.top)/h),camera);
+    ray.setFromCamera(pointerPos.set(2*e.offsetX/w-1,1-2*e.offsetY/h),camera);
     const pos=ray.ray.intersectPlane(ground,point);
     if(pos) for(const [id,tile] of tiles) {
       if(Math.abs(pos.x-tile.group.position.x)<2&&Math.abs(pos.z-tile.group.position.z)<2)return id;
@@ -220,13 +237,17 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   function tick(now:number) {
     if(disposed)return;
     raf=requestAnimationFrame(tick);
-    if(document.hidden||now-last<15)return;
-    const dt=Math.min(60,now-last);
+    if(document.hidden||now<=last)return;
+    const dt=frameDelta(now,last);
     const t=now*.001;
     last=now;
     if(!reduced.matches)animateCourt?.(t);
-    const cursor=frame.shot==="cursor";
+    const cursor=frame.shot==="cursor"||frame.shot==="growth";
+    const shiftBlend=reduced.matches?1:shopSlide(dt);
+    if(hover!==lastHover)needsPaint=true;
+    if(needsPaint)accents.clear();
     const mapView=overview||(frame.selecting&&!cursor);
+    const clearPrices=mapView||frame.shot==="growth";
     const player=frame.state.players[frame.state.current_player_index];
     const current=pawns.get(frame.winner??player?.player_id);
     const follow=focus&&!mapView;
@@ -239,33 +260,43 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
           const v=clamp((now-tile.birth)/460,0,1);
           tile.piece.scale.y=reduced.matches?1:1-Math.cos(v*5.4)*(1-v)**3;
           if(v===1)tile.birth=0;else moving=true;
+        }else if(growthStart&&frame.selected===id){
+          const v=clamp((now-growthStart-170)/420,0,1);
+          tile.piece.scale.y=reduced.matches?1:1+.08*Math.sin(Math.PI*v);
+          if(v===1)growthStart=0;else moving=true;
         }
       }
-      const sq=frame.state.board.squares[id];
-      const choice=frame.eligible.has(id);
-      const accent=choice||(frame.focusDistrict!==null&&sq.property_district===frame.focusDistrict);
-      const inactive=frame.selecting&&!choice;
-      const highlight=!inactive&&(accent||hover===id||frame.selected===id);
-      tile.surface.material.color.set(inactive?"#747b91":frame.chosen?.has(id)?"#afffbd":"#ffffff");
-      tile.border.color.set(inactive?"#303853":highlight?"#ffe486":tile.edge);
-      tile.border.emissive.set(frame.chosen?.has(id)?"#2dff78":highlight?"#ffb431":"#000000");
-      tile.border.emissiveIntensity=frame.selected===id?1:accent?.65+(reduced.matches?0:.32*Math.sin(t*5)):.26;
+      if(needsPaint) {
+        const sq=frame.state.board.squares[id];
+        const accent=frame.eligible.has(id)||(frame.focusDistrict!==null&&sq.property_district===frame.focusDistrict);
+        const inactive=frame.selecting&&!frame.eligible.has(id);
+        const highlight=!inactive&&(accent||hover===id||frame.selected===id);
+        tile.surface.material.color.set(inactive?0x747b91:frame.chosen?.has(id)?0xafffbd:0xffffff);
+        tile.border.color.set(inactive?0x303853:highlight?0xffe486:tile.edge);
+        tile.border.emissive.set(frame.chosen?.has(id)?0x2dff78:highlight?0xffb431:0);
+        if(accent && frame.selected!==id)accents.add(id);
+        else tile.border.emissiveIntensity=frame.selected===id?1:.26;
+      }
       if(tile.piece) {
-        const small=!mapView&&!tile.spin&&[...pawns.values()].some(p=>p.square===id&&p.group.visible);
+        const small=!mapView&&!tile.spin&&occupied.has(id);
         const shift=small?-.21:0;
-        tile.piece.position.x+= (shift-tile.piece.position.x)*.18;
+        tile.piece.position.x+= (shift-tile.piece.position.x)*shiftBlend;
       }
     }
+    needsPaint=false;
+    lastHover=hover;
+    const pulse=.65+(reduced.matches?0:.32*Math.sin(t*5));
+    for(const id of accents)tiles.get(id)!.border.emissiveIntensity=pulse;
     for(const [id,pawn] of pawns){
       const f=reduced.matches||!pawn.began?1:clamp((now-pawn.began)/STEP_MS,0,1);
       pawn.group.position.lerpVectors(pawn.from,pawn.to,f*f*(3-2*f));
       pawn.group.position.y+=Math.sin(Math.PI*f)*1.48;
       const active=pawn===current&&follow&&!cursor;
-      const size=active?1.78:mapView?pawn.size*.72:pawn.size;
+      const size=active?1.78:clearPrices?pawn.size*.72:pawn.size;
       const magnitude=T.MathUtils.lerp(pawn.group.scale.x,size,reduced.matches?1:blend(.63,dt));
       pawn.group.scale.setScalar(magnitude);
       if(active&&pawn.crowded)pawn.group.position.z+=.06;
-      if(mapView)pawn.group.position.z-=pawn.crowded ? .74 : .62;
+      if(clearPrices)pawn.group.position.z-=pawn.crowded ? .74 : .62;
       pawn.figure.rotation.z=Math.sin(f*Math.PI)*.19*Math.sign(pawn.from.x-pawn.to.x);
       const winding=active&&frame.shot==="dice";
       pawn.figure.rotation.x=T.MathUtils.lerp(pawn.figure.rotation.x,winding?-.31:0,reduced.matches?1:blend(.72,dt));
@@ -290,7 +321,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     const scale=span/zoom;
     if(manual)goal.copy(pan);
     else if(follow&&current){
-      const subject=cursor&&frame.selected!==null?tiles.get(frame.selected)!.group.position:current.group.position;
+      const subject=frame.shot==="exchange"?point.set(0,BOARD_HEIGHT,BOARD_OFFSET_Z):
+        cursor&&frame.selected!==null?tiles.get(frame.selected)!.group.position:current.group.position;
       goal.set(subject.x,BOARD_HEIGHT+.15+shot.lift*Math.cos(targetAngle),
         subject.z-shot.lift*Math.sin(targetAngle));
     } else {
@@ -317,20 +349,28 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     for(const [id,el] of keys){
       const pos=tiles.get(id)!.group.position;
       const origin=current?.group.position??pos;
-      el.hidden=mapView;
+      if(el.hidden!==mapView)el.hidden=mapView;
       if(mapView)continue;
       const dx=pos.x-origin.x,dz=pos.z-origin.z;
       const ratio=Math.min(.86,2.52/Math.hypot(dx,dz));
       place(el,origin.x+dx*ratio,pos.y+.88,origin.z+dz*ratio);
     }
-    for(const [id,el] of anchors){
-      const pos=tiles.get(id)!.group.position;
-      place(el,pos.x,pos.y+1.55,pos.z-.385);
+    const singled=cursor&&frame.selected!==null?tiles.get(frame.selected):null;
+    if(pointer.hidden===Boolean(singled))pointer.hidden=!singled;
+    if(singled){
+      const pos=singled.group.position;
+      place(pointer,pos.x,pos.y+2.9,pos.z-(frame.shot==="growth"?1.55:.85));
     }
-    for(const p of pawns.values()){
-      const pos=p.group.position;place(p.marker,pos.x,pos.y+1,pos.z);
+    // A portrait and the regular pass share one animation callback. WebGL's
+    // framebuffer must be copied before the main camera overwrites it.
+    if(portraitRequest){
+      const {target,id}=portraitRequest;
+      portraitRequest=null;
+      if(target.isConnected) drawPortrait(target,id);
     }
-    if(moving||Math.floor(now/230)!==Math.floor((now-dt)/230))renderer.shadowMap.needsUpdate=true;
+    if(moving||wasMoving||(!reduced.matches&&now-lastShadow>=230))renderer.shadowMap.needsUpdate=true;
+    if(renderer.shadowMap.needsUpdate)lastShadow=now;
+    wasMoving=moving;
     renderer.render(scene,camera);
   }
 
@@ -349,16 +389,22 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   loadModels().then(models=>{
     if(disposed){release(models);return;}
     assets=models;
+    // Draw the opaque board first so the GPU can reject obscured scenery.
+    models.get("courtyard")!.renderOrder=3;
+    models.get("castle")!.renderOrder=2;
     scene.add(models.get("courtyard")!,models.get("castle")!);
     animateCourt=addAmbience(scene,models);
     focus=!frame.demo;
     update(frame);
-    tick(performance.now());
+    raf=requestAnimationFrame(tick);
     onReady();
   }).catch(e=>{if(!disposed)onFailure(String(e))});
   // Paint a small catalogue portrait on demand using the already loaded
   // shop. This costs one draw per inspection, without another WebGL context.
   function illustrate(target:HTMLCanvasElement,id:number){
+    portraitRequest={target,id};
+  }
+  function drawPortrait(target:HTMLCanvasElement,id:number){
     const subject=tiles.get(id)?.piece?.children[0];
     if(!subject)return;
     const studio=new T.Scene();
@@ -376,10 +422,12 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     studio.add(copy,lamp,new T.HemisphereLight(0xfffbf4,0xc4d3fa,2));
     const dpr=renderer.getPixelRatio();
     renderer.setViewport(0,0,target.width/dpr,target.height/dpr);
+    renderer.setScissor(0,0,target.width/dpr,target.height/dpr);
+    renderer.setScissorTest(true);
     renderer.render(studio,lens);
+    renderer.setScissorTest(false);
     target.getContext("2d")?.drawImage(canvas,0,canvas.height-target.height,target.width,target.height,0,0,target.width,target.height);
     renderer.setViewport(0,0,w,h);
-    renderer.render(scene,camera);
   }
   return {
     update,magnify,illustrate,

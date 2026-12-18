@@ -28,7 +28,9 @@ from road_to_riches.engine.bankruptcy import (
     needs_liquidation,
 )
 from road_to_riches.engine.diagnostic_log import DiagnosticLog, DiagnosticPlayerInput
+from road_to_riches.engine.property import current_rent
 from road_to_riches.engine.square_handler import PlayerAction
+from road_to_riches.engine.statuses import get_rent_modifier, is_shop_closed
 from road_to_riches.events.event import GameEvent
 from road_to_riches.events.game_events import (
     AuctionSellEvent,
@@ -363,8 +365,11 @@ class GameLoop:
         config: GameConfig,
         player_input: PlayerInput,
         saved_state: GameState | None = None,
+        *,
+        shop_purchase_viewer: int | None = None,
     ) -> None:
         self.config = config
+        self._shop_purchase_viewer = shop_purchase_viewer
         if saved_state is not None:
             self.state = saved_state
         else:
@@ -536,6 +541,8 @@ class GameLoop:
                 )
 
             # Leaf mutation events are otherwise handled by log_message().
+            case BuyShopEvent() | ForcedBuyoutEvent() if self._shop_purchase_viewer is not None:
+                self._present_shop_purchase(event.square_id, self._shop_purchase_viewer)
             case CollectSuitEvent() if event.get_result():
                 player = self.state.get_player(event.player_id)
                 # Refresh the HUD before the transient collection effect starts,
@@ -571,13 +578,55 @@ class GameLoop:
                 self.winner = event.player_id
             case _:
                 pass
-        # All other leaf events (BuyShopEvent, InvestInShopEvent, etc.) are
+        # All other leaf events (InvestInShopEvent, etc.) are
         # handled by the generic log_message() call in the main loop.
         # Silent leaf events (RotateSuitEvent,
         # TransferPropertyEvent, TransferCashEvent, ScriptEvent,
         # CloseShopsEvent, GainCommissionEvent, etc.) return None
         # from log_message() and produce no output.
         self._present_stock_price_changes(event)
+
+    def _present_shop_purchase(self, square_id: int, viewer_id: int) -> None:
+        """Show the new shop first, then the buyer's other shops whose rent increased."""
+        board = self.state.board
+        purchased = board.squares[square_id]
+        if purchased.type != SquareType.SHOP or purchased.property_owner is None:
+            return
+        buyer = purchased.property_owner
+        district = purchased.property_district
+        others = sorted(
+            (
+                sq
+                for sq in board.squares
+                if sq.type == SquareType.SHOP
+                and sq.id != square_id
+                and sq.property_owner == buyer
+                and sq.property_district == district
+            ),
+            key=lambda sq: sq.id,
+        )
+        shops = []
+        for shop in [purchased, *others]:
+            # Both transfers change only the ownership count for these rents.
+            # Value, investment and status modifiers survive the purchase.
+            previous = 1 if shop is purchased else len(others)
+            modifier = 0 if is_shop_closed(shop.statuses) else get_rent_modifier(shop.statuses)
+            old = int(current_rent(board, shop, num_owned=previous) * modifier)
+            new = int(current_rent(board, shop) * modifier)
+            if shop is purchased or new > old:
+                shops.append({"square_id": shop.id, "old_price": old, "new_price": new})
+        self._execute_event(
+            PresentationBarrierEvent(
+                player_id=viewer_id,
+                presentation_type="shop_purchase",
+                data={
+                    "buyer_id": buyer,
+                    "square_id": square_id,
+                    "district_id": district,
+                    "shops": shops,
+                },
+            )
+        )
 
     def _present_stock_price_changes(self, event: GameEvent) -> None:
         """Block on one presentation for every stock price changed by *event*."""

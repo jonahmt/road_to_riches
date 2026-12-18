@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
-import { renderToReadableStream } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { build } from "vite";
 import type { GameClientState } from "../src/useGameClient.ts";
 import { screens } from "../src/trodain/screens.ts";
@@ -21,6 +21,7 @@ const bundle = await build({
     transform(code, id) {
       if (id.endsWith("/src/App.tsx")) return code + `
         export { reviewPrompts } from "./trodain/reviewPrompts";
+        export { Promotion } from "./trodain/CourtEvent";
         export { reviewEvents } from "./trodain/reviewEvents";`;
       if (id.endsWith("/src/trodain/Court.tsx")) {
         return code.replace(/(\[ready,\s*setReady\]\s*=\s*useState\()false\)/, "$1true)");
@@ -35,8 +36,9 @@ const bundle = await build({
 });
 assert.ok("output" in bundle && bundle.output[0].type === "chunk");
 type Gallery = typeof import("../src/App.tsx") & typeof import("../src/trodain/reviewPrompts.ts") &
+  typeof import("../src/trodain/CourtEvent.tsx") &
   typeof import("../src/trodain/reviewEvents.ts");
-const { default: App, reviewPrompts, reviewEvents }: Gallery = await import(
+const { default: App, currentShopRent, Promotion, LegacyPresentation, reviewPrompts, reviewEvents }: Gallery = await import(
   "data:text/javascript;base64," + Buffer.from(bundle.output[0].code + "\n//# sourceURL=review.mjs").toString("base64")
 );
 const showcase = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
@@ -72,6 +74,22 @@ for (const prompt of reviewPrompts) {
     } else {
       assert.ok(html.includes('class="game-side"'));
       assert.ok(html.includes("panel action-panel"));
+      assert.ok(html.includes('class="court-seal"'));
+    }
+    if (["CHOOSE_SHOP_BUY", "CHOOSE_SHOP_SELL", "CHOOSE_SHOP_AUCTION", "CHOOSE_ANY_SQUARE"].includes(prompt.type)) {
+      assert.ok(html.includes('data-square-picker="active"'));
+      assert.ok(html.includes("WASD move") && html.includes("Space choose") && html.includes("Esc menu"));
+      assert.ok(!html.includes("double-click"));
+    }
+    if (prompt.type === "ACCEPT_OFFER" || prompt.type === "COUNTER_PRICE") {
+      assert.ok(!html.includes('class="keycap"'));
+      assert.ok(html.includes("You receive 30"));
+      assert.ok(!/\bP0\b|Player 0/.test(html.slice(html.indexOf("panel action-panel")).split("</aside>")[0]));
+    }
+    if (prompt.type === "VACANT_PLOT_TYPE" || prompt.type === "RENOVATE") {
+      assert.ok(html.includes("Tax Office"));
+      assert.ok(!html.includes("Vp "));
+      if (prompt.type === "VACANT_PLOT_TYPE") assert.ok(html.includes("Checkpoint"));
     }
     const section = html.slice(html.indexOf(screens[prompt.type] === "hud" ? 'class="th-slot"' : "panel action-panel"));
     if (prompt.type === "CHOOSE_PATH") {
@@ -86,13 +104,15 @@ for (const prompt of reviewPrompts) {
 
 const eventDetails: Record<string, string[]> = {
   venture_card_revealed: ["Lucky Roll"],
-  promotion_completed: ["Level 4 to Level 5", "Total promotion salary"],
+  promotion_completed: ["Level 4 to Level 5", "Promotion", "View salary"],
+  "shop_purchase-district": ["District D · Shop #7 · 1 of 4", "Next shop"],
+  "shop_purchase-single": ["District E · Shop #13 · 1 of 1", "You bought Shop #13"],
   "rent_payment-shop": ["Square #11"],
   "rent_payment-payouts": ["Square #25", "Commissions", "Stock dividends"],
   "stock_price_changed-rise": ["District D stock price rises!"],
   "stock_price_changed-fall": ["District D stock price falls!"],
-  "suit_collected-heart": ["Player 0 collected Heart"],
-  "suit_collected-wild": ["Player 0 collected Wild Suit"],
+  "suit_collected-heart": [],
+  "suit_collected-wild": [],
   arcade_intro: ["Suit Reels", "Spin the reels"],
   "arcade_result-pair": ["heart, club, heart", "+80"],
   "arcade_result-triple": ["spade, spade, spade", "+400"],
@@ -108,11 +128,52 @@ for (const presentation of reviewEvents) {
   test("App review • " + presentation.requestId, async () => {
     const html = await review({ presentations: [presentation] });
     if (presentation.type === "suit_collected") {
-      assert.ok(html.includes('class="suit-collection-effect'));
+      assert.ok(!html.includes('class="suit-collection-effect'));
       assert.ok(!html.includes('role="dialog"'));
+      return;
+    } else if (presentation.type === "shop_purchase") {
+      assert.ok(html.includes('class="court-growth"'));
+      assert.ok(!html.includes('role="dialog"'));
+      const { buyer_id, square_id, district_id, shops } = presentation.data;
+      const before = structuredClone(showcase);
+      // Player 1 has no other shops in D or E before these transactions.
+      before.board.squares[Number(square_id)].property_owner = 1;
+      assert.ok(Array.isArray(shops));
+      for (const stop of shops) {
+        const shop = showcase.board.squares[stop.square_id];
+        assert.equal(shop.property_owner, buyer_id);
+        assert.equal(shop.property_district, district_id);
+        assert.equal(stop.new_price, currentShopRent(showcase, shop));
+        assert.equal(stop.old_price, currentShopRent(before, before.board.squares[stop.square_id]));
+      }
     } else {
       assert.equal(html.match(/role="dialog"/g)?.length, 1);
+    }
+    if (presentation.type === "promotion_completed") {
+      assert.ok(!html.includes("Total promotion salary"));
+      const salary = renderToStaticMarkup(createElement(Promotion, {
+        data: presentation.data, mine: true, id: presentation.playerId, salary: true,
+      }));
+      assert.match(salary, /Your salary.*Total promotion salary.*\+1,939.*Ready cash.*2,059/);
+      assert.ok(!salary.includes("Level 4 to Level 5"));
     }
     for (const detail of eventDetails[presentation.requestId]) assert.ok(html.includes(detail), detail);
   });
 }
+
+test("the original board retains its dedicated events and a single fallback for unknown types", () => {
+  const known = new Set(["venture_card_revealed", "promotion_completed", "rent_payment", "stock_price_changed"]);
+  for (const presentation of reviewEvents) {
+    const html = renderToStaticMarkup(createElement(LegacyPresentation, {
+      presentation, state: showcase, assignedPlayerId: 0, onContinue: () => {},
+    }));
+    if (presentation.type === "suit_collected") {
+      assert.ok(html.includes('class="suit-collection-effect'));
+      assert.ok(html.includes(presentation.data.suit === "WILD" ? "collected Wild Suit" : "collected Heart"));
+      assert.ok(!html.includes('role="dialog"'));
+    } else {
+      assert.equal(html.match(/role="dialog"/g)?.length, 1, presentation.type);
+      assert.equal(html.includes("Game Event"), !known.has(presentation.type), presentation.type);
+    }
+  }
+});

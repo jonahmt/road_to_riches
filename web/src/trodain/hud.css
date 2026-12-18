@@ -177,7 +177,6 @@
 }
 .th-suits { gap: .27em; margin-top: .34em; justify-content: flex-start; }
 .th-suits svg { width: 1.25em; height: 1.25em; color: #758397; filter: drop-shadow(0 1px #101928); }
-.th-suits svg.th-owned { animation: th-catch .65s cubic-bezier(.15,.85,.34,1.4); }
 .th-wild { align-self: center; color: #fff7da; white-space: nowrap; font-size: .92em; }
 
 .th-tools {
@@ -385,7 +384,6 @@
 @keyframes th-appear { from { opacity: 0; } }
 @keyframes th-raise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes th-change { 45% { transform: scale(1.1); color: white; } }
-@keyframes th-catch { from { transform: scale(.6) rotate(-12deg); } 65% { transform: scale(1.28); } }
 
 @media (max-height: 685px), (max-width: 1020px) {
   .th-hud { --edge: 14px; --margin: 14px; font-size: 12px; }

@@ -48,7 +48,7 @@ function describe(line: string, actor: number): Notice | null {
 
 // The server can retract a move. The client also trims the oldest messages
 // once the log fills, so array length alone cannot identify a new event.
-export function noticeBatch(previous: string[], logs: string[], actor: number) {
+export function noticeBatch(previous: string[], logs: string[], actor: number, purchase?: Record<string, unknown>) {
   let overlap = Math.min(previous.length, logs.length);
   while (overlap && (logs[0] !== previous[previous.length - overlap] ||
     !logs.slice(0, overlap).every((s, i) => previous[previous.length - overlap + i] === s))) overlap--;
@@ -66,6 +66,13 @@ export function noticeBatch(previous: string[], logs: string[], actor: number) {
       if (i < overlap) continue;
       const reopened: string[] = [];
       for (const line of logs[i].split("\n")) {
+        if (purchase) {
+          const sale = line.match(/^Player (\d+) (?:bought shop at|forced buyout of) square (\d+)!/);
+          if (sale && Number(sale[1]) === purchase.buyer_id && Number(sale[2]) === purchase.square_id) {
+            purchase = undefined;
+            continue;
+          }
+        }
         const id = line.match(/^Square (\d+)'s closed status expired/);
         if (id) reopened.push("#" + id[1]);
         const item = describe(line, who);
@@ -82,6 +89,10 @@ export function noticeBatch(previous: string[], logs: string[], actor: number) {
 export function CourtNotice({ client }: { client: GameClientState }) {
   const { logs, gameId, gameState, presentations, pendingRequest, gameOverWinner } = client;
   const previous = useRef({ logs, gameId });
+  // The engine logs the sale after the presentation is acknowledged. Hold
+  // its identity across the resolution message, then consume it once.
+  const presented = useRef<Record<string, unknown> | undefined>(undefined);
+  const active = presentations[0];
   const sequence = useRef(0);
   const [queue, setQueue] = useState<(Notice & { id: number })[]>([]);
   const current = queue[0];
@@ -92,15 +103,18 @@ export function CourtNotice({ client }: { client: GameClientState }) {
     const before = previous.current;
     previous.current = { logs, gameId };
     if (before.gameId !== gameId || actor == null || gameOverWinner !== undefined) {
+      presented.current = undefined;
       setQueue([]);
       return;
     }
+    if (active?.type === "shop_purchase") presented.current = active.data;
     if (before.logs === logs) return;
-    const { notices, retracted } = noticeBatch(before.logs, logs, actor);
+    const { notices, retracted } = noticeBatch(before.logs, logs, actor, presented.current);
+    if (active?.type !== "shop_purchase") presented.current = undefined;
     if (!retracted && !notices.length) return;
     const batch = notices.map(item => ({ ...item, id: ++sequence.current }));
     setQueue(q => [...(retracted ? [] : q), ...batch].slice(-3));
-  }, [logs, actor, gameId, gameOverWinner]);
+  }, [logs, actor, gameId, gameOverWinner, active]);
 
   useEffect(() => {
     if (!current || hidden) return;

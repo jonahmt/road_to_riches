@@ -1,11 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
 import { getPathKeyActions, getWasdResponseMap } from "../controls";
 import { formatGold, netWorth, readableType } from "../format";
 import { commissionStatusIndicators } from "../playerStatusPresentation";
-import type { GameState, InputRequest } from "../protocol";
-import { districtLabel, maxBuyQuantity } from "../stockOverlay";
+import type { GameState, InputRequest, SquareInfo } from "../protocol";
+import { Exchange } from "./Exchange";
+import { districtLabel } from "../stockOverlay";
 import { STANDARD_SUITS } from "../suitCollectionPresentation";
 
 import { Locator, team, suitMarks } from "./Locator";
@@ -30,6 +31,9 @@ export interface TrodainHudProps {
   onStart?: () => void;
   children?: ReactNode;
   colors?: readonly string[];
+  rent?: (state:GameState, square:SquareInfo)=>number;
+  capital?: (state:GameState, square:SquareInfo)=>number;
+  onBack?: () => void;
 }
 
 const icons = {
@@ -111,7 +115,7 @@ function ShieldBacking() {
   </svg>;
 }
 
-function Knight({ index }: { index: number }) {
+export function Knight({ index }: { index: number }) {
   const crest = [
     "M28 26C19 5 42-5 64 14L49 12 58 20 41 17 47 22Q36 18 36 26Z",
     "M27 28Q14 2 43 1L38 7 55 5 50 11 62 11Q40 14 37 26Z",
@@ -183,11 +187,14 @@ function Balances({ cash, worth }: { cash: number; worth: number }) {
     function tick(now: number) {
       const t = Math.min(1, Math.max(0, (now - began) / 540));
       const remaining = (1 - t) ** 3;
-      current.current = {
+      const next = {
         cash: Math.round(cash + (start.cash - cash) * remaining),
         worth: Math.round(worth + (start.worth - worth) * remaining),
       };
-      display(current.current);
+      if (current.current.cash !== next.cash || current.current.worth !== next.worth) {
+        current.current = next;
+        display(next);
+      }
       if (t < 1) frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
@@ -210,13 +217,15 @@ function Balances({ cash, worth }: { cash: number; worth: number }) {
   </>;
 }
 
+const PlayerRoster = memo(Roster);
+
 function Roster({ state, playerId, colors = team }: Pick<TrodainHudProps, "state" | "playerId" | "colors">) {
   return <section aria-label="Players" className="th-roster">
     {state.players.map((p, i) => {
       const active = i === state.current_player_index;
       const name = playerId === p.player_id ? "You" : "Player " + p.player_id;
       const worth = netWorth(state, p);
-      return <article key={p.player_id} aria-label={`Player ${p.player_id}${active ? ", current turn" : ""}`}
+      return <article key={p.player_id} aria-label={`${name}${active ? ", current turn" : ""}`}
         style={{ "--banner": colors[p.player_id % colors.length] } as CSSProperties}
         aria-current={active || undefined} className={`th-player ${active ? "th-active" : ""} ${p.bankrupt ? "th-out" : ""}`}>
         <ShieldBacking/>
@@ -329,7 +338,7 @@ function useShortcuts({ request, onSubmit, busy, children, onStart, casting }: T
   // Keep the first key of a diagonal across incidental HUD re-renders.
   const submit = useEffectEvent(onSubmit);
   useEffect(() => {
-    if (busy || casting || children || !request || onStart) return;
+    if (busy || casting || children || !request || onStart || request.type !== "CHOOSE_PATH") return;
     return bindHudKeys(request, submit);
   }, [busy, request, children, onStart, casting]);
 }
@@ -375,59 +384,34 @@ function PreRoll({ onStart, onSubmit, busy, state, request, overview, onOverview
   </div>;
 }
 
-interface Offer {
-  id: number;
-  label: string;
-  district?: number;
-  price: number;
-  max: number;
-}
-
-function Market({ request, state, onSubmit, busy }: DecisionProps) {
-  const { type, data } = request;
-  const buying = type === "BUY_STOCK";
-  const investing = type === "INVEST";
+function Investment({ request, state, onSubmit, busy }: DecisionProps) {
+  const { data } = request;
   const cash = Number(data.cash);
-  const offers: Offer[] = [];
-  if (buying) {
-    for (const s of (data.stocks ?? []) as { district_id: number; price: number }[]) {
-      offers.push({ id: s.district_id, district: s.district_id, label: districtLabel(s.district_id),
-        price: s.price, max: maxBuyQuantity(cash, s.price) });
-    }
-  } else if (investing) {
-    for (const s of (data.investable ?? []) as { square_id: number; max_capital: number }[]) {
-      const district = state.board.squares[s.square_id]?.property_district ?? undefined;
-      offers.push({ id: s.square_id, district, label: "Shop #" + s.square_id, price: 1,
-        max: Math.max(0, Math.min(s.max_capital, Number(data.spendable_cash ?? cash))) });
-    }
-  } else {
-    for (const [id, h] of Object.entries((data.holdings ?? {}) as Record<string, { quantity: number; price: number }>)) {
-      offers.push({ id: Number(id), district: Number(id), label: districtLabel(Number(id)), price: h.price, max: h.quantity });
-    }
-  }
+  const offers = ((data.investable ?? []) as {square_id:number; max_capital:number}[]).map(s => ({
+    id: s.square_id, square: state.board.squares[s.square_id],
+    max: Math.max(0, Math.min(s.max_capital, Number(data.spendable_cash ?? cash))),
+  }));
   const [selected, setSelected] = useState(offers.find(o => o.max > 0)?.id);
   const [quantity, setQuantity] = useState("1");
   const offer = offers.find(o => o.id === selected);
-  const count = Number(quantity);
-  const valid = offer && count > 0 && Number.isInteger(count) && count <= offer.max;
-  const amount = (offer?.price ?? 0) * count;
-  const action = investing ? "Invest" : buying ? "Buy" : "Sell";
-  const submit = () => { if (!busy && valid) onSubmit([offer.id, count]); };
+  const amount = Number(quantity);
+  const valid = offer && amount > 0 && Number.isInteger(amount) && amount <= offer.max;
+  const submit = () => { if (!busy && valid) onSubmit([offer.id, amount]); };
+  const value = offer?.square?.shop_current_value;
   return <>
-    <h2>{investing ? "Invest in a shop" : action + " stock"}</h2>
-    <p>Cash {formatGold(cash)}</p>
+    <h2>Invest in a shop</h2>
     <div className="th-offers">
       {offers.map(o => <button type="button" key={o.id} disabled={busy || o.max <= 0} aria-pressed={o.id === selected}
         onClick={() => { setSelected(o.id); setQuantity("1"); }}>
-        <i style={{ background: DISTRICT_BORDER_COLORS[o.district ?? 0] }} />
-        {o.label}<b>{investing ? "Max " + formatGold(o.max) : formatGold(o.price) + " / share"}</b>
+        <i style={{ background: DISTRICT_BORDER_COLORS[o.square?.property_district ?? 0] }} />
+        Shop #{o.id}<b>Max {formatGold(o.max)}</b>
       </button>)}
     </div>
-    {!offer && <p role="status">{investing ? "No investment available" : buying ?
-      (offers.length ? "No affordable shares" : "No shares available") : "No holdings"}</p>}
+    {!offer && <p role="status">No investment available</p>}
     {offer && <>
+      {value != null && <p>Shop value　{formatGold(value)} → {formatGold(value + (valid ? amount : 0))}</p>}
       <div className="th-quantity">
-        <label>{investing ? "Amount" : "Shares"}
+        <label>Amount
           <input type="number" min={1} max={offer.max} step={1} value={quantity} aria-invalid={!valid}
             onKeyDown={event => {
               if (event.key === "Enter" && !event.repeat) { event.preventDefault(); submit(); }
@@ -436,18 +420,19 @@ function Market({ request, state, onSubmit, busy }: DecisionProps) {
         <button type="button" onClick={() => setQuantity(String(offer.max))} disabled={busy}>Max {formatGold(offer.max)}</button>
       </div>
       <p role="status">{!valid ? "Enter a whole number from 1 to " + formatGold(offer.max) :
-        investing && amount > cash ? "Sell stock to cover " + formatGold(amount - cash) :
-        "Cash after " + formatGold(cash + amount * (buying || investing ? -1 : 1))}</p>
+        amount > cash ? "Sell stock to cover " + formatGold(amount - cash) :
+        "Cash　" + formatGold(cash) + " → " + formatGold(cash - amount)}</p>
       <button type="button" className="th-gold" disabled={busy || !valid} onClick={submit}>
-        {action}{valid && (investing ? " " : " for ") + formatGold(amount)}
+        Invest{valid && " " + formatGold(amount)}
       </button>
     </>}
-    <button type="button" disabled={busy} onClick={() => onSubmit(null)}>Skip</button>
+    <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(null)}>Skip</button>
   </>;
 }
 
 const arrows: Record<string, string> = { arrowup: "w", arrowdown: "s", arrowleft: "a", arrowright: "d" };
 function Venture({ request, onSubmit, colors = team, busy }: DecisionProps) {
+  const grid = useRef<HTMLDivElement>(null);
   const cells = (request.data.cells ?? []) as (number | null)[][];
   const row = cells.findIndex(line => line.includes(null));
   const [[r,c], choose] = useState([row, cells[row]?.indexOf(null) ?? -1]);
@@ -467,17 +452,26 @@ function Venture({ request, onSubmit, colors = team, busy }: DecisionProps) {
   }
   useEffect(() => {
     function move(event: KeyboardEvent) {
-      if (busy || row < 0 || event.defaultPrevented || event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
-      if (event.target instanceof HTMLElement && event.target.closest("input,select,textarea,[contenteditable=true],.th-tools,.th-map")) return;
+      if (busy || row < 0 || event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (document.body.dataset.gameplayHotkeysSuppressed === "true") return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest("input,select,textarea,[contenteditable=true]")) return;
       const key = event.key.toLowerCase();
       const dir = arrows[key] ?? key;
       if (dir === " " || dir === "enter") {
+        // A tab-focused camera or sound button still owns its activation keys.
+        if (target?.closest(".th-tools,.th-map")) return;
         event.preventDefault();
-        if (valid) onSubmit([r,c]);
+        if (!event.repeat && valid) onSubmit([r,c]);
       } else if (["w","a","s","d"].includes(dir)) {
         event.preventDefault();
+        if (event.repeat) return;
         const y = Math.max(0, Math.min(cells.length-1, r + Number(dir === "s") - Number(dir === "w")));
-        choose([y, Math.max(0, Math.min(cells[y].length-1, c + Number(dir === "d") - Number(dir === "a")))]);
+        const x = Math.max(0, Math.min(cells[y].length-1, c + Number(dir === "d") - Number(dir === "a")));
+        choose([y,x]);
+        // Moving from the toolbar returns focus even when the card is taken.
+        const card = grid.current?.children[y * cells[0].length + x] as HTMLButtonElement | undefined;
+        (card?.disabled ? grid.current : card)?.focus({ preventScroll: true });
       }
     }
     window.addEventListener("keydown", move);
@@ -485,7 +479,8 @@ function Venture({ request, onSubmit, colors = team, busy }: DecisionProps) {
   }, [busy, cells, row, r, c, valid, onSubmit]);
   if (row < 0) return <p role="status">No open venture cards</p>;
   return <>
-    <div className="th-venture" style={{ gridTemplateColumns: `repeat(${cells[0]?.length ?? 1}, 1fr)` }}>
+    <div className="th-venture" ref={grid} tabIndex={-1} role="group" aria-label="Venture cards"
+      style={{ gridTemplateColumns: `repeat(${cells[0]?.length ?? 1}, 1fr)` }}>
       {cells.map((line, y) => line.map((id, x) =>
         <button type="button" key={mark(y,x)} aria-label={mark(y,x) + (id === null ? "" : " claimed")}
           style={id === null ? undefined : { backgroundColor: colors[id % colors.length] }}
@@ -506,7 +501,7 @@ function Decision(props: DecisionProps) {
   const square = state.board.squares[Number(data.square_id)];
   const district = square?.property_district;
   if (type === "CHOOSE_VENTURE_CELL") return <Venture {...props} />;
-  if (type === "BUY_STOCK" || type === "SELL_STOCK" || type === "INVEST") return <Market {...props} />;
+  if (type === "INVEST") return <Investment {...props} />;
   if (type === "CHOOSE_PATH") return <output className="th-route-description">
     Move with WASD. {Number(data.remaining)} {data.remaining === 1 ? "step" : "steps"} left.
     {getPathKeyActions(request).map(({ key, value, squareId, squareType }) =>
@@ -516,13 +511,13 @@ function Decision(props: DecisionProps) {
   if (type === "CONFIRM_STOP") return <>
     <h2>{readableType(square?.type ?? "Square")} #{Number(data.square_id)}</h2>
     <button type="button" className="th-gold" onClick={() => onSubmit(true)} disabled={busy}>Stop here</button>
-    {data.can_undo === true && <button type="button" onClick={() => onSubmit(false)} disabled={busy}>Undo step</button>}
+    {data.can_undo === true && <button type="button" data-menu-back onClick={() => onSubmit(false)} disabled={busy}>Undo step</button>}
   </>;
   if (type === "BUY_SHOP" || type === "FORCED_BUYOUT") return <>
     <h2>{type === "BUY_SHOP" ? "Buy this shop?" : "Buy out this shop?"}</h2>
     <p>Shop #{Number(data.square_id)}{district != null && " · " + districtLabel(district)}</p>
     <button type="button" className="th-gold" disabled={busy} onClick={() => onSubmit(true)}>Buy for {formatGold(Number(data.cost))}</button>
-    <button type="button" disabled={busy} onClick={() => onSubmit(false)}>Pass</button>
+    <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(false)}>Pass</button>
   </>;
   return <h2>{readableType(type)}</h2>;
 }
@@ -530,6 +525,7 @@ function Decision(props: DecisionProps) {
 export function TrodainHud(props: TrodainHudProps) {
   const { request, state, turn, onStart, status, children, busy, casting = false } = props;
   useShortcuts(props);
+  const trading = request && ["BUY_STOCK","SELL_STOCK","LIQUIDATION"].includes(request.type);
   const mapFits = !request || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);
   return <div className="th-hud" data-view={onStart ? "preview" : "match"} data-casting={casting} data-overview={props.overview}
     data-request={request?.type}>
@@ -543,14 +539,14 @@ export function TrodainHud(props: TrodainHudProps) {
           {turn != null && <><i/>Turn {turn}</>}</div>
       </div>
     </header>
-    <Roster key={onStart ? "preview" : "match"} {...props} />
+    <PlayerRoster key={onStart ? "preview" : "match"} state={state} playerId={props.playerId} colors={props.colors}/>
     <Tools {...props}/>
     {!onStart && mapFits && <Locator {...props}/>}
     {status && <output className="th-status" key={status}>{status}</output>}
     {!casting && request?.type === "CHOOSE_VENTURE_CELL" &&
       <h2 className="th-venture-title">Pick a venture card</h2>}
     <div className="th-slot" data-prompt={request?.type} aria-busy={busy}>
-      {!casting && (children || (onStart || request?.type === "PRE_ROLL" ? <PreRoll {...props} /> : request &&
+      {!casting && (trading && request ? <Exchange {...props} request={request} /> : children || (onStart || request?.type === "PRE_ROLL" ? <PreRoll {...props} /> : request &&
         <div className={request.type==="CHOOSE_PATH"?"th-route-info":"th-panel th-choice"} key={request.type + JSON.stringify(request.data)}>
           <Decision {...props} request={request} />
         </div>))}

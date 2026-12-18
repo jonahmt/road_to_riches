@@ -2,6 +2,8 @@
 // The projection is vertical, so a landscape screen expands the side view.
 export const SHOTS = {
   follow:  { elevation:58, distance:32.8, lift:-.16, retention:.85 },
+  growth: { elevation:77, distance:26, lift:1.6, retention:.69 },
+  exchange: { elevation:75, distance:60, lift:0, retention:.73 },
   cursor:  { elevation:55, distance:48,   lift:2.4, retention:.85 },
   survey:  { elevation:75, distance:40,   lift:-.4, retention:.85 },
   dice:    { elevation:36, distance:26.8, lift:4.2, retention:.97 },
@@ -22,4 +24,14 @@ export function blend(retention:number,elapsedMs:number) {
 
 export function heightAt(distance:number,fov:number) {
   return 2*distance*Math.tan(fov*Math.PI/360);
+}
+
+// Sample every display callback. A fixed 15 ms threshold would discard every
+// other callback on a 75 Hz panel, or two callbacks out of three at 144 Hz.
+export function frameDelta(now: number, previous: number) {
+  return Math.max(0, Math.min(60, now - previous));
+}
+
+export function shopSlide(elapsed: number) {
+  return 1 - Math.pow(.82, elapsed * .06);
 }

@@ -37,7 +37,14 @@ function clientFor(id: string) {
   if (snapshot.pendingRequest) player.ready_cash = reviewCash;
   if (id === "BUY_STOCK") player.position = 0;
   if (id === "INVEST") player.position = 22;
-  if (id === "CHOOSE_VENTURE_CELL") player.position = 9;
+  if (id === "CHOOSE_VENTURE_CELL" || id === "venture_card_revealed") player.position = 9;
+  const event = snapshot.presentations?.[0];
+  if (event?.type === "promotion_completed") {
+    player.position = 0;
+    player.level = Number(event.data.next_level);
+    player.ready_cash = Number(event.data.ready_cash_after);
+  }
+  if (event?.type === "suit_collected") player.suits[String(event.data.suit)] = 1;
   if (id === "LIQUIDATION") player.ready_cash = -175;
   if (id === "defeat") player.bankrupt = true;
   return { status: "connected" as const, playerId: 0, gameState, ...snapshot };

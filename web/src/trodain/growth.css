@@ -1,0 +1,85 @@
+.court-growth {
+  position: absolute;
+  z-index: 18;
+  left: 50%;
+  top: max(3.2vh, 12px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: .88em;
+  width: max-content;
+  max-width: min(65vw, 44em);
+  padding: .8em 1.2em;
+  color: #192941;
+  background:
+    radial-gradient(ellipse at 15% 50%, #fff9dfaa, transparent 65%),
+    linear-gradient(120deg, #e7bf82, #ffedc5 19%, #fff2d1 68%, #ebc98c);
+  border: 2px solid #845424;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 3px #ffedb5, inset 0 0 0 4px #bc8639,
+    inset 0 0 16px #9b5a2738, 0 0 0 1px #f6d585, 0 4px 0 #12203c, 0 7px 15px #0d18366b;
+  font: 600 clamp(13px, min(1.35vw, 1.9vh), 20px)/1.23 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+.growth-seal {
+  width: 3.2em;
+  flex: none;
+  filter: drop-shadow(0 2px 1px #65391f4f);
+}
+.growth-place {
+  color: #71401b;
+  font-size: .86em;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-weight: 800;
+}
+.growth-rent {
+  margin: .1em 0;
+  font: 700 1.65em/1.08 Georgia, serif;
+  text-shadow: 0 1px #fff9e5;
+}
+.growth-rent span { color: #66584b; }
+.growth-rent strong { color: #155c4d; }
+.court-growth button {
+  display: grid;
+  justify-items: center;
+  gap: .2em;
+  padding: .5em .8em;
+  border: 1px solid #13223a;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #ffe09a, 0 2px 0 #7e512d;
+  background: linear-gradient(150deg, #324f6e, #13223a);
+  color: #fff3ce;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.court-growth kbd {
+  padding: .1em .6em;
+  border: 1px solid #f5d78c;
+  border-radius: 3px;
+  font: 600 .8em/1.05 system-ui;
+  color: #ffdc8a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .growth-rent strong { display: inline-block; animation: growth-rise .25s ease-out; }
+  @keyframes growth-rise { from { transform: translateY(.2em); opacity: .6; } }
+}
+@media (max-width: 779px), (max-aspect-ratio: 13/10) {
+  .court-growth {
+    top: calc(max(12px, env(safe-area-inset-top)) + 42px);
+    max-width: calc(100vw - 22px);
+    gap: .6em;
+    padding: .8em;
+    font-size: 13px;
+  }
+}
+@media (max-width: 480px) {
+  .court-growth:has(button) .growth-seal { display: none; }
+  .court-growth button { padding: .55em; }
+  .growth-place { letter-spacing: .02em; }
+}
+@media (pointer: coarse) {
+  .court-growth kbd { display: none; }
+  .court-growth button { min-height: 44px; }
+}

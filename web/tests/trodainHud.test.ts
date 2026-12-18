@@ -31,6 +31,7 @@ const hooks = registerHooks({
     return next(url, context);
   },
 });
+const { exchangeMarket, exchangeOrder, ExchangeQuantity, exchangeKey } = await import("../src/trodain/Exchange.tsx");
 const { TrodainHud, bindHudKeys } = await import("../src/trodain/TrodainHud.tsx").finally(() => hooks.deregister());
 const state: GameState = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
 const make = (type: InputRequest["type"], data: InputRequest["data"]): InputRequest => ({ type, player_id: 0, data });
@@ -140,22 +141,105 @@ test("keyboard shortcuts respect undo eligibility, stock-funded shops, and force
 
 test("share purchase selects first affordable district and enforces cash and 99-share caps", () => {
   const html = render(stock);
+  assert.match(html, /data-phase="district"/);
+  assert.match(html, /Invest in which district/);
   assert.equal(buttons(html)[0].disabled, true);
-  assert.match(html, /min="1" max="2" step="1"/);
-  assert.match(html, /Cash after 17/);
-  assert.ok(actions(html).includes("Buy for 17"));
-  assert.match(render(make("BUY_STOCK", { ...stock.data, cash: 4000 })), /max="99"/);
+  assert.match(html, /data-max="2" aria-pressed="true"/);
+  assert.doesNotMatch(html, /aria-label="Shares"/);
+  assert.match(render(make("BUY_STOCK", { ...stock.data, cash: 4000 })), /data-max="99"/);
   const unaffordable = render(make("BUY_STOCK", { ...stock.data, cash: 16 }));
-  assert.deepEqual(actions(unaffordable), ["Skip"]);
+  assert.deepEqual(actions(unaffordable), ["EscSkip"]);
   assert.match(unaffordable, /No affordable shares/);
+});
+
+test("exchange retains the complete district table, highlights the map and calls live shop rules", () => {
+  const html = render(stock, { rent: () => 9876, capital: () => 8765 });
+  const panel = html.slice(html.indexOf('class="court-exchange"'));
+  assert.equal(panel.match(/class="cx-row"/g)?.length, state.stock.stocks.length);
+  assert.equal(panel.match(/class="th-knight"/g)?.length, state.players.length);
+  assert.equal(panel.match(/width="10.8"/g)?.length, 4);
+  assert.equal(panel.match(/class="cx-estate"/g)?.length, 4);
+  assert.match(panel, /9,876/);
+  assert.match(panel, /8,765/);
+});
+
+test("quantity stage displays bounded input, exact order total and cash after each mode", () => {
+  function quantity(mode: "buy" | "sell" | "liquidate", amount: string) {
+    return renderToStaticMarkup(createElement(ExchangeQuantity, {
+      mode, amount, max: 2, price: 17, id: 1, cash: mode === "liquidate" ? -40 : 34, deficit: 40, setAmount: noop
+    }));
+  }
+  const order = quantity("buy", "2");
+  assert.match(order, /min="1" max="2" step="1"/);
+  assert.match(order, /17 × 2 = 34/);
+  assert.match(order, /34 → 0/);
+  assert.match(quantity("sell", "1"), /34 → 51/);
+  assert.match(quantity("liquidate", "2"), /Still needed<\/dt><dd>6/);
+  for (const invalid of ["0", "3", "1.5", ""]) assert.match(quantity("buy", invalid), /aria-invalid="true"/);
+});
+
+test("exchange keys separate navigation, quantity adjustment, confirmation and cancellation across held keys", () => {
+  const log: string[] = [];
+  const keys = {
+    editing: false, quantity: 3, max: 7, previous: "", busy: false,
+    choose: (step: number) => log.push("move " + step),
+    adjust: (n: number) => { keys.quantity = n; log.push("shares " + n); },
+    activate: () => log.push("confirm"),
+    back: () => log.push("back")
+  };
+  function press(key: string, repeat = false, ctrlKey = false) {
+    const e = Object.assign(new Event("keydown", { cancelable: true }), { key, repeat, ctrlKey });
+    keys.previous = exchangeKey(e as KeyboardEvent, keys) ?? "";
+    return e.defaultPrevented;
+  }
+  assert.equal(press("w", false, true), false);
+  assert.equal(press("Tab"), false);
+  press("W");
+  press("s");
+  press(" ");
+  keys.editing = true;
+  press(" ", true);
+  press("s", true);
+  assert.deepEqual(log, ["move -1", "move 1", "confirm"]);
+  log.length = 0;
+  press("d");
+  press("d", true);
+  press("w");
+  press("d");
+  press("a");
+  press("s");
+  press("a");
+  assert.deepEqual(log, ["shares 4","shares 5","shares 7","shares 7","shares 6","shares 1","shares 1"]);
+  log.length = 0;
+  press("Escape");
+  press("Escape", true);
+  keys.busy = true;
+  press(" ");
+  press("w");
+  assert.deepEqual(log, ["back"]);
+});
+
+test("forced stock sales default to covering the deficit and retain their distinct protocol", () => {
+  const forced = make("LIQUIDATION", { cash: -41, options: { cash_deficit: 41, stock: {
+    "0": { price_per_share: 10, quantity: 17 }, "1": { price_per_share: 12, quantity: 2 }
+  } } });
+  const market = exchangeMarket(state, forced);
+  assert.equal(market.mode, "liquidate");
+  assert.deepEqual(market.rows.map(row => row.initial), [5, 2, 0, 0, 0]);
+  assert.deepEqual(exchangeOrder(market.mode, 0, 5), ["stock", 0, 5]);
+  assert.deepEqual(exchangeOrder("buy", 4, 3), [4, 3]);
+  assert.deepEqual(exchangeOrder("sell", 3, 150), [3, 150]);
+  const html = render(forced, { onBack: noop });
+  assert.match(html, /Raise 41 in cash/);
+  assert.ok(actions(html).includes("EscBack"));
+  assert.doesNotMatch(html, /Skip/);
 });
 
 test("sales use exact district holdings, investments respect stock liquidation and capital limits", () => {
   const sale = render(sell);
   assert.match(sale, /District D/);
-  assert.match(sale, /max="150"/);
-  assert.match(sale, /Cash after 35/);
-  assert.ok(actions(sale).includes("Sell for 15"));
+  assert.match(sale, /data-max="150" aria-pressed="true"/);
+  assert.deepEqual(exchangeMarket(state, sell).rows[3], { id: 3, price: 15, maximum: 150, initial: 1 });
   const investment = render(invest);
   assert.match(investment, /max="120"/);
   assert.match(investment, /Sell stock to cover 1/);
@@ -168,7 +252,7 @@ test("empty markets retain a working exit", () => {
   for (const request of [
     make("BUY_STOCK", { stocks: [], cash: 100 }), make("SELL_STOCK", { holdings: {}, cash: 100 }),
     make("INVEST", { investable: [], cash: 100, spendable_cash: 100 }),
-  ]) assert.deepEqual(actions(render(request)), ["Skip"]);
+  ]) assert.deepEqual(actions(render(request)), [request.type === "INVEST" ? "Skip" : "EscSkip"]);
 });
 
 test("venture grid offers only free cells and accumulates line rewards on both axes", () => {

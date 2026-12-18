@@ -2,6 +2,31 @@ import * as THREE from "three";
 
 type Animate = (timeSeconds: number) => void;
 
+// The animated vertices are found in buffer order. Bridge small gaps (e.g.
+// the ink edge of a flag) to avoid separate GPU calls for a few components.
+function uploadChanges(
+  attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  vertices: readonly { i: number }[],
+) {
+  const interleaved = attribute instanceof THREE.InterleavedBufferAttribute;
+  const buffer = interleaved ? attribute.data : attribute;
+  const stride = interleaved ? attribute.data.stride : attribute.itemSize;
+  const runs: { start: number; end: number }[] = [];
+  for (const { i } of vertices) {
+    const last = runs.at(-1);
+    if (last && i - last.end <= 16) last.end = i + 1;
+    else runs.push({ start: i, end: i + 1 });
+  }
+  buffer.setUsage(THREE.DynamicDrawUsage);
+  return () => {
+    if (!runs.length) return;
+    // Three clears ranges on upload, but culled towers may skip many frames.
+    buffer.clearUpdateRanges();
+    for (const { start, end } of runs) buffer.addUpdateRange(start * stride, (end - start) * stride);
+    buffer.needsUpdate = true;
+  };
+}
+
 // The Blender export combines each pennant, its ink edge and its tower in one
 // mesh. Move just the free cloth above the roof, keeping the pole fixed.
 function pennant(mesh: THREE.Mesh, poleX: number, roof: number): Animate {
@@ -12,6 +37,7 @@ function pennant(mesh: THREE.Mesh, poleX: number, roof: number): Animate {
     const y = position.getY(i);
     if (x > 0.11 && y > roof) cloth.push({ i, x, y, z: position.getZ(i) });
   }
+  const upload = uploadChanges(position, cloth);
   return t => {
     const gust = 0.75 + 0.25 * Math.sin(t * 1.3 - poleX);
     for (const { i, x, y, z } of cloth) {
@@ -19,7 +45,7 @@ function pennant(mesh: THREE.Mesh, poleX: number, roof: number): Animate {
       position.setY(i, y + 0.045 * x * gust * Math.cos(phase));
       position.setZ(i, z + 0.12 * x * gust * Math.sin(phase));
     }
-    position.needsUpdate = true;
+    upload();
   };
 }
 
@@ -39,6 +65,8 @@ function fountains(mesh: THREE.Mesh): Animate {
     const phase = stream ? 6 * (1.361 - y) : (y - 0.413) * 2100;
     water.push({ i, x, z, r, g, b, stream, phase: phase + Math.sign(z), dz });
   }
+  const uploadPosition = uploadChanges(position, water);
+  const uploadColor = uploadChanges(color, water);
   return t => {
     for (const { i, x, z, r, g, b, stream, phase, dz } of water) {
       const wave = Math.sin(t * (stream ? 7 : 2.3) - phase);
@@ -54,7 +82,8 @@ function fountains(mesh: THREE.Mesh): Animate {
       const light = 0.97 + 0.22 * wave;
       color.setXYZ(i, r * light, g * light, b * light);
     }
-    color.needsUpdate = position.needsUpdate = true;
+    uploadPosition();
+    uploadColor();
   };
 }
 

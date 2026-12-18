@@ -8,6 +8,7 @@ import { adjustedRent, ownerColors, rankOf } from "./models";
 
 interface ShopInfoProps {
   state:GameState;
+  playerId?:number|null;
   square:SquareInfo;
   rent:number;
   buying:boolean;
@@ -15,7 +16,7 @@ interface ShopInfoProps {
   dismiss?:()=>void;
 }
 
-export function ShopInfo({ state, square, rent, buying, draw, dismiss }:ShopInfoProps) {
+export function ShopInfo({ state, playerId, square, rent, buying, draw, dismiss }:ShopInfoProps) {
   const picture=useRef<HTMLCanvasElement>(null);
   const district=square.property_district!;
   const stock=state.stock.stocks.find(s=>s.district_id===district);
@@ -33,7 +34,7 @@ export function ShopInfo({ state, square, rent, buying, draw, dismiss }:ShopInfo
     {buying&&stock&&<div className="court-stock-line">
       <span>Share <b>{formatGold(stockPrice(stock))}</b></span>
       {state.players.map(p=><span key={p.player_id} style={{borderColor:ownerColors[p.player_id]}}>
-        P{p.player_id}<b>{p.owned_stock[district]??"–"}</b>
+        {playerId===p.player_id?"You":"P"+p.player_id}<b>{p.owned_stock[district]??"–"}</b>
       </span>)}
     </div>}
     <header style={{borderColor:DISTRICT_COLORS[district]}}>
@@ -51,6 +52,6 @@ export function ShopInfo({ state, square, rent, buying, draw, dismiss }:ShopInfo
         <dt>Shop price</dt><dd>{closedShopTurns(square.statuses)!==null?"Closed":formatGold(adjustedRent(square,rent))}</dd>
       </dl>
     </div>
-    {owner!==null&&<footer style={{borderColor:ownerColors[owner]}}>Player {owner}</footer>}
+    {owner!==null&&<footer style={{borderColor:ownerColors[owner]}}>{playerId===owner?"You":"Player "+owner}</footer>}
   </aside>;
 }

@@ -105,7 +105,7 @@
   --td-left: calc(12px + var(--td-dock) / 2);
   --td-top: calc(max(12px, env(safe-area-inset-top)) + var(--td-dock) / 2);
   /* Compact layouts have a horizontal roster below the path. */
-  --td-impact: calc(100% - max(105px, 93px + env(safe-area-inset-bottom)) - var(--td-side) * .67);
+  --td-impact: calc(100dvh - max(105px, 93px + env(safe-area-inset-bottom)) - var(--td-side) * .67);
   transition: none;
 }
 
@@ -115,7 +115,7 @@
     --td-scale: 1;
     --td-left: 13.85vw;
     --td-top: 14vh;
-    --td-impact: min(92%, calc(100% - var(--td-side) * .65));
+    --td-impact: min(92dvh, calc(100dvh - var(--td-side) * .65));
   }
 }
 
@@ -130,13 +130,19 @@
 .td-windup::after { animation-delay: 120ms; }
 
 .td-movement, .td-counter {
-  top: var(--td-top);
-  left: var(--td-left);
-  transform: translate(-50%, -50%) scale(var(--td-scale));
+  /* Center the die on the board origin. The two axes then interpolate
+     independently, so the bounce does not change horizontal velocity. */
+  top: calc(var(--td-side) / -2);
+  left: calc(var(--td-side) / -2);
+  translate: var(--td-left);
+  transform: translateY(var(--td-top)) scale(var(--td-scale));
   filter: drop-shadow(0 5px 4px #10152766);
 }
 
 .td-movement {
+  /* Keep the release transform variable, as on the other stops. Lightning
+     CSS otherwise folds away the independent horizontal translate at 0%. */
+  --td-release: 37dvh;
   animation: td-flight var(--td-dock-time) linear both;
 }
 
@@ -160,14 +166,18 @@
 
 /* 60 Hz board throw. Bounce at frame 7, read from 17–28, dock at 34. */
 @keyframes td-flight {
-  0%, 11.76% { left: 49%; top: 37%; transform: translate(-50%, -50%); }
-  17.65% { top: min(59%, var(--td-impact) - 6%); }
-  20.59% { top: var(--td-impact); }
-  26.47% { top: min(78%, var(--td-impact) - 3%); }
-  32.35% { top: min(71%, var(--td-impact) - 6%); }
-  41.18% { top: min(70%, var(--td-impact) - 7%); }
-  50%, 82.35% { left: 50%; top: min(67%, var(--td-impact) - 8%); transform: translate(-50%, -50%); animation-timing-function: ease-in; }
-  to { top: var(--td-top); left: var(--td-left); transform: translate(-50%, -50%) scale(var(--td-scale)); }
+  0%, 11.76% { translate: 49vw; transform: translateY(var(--td-release)); }
+  17.65% { transform: translateY(min(59dvh, var(--td-impact) - 6dvh)); }
+  20.59% { transform: translateY(var(--td-impact)); }
+  26.47% { transform: translateY(min(78dvh, var(--td-impact) - 3dvh)); }
+  32.35% { transform: translateY(min(71dvh, var(--td-impact) - 6dvh)); }
+  41.18% { transform: translateY(min(70dvh, var(--td-impact) - 7dvh)); }
+  50%, 82.35% {
+    translate: 50vw;
+    transform: translateY(min(67dvh, var(--td-impact) - 8dvh));
+    animation-timing-function: ease-in;
+  }
+  to { translate: var(--td-left); transform: translateY(var(--td-top)) scale(var(--td-scale)); }
 }
 
 @keyframes td-throw {

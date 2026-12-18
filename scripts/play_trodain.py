@@ -16,6 +16,13 @@ SERVER_PORT = 8877
 WEB_PORT = 5187
 
 
+def configured_port(name: str, default: int) -> int:
+    raw = os.environ.get(name, str(default))
+    if not raw.isascii() or not raw.isdecimal() or len(raw) > 5 or not 1 <= int(raw) <= 65535:
+        raise ValueError(f"{name} must be a port between 1 and 65535.")
+    return int(raw)
+
+
 def check_port(port: int) -> None:
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -24,7 +31,16 @@ def check_port(port: int) -> None:
 
 
 def run() -> int:
-    for port in (SERVER_PORT, WEB_PORT):
+    try:
+        server_port = configured_port("RTR_TRODAIN_SERVER_PORT", SERVER_PORT)
+        web_port = configured_port("RTR_TRODAIN_WEB_PORT", WEB_PORT)
+        if web_port == server_port:
+            raise ValueError("Server and web ports must be different.")
+    except ValueError as exc:
+        print(f"{exc} No services started.", file=sys.stderr)
+        return 1
+
+    for port in (server_port, web_port):
         try:
             check_port(port)
         except OSError as exc:
@@ -54,7 +70,7 @@ def run() -> int:
             "--host",
             HOST,
             "--port",
-            str(SERVER_PORT),
+            str(server_port),
             "--humans",
             "1",
             "--ai",
@@ -63,12 +79,17 @@ def run() -> int:
             "0.5",
             "--no-reporting",
         ]
-        children.append(subprocess.Popen(server, cwd=ROOT, start_new_session=True))
-        client = ["pnpm", "dev", "--host", HOST, "--port", str(WEB_PORT), "--strictPort"]
-        env = {**os.environ, "VITE_GAME_SERVER_URL": f"ws://{HOST}:{SERVER_PORT}"}
+        server_env = {**os.environ, "RTR_TRODAIN_SHOP_PRESENTATIONS": "1"}
+
+        def start_server() -> subprocess.Popen:
+            return subprocess.Popen(server, cwd=ROOT, env=server_env, start_new_session=True)
+
+        children.append(start_server())
+        client = ["pnpm", "dev", "--host", HOST, "--port", str(web_port), "--strictPort"]
+        env = {**os.environ, "VITE_GAME_SERVER_URL": f"ws://{HOST}:{server_port}"}
         children.append(subprocess.Popen(client, cwd=ROOT / "web", env=env, start_new_session=True))
         print(
-            f"Open http://{HOST}:{WEB_PORT}/trodain   •   Ctrl-C to stop both services", flush=True
+            f"Open http://{HOST}:{web_port}/trodain   •   Ctrl-C to stop both services", flush=True
         )
         while not stopping:
             game, web = children
@@ -80,7 +101,7 @@ def run() -> int:
                 # The default server exits after game_over. Keep the results page
                 # alive while the next server waits for a new human connection.
                 print("Match finished. Preparing the next match.", flush=True)
-                children[0] = subprocess.Popen(server, cwd=ROOT, start_new_session=True)
+                children[0] = start_server()
             time.sleep(0.2)
         return 0
     except OSError as exc:

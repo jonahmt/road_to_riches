@@ -39,6 +39,19 @@ export const reviewEvents: PresentationState[] = [
     base_bonus: 300, level_bonus: 400, shop_bonus: 1239, comeback_bonus: 0,
     total_bonus: 1939, ready_cash_after: 2059,
   }),
+  event("shop_purchase", {
+    buyer_id: 0, square_id: 7, district_id: 3,
+    shops: [
+      { square_id: 7, old_price: 339, new_price: 1698 },
+      { square_id: 4, old_price: 2280, new_price: 4560 },
+      { square_id: 5, old_price: 5320, new_price: 10640 },
+      { square_id: 8, old_price: 2061, new_price: 4123 },
+    ],
+  }, "district"),
+  event("shop_purchase", {
+    buyer_id: 0, square_id: 13, district_id: 4,
+    shops: [{ square_id: 13, old_price: 25, new_price: 25 }],
+  }, "single"),
   event("rent_payment", {
     payer_id: 0, owner_id: 3, square_id: 11, district_id: 4, rent_amount: 65,
     dividends: [], commissions: [],
