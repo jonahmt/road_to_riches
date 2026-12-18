@@ -327,18 +327,24 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
-.th-menu .th-manage[aria-expanded=true]::after { transform: rotate(225deg); }
-.th-menu .th-manage[aria-expanded=true], .th-menu button:enabled:hover { background-color: #e5ae52a1; }
+.th-menu button:enabled:hover { background-color: #e5ae52a1; }
 .th-menu button:focus-visible { outline: 2px solid #263d69; outline-offset: -2px; }
 .th-action-crest { flex: none; width: 1.64em; filter: drop-shadow(0 1px #5c422c); }
-.th-shop-actions:not([hidden]) {
-  display: grid;
-  margin-left: .8em;
-  border-left: 2px solid #92633499;
-  background: #ffefd577;
-  animation: th-raise .16s ease-out;
+.th-menu > div:not([hidden]) { display: grid; }
+.th-shop-actions:not([hidden]) { animation: th-raise .16s ease-out; }
+.th-shop-back {
+  margin-top: .55em;
+  width: 100%;
+  min-height: 32px;
+  padding: .16em .6em;
+  text-align: left;
+  background: #081223dd;
+  border: 1px solid #ffe7ac99;
+  color: #fff5d4;
+  border-radius: 1em;
+  font: 650 14px/1 system-ui, sans-serif;
 }
-.th-shop-actions button { font-size: 1.1em; }
+.th-shop-back kbd { font: inherit; margin-right: .3em; color: inherit; }
 .th-panel button[aria-pressed=true], .th-hud button.th-gold {
   color: #18233a;
   background: var(--lit);
@@ -365,10 +371,6 @@
   box-shadow: var(--relief);
   font: bold clamp(15px, 1.45vw, 23px)/1.15 var(--title);
 }
-.th-venture { display: grid; gap: clamp(2px, .35vmin, 5px); }
-.th-panel .th-venture button { aspect-ratio: 1; min-height: 0; min-width: 0; padding: 0; border-radius: 3px; }
-.th-venture button:disabled { background-image: var(--grain); }
-.th-venture button:disabled { opacity: .92; color: #fff; text-shadow: 1px 1px 2px #132239; }
 .th-status {
   position: absolute;
   bottom: var(--edge);
@@ -450,8 +452,6 @@
   .th-menu button { font-size: clamp(13px, 3.74vw, 18px); min-height: 34px; gap: .32em; padding: .2em .32em; }
   .th-menu button.th-roll { font-size: clamp(17px, 4vw, 20px); }
   .th-menu .th-action-crest { width: 1.3em; }
-  .th-shop-actions:not([hidden]) { margin-left: .35em; }
-  .th-shop-actions button { font-size: clamp(12px, 3.4vw, 17px); }
   .th-choice { padding: 10px; gap: 6px; }
   .th-choice h2 { font-size: 1.25em; }
   .th-choice button { min-height: 34px; }
@@ -484,18 +484,40 @@
   .th-hud[data-view=match] .th-roster .th-value b { letter-spacing: -.07em; }
   .th-hud[data-view=match] .th-venture-title { font-size: 13px; padding-inline: .72em; }
 }
-.th-hud[data-view=match] .th-title, .th-hud:has(.th-manage[aria-expanded=true]) .th-map { display: none; }
+.th-hud[data-view=match] .th-title { display: none; }
 @media (max-height: 525px) and (width < 780px), (max-height: 525px) and (max-aspect-ratio: 13/10) {
   .th-hud .th-map { display: none; }
 }
 .th-tools, .th-map { transition: opacity .22s; }
+.th-map > span {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  display: flex;
+  gap: .4em;
+  align-items: center;
+  color: #fff5d4;
+  font: 650 clamp(10px, calc(var(--locator) * .105), 17px)/1.35 system-ui, sans-serif;
+  background: #081223dd;
+  border-radius: 1em;
+  padding: .09em .77em .09em .38em;
+  border: 1px solid #ffe7ac99;
+}
 .th-hud[data-casting=true] :is(.th-tools, .th-map) { opacity: .52; }
 
 /* Match view keeps the center clear for the throw, forks and landing. */
 @media (min-width: 780px) and (aspect-ratio > 13/10) {
+  /* The opening camera reserves a 178px rail on short desktops. */
+  .th-hud[data-view=preview] .th-meta { font-size: max(11px, .8em); }
+  .th-hud[data-view=preview] .th-status {
+    font-size: clamp(16px, 3.23dvh, 26px);
+    padding: .62em 1.2em;
+  }
   .th-hud[data-view=match] {
-    --locator: clamp(100px, min(17vw, 26vh), 300px);
-    --locator-bottom: 13.1vh;
+    --locator: min(15.68vw, 27.88dvh, 300px);
+    --locator-bottom: 12.3dvh;
     --tray: clamp(238px, 29.66vw, 550px);
     --edge: 6vh;
     --margin: 5vw;
@@ -508,6 +530,12 @@
     right: 2vw;
   }
   .th-hud[data-view=match] .th-tool-column { flex-direction: row; }
+  .th-hud[data-view=match] .th-map > span {
+    top: 100%;
+    width: 135%;
+    line-height: 1;
+    font-size: calc(var(--locator) * .109);
+  }
   .th-hud[data-view=match] .th-roster {
     top: auto;
     bottom: 12.3vh;
@@ -519,7 +547,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: .15em;
   }
-  .trodain:has(.court-shop) .th-hud[data-view=match] .th-roster { bottom: 5vh; }
   .th-hud[data-view=match] .th-player {
     display: grid;
     align-items: center;
@@ -528,7 +555,8 @@
     padding: 0 .85em 0 1.5em;
   }
   .th-hud[data-view=match] .th-roster .th-knight { width: 2.18em; left: -.88em; }
-  .th-hud[data-view=match] .th-active { transform: translateX(-.3em); }
+  .th-hud[data-view=match] .th-active { transform: none; }
+  .th-hud[data-view=match] .th-active::after { left: -1.94em; right: auto; }
   .th-hud[data-view=match] .th-player-data {
     display: grid;
     grid-template-columns: 1fr 1.08fr;
@@ -538,7 +566,7 @@
     text-shadow: 0 1px 2px #091328;
   }
   .th-hud[data-view=match] .th-name { grid-area: 1/1; margin: 0; white-space: nowrap; }
-  .th-hud[data-view=match] .th-name strong { font-size: 1em; letter-spacing: -.025em; }
+  .th-hud[data-view=match] .th-name strong { font-size: 1.06em; letter-spacing: -.025em; }
   .th-hud[data-view=match] .th-name small { font-size: .65em; }
   .th-hud[data-view=match] .th-suits {
     grid-area: 1/2;
@@ -552,7 +580,15 @@
   .th-hud[data-view=match] .th-roster .th-value { grid-row: 2; gap: .16em; margin: 0; }
   .th-hud[data-view=match] .th-roster .th-value span { font-size: .62em; color: #e6ebef; }
   .th-hud[data-view=match] .th-roster .th-value b { font-size: 1.18em; font-weight: 780; letter-spacing: -.045em; }
-  .th-hud[data-view=match] .th-delta { left: auto; right: calc(100% + 2.35em); }
+  .th-hud[data-view=match] .th-delta {
+    left: auto;
+    right: calc(100% + 2.7em);
+    top: .24em;
+    min-width: 4.5em;
+    padding: .27em .55em;
+    text-align: center;
+    font-size: 1.13em;
+  }
   .th-hud[data-view=match] .th-slot {
     top: var(--edge);
     left: var(--margin);
@@ -562,43 +598,74 @@
     font-size: clamp(13px, min(1.4vw, 2.2vh), 23px);
   }
   .th-hud[data-view=match] .th-slot:has(> .th-menu) {
-    top: 6.46vh;
-    left: 6.59vw;
+    top: 5.65dvh;
+    left: 6.25vw;
     width: clamp(218px, 27.84vw, 474px);
     font-size: clamp(16px, min(2.27vw, 4.04vh), 38px);
   }
   .th-hud[data-view=match] .th-menu {
-    padding: .41em;
+    padding: .31em;
     max-height: calc(100dvh - 2 * var(--edge));
   }
   .th-hud[data-view=match] .th-menu button {
     font-size: 1em;
-    min-height: 1.59em;
+    min-height: 1.55em;
     gap: .4em;
-    padding: .09em .44em;
+    padding: .06em .36em;
   }
-  .th-hud[data-view=match] .th-menu .th-action-crest { width: 1.25em; }
-  .th-hud[data-view=match] .th-roll .th-die { width: 1.4em; }
-  .th-hud[data-view=match] .th-shop-actions button { font-size: .94em; min-height: 1.75em; }
+  .th-hud[data-view=match] .th-menu :is(.th-action-crest, .th-die) { order: 1; margin-left: auto; width: 1.18em; }
+  .th-hud[data-view=match] .th-menu .th-manage::after { order: 2; margin-left: 0; }
+  .th-hud[data-view=match] .th-shop-back {
+    position: absolute;
+    left: 22.27vw;
+    top: 82.2dvh;
+    width: min(21.25vw, 400px);
+    margin: 0;
+    min-height: 4.04dvh;
+    padding-block: 0;
+    font-size: min(1.7vw, 3.03dvh);
+  }
+  .trodain:has(.th-shop-back) .court-notice { bottom: 14dvh; }
   .th-hud[data-view=match] .th-choice { max-height: calc(100dvh - 2 * var(--edge)); }
+  .th-hud[data-view=match] .th-status {
+    top: 8.1dvh;
+    bottom: auto;
+    width: 66vw;
+    max-width: none;
+    min-height: 14.5dvh;
+    padding: .25em;
+    display: grid;
+    place-items: center;
+    font: 700 min(3.18vw, 5.66dvh) / 1.1 var(--title);
+  }
+}
+@media (min-width: 780px) and (aspect-ratio > 13/10) and (max-height: 500px) {
+  .th-hud[data-view=preview] .th-title h1 { font-size: 19px; }
+  .th-hud[data-view=preview] .th-roster {
+    top: 82px;
+    width: 151px;
+    font-size: clamp(10px, 3.08dvh, 12px);
+    gap: min(1.8dvh, 9px);
+  }
 }
 @media (min-width: 780px) and (aspect-ratio > 13/10) and (max-height: 560px) {
   .th-hud[data-view=match] .th-suits { display: flex; }
 }
-/* Bank invitation stays on the board until the exchange opens. */
-.th-hud[data-view=match] .th-slot[data-prompt]:has(.th-stock-ask) {
+/* The stop, purchase and bank choices share the same two windows. */
+.th-hud[data-view=match] .th-slot[data-prompt]:has(.th-board-ask) {
   left: 6.25vw;
   top: 5.65dvh;
   width: min(36.14vw, 615px);
   font-size: clamp(16px, min(2.27vw, 4.04dvh), 38px);
 }
-.th-stock-ask .iv-question {
+.th-board-ask .iv-question {
   position: static;
   width: 100%;
   min-height: 2.25em;
   font-size: 1em;
+  gap: .35em;
 }
-.th-stock-ask .th-panel.th-choice {
+.th-board-ask .th-panel.th-choice {
   width: 77%;
   margin-top: .25em;
   padding: .25em;
@@ -606,50 +673,112 @@
   grid-template-rows: repeat(2, 1fr);
   min-height: 4em;
 }
-.th-stock-ask .th-choice button {
+.th-board-ask .th-choice:has(button:only-child) {
+  min-height: 2.25em;
+  grid-template-rows: 1fr;
+}
+.th-board-ask .th-choice button {
   font-size: 1em;
   min-height: 0;
   justify-content: flex-start;
   padding: .1em .65em;
 }
 @media (max-aspect-ratio: 13/10), (width < 780px) {
-  .th-hud[data-view=match] .th-slot[data-prompt]:has(.th-stock-ask) {
+  .th-hud[data-view=match] .th-slot[data-prompt]:has(.th-board-ask) {
     left: var(--margin);
     top: var(--edge);
     width: clamp(156px, 46vw, 268px);
     font-size: clamp(16px, 3.74vw, 20px);
   }
-  .th-stock-ask .th-panel.th-choice { width: max(77%, 144px); min-height: 82px; }
+  .th-board-ask .th-panel.th-choice { width: max(77%, 144px); min-height: 82px; }
 }
-.th-hud[data-view=match] .th-slot[data-prompt=CHOOSE_VENTURE_CELL] {
-  top: 50%;
+/* The selected board stays in the same place underneath the card reveal. */
+.trodain {
+  --tv-side: min(40.5vw, 72.2dvh);
+  --tv-top: 19.65dvh;
+}
+.th-hud[data-view=match] .th-slot[data-prompt=CHOOSE_VENTURE_CELL], .tv-replay {
+  position: absolute;
+  top: var(--tv-top);
   left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(58dvh, 47vw, 630px);
+  transform: translateX(-50%);
+  width: var(--tv-side);
+}
+.th-hud .th-slot[data-prompt=CHOOSE_VENTURE_CELL] .th-panel:has(.th-venture) {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  gap: 0;
+}
+.th-venture, .tv-replay {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  height: var(--tv-side);
+  padding: calc(var(--tv-side) * .068);
+  background: var(--grain), linear-gradient(130deg,#e4b057,#764325 36%,#bd7c41 66%,#86522b);
+  border-radius: 6% 3% 6% 3%;
+  box-shadow: inset 0 0 0 3px #ffd889, inset 0 0 0 5px #58351c, inset 0 0 0 7px #efc674,
+    0 0 0 2px #152035, 0 4px #141f31, 0 8px 20px #11182e88;
+}
+.th-panel .th-venture button, .tv-replay > span {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #1e344e;
+  border-radius: 5%;
+  background: linear-gradient(#fcfedb77,#53859933), #a6d7e7;
+  color: #183456;
+  font: bold calc(var(--tv-side) * .069)/1 var(--title, Georgia, serif);
+  text-shadow: 0 1px #e8f5ff;
+  box-shadow: inset 0 0 0 1px #d8f7fb, inset 0 -.12em .13em #0f315459;
+}
+.th-panel .th-venture button[style], .tv-replay > [style] {
+  display: grid;
+  place-items: center;
+  opacity: 1;
+  color: #fff;
+  text-shadow: 1px 1px 2px #132239;
+  box-shadow: inset 0 0 0 1px #fcebc8b0, inset 0 -.12em .13em #0f315459;
+}
+.th-panel .th-venture button[aria-pressed=true] {
+  z-index: 1;
+  background-color: #ffd781;
+  outline: 2px solid #142139;
+  outline-offset: 0;
+  box-shadow: 0 0 0 .2em #d34d38, 0 0 0 .26em #10172c, inset 0 0 0 .07em #fff2a8;
+}
+.th-slot .th-venture + button.th-gold {
+  margin: .4em auto 0;
+  padding: .16em 1em;
+  min-height: 0;
+  font-size: clamp(13px, min(2vw, 3.3dvh), 28px);
 }
 @media (min-width: 780px) and (aspect-ratio > 13/10) {
-  /* Center the cards until their right edge would reach the portraits. */
-  .th-hud[data-view=match] .th-slot[data-prompt=CHOOSE_VENTURE_CELL] {
-    left: min(50vw, 91vw - var(--tray) - min(29dvh, 23.5vw, 315px));
+  .th-hud[data-view=match] .th-venture-title {
+    left: 6.25vw;
+    top: 6.9dvh;
+    min-width: 36.14vw;
+    padding: .36em .72em;
+    font-size: min(2.16vw, 3.84dvh);
   }
-}
-.th-slot[data-prompt=CHOOSE_VENTURE_CELL] .th-choice {
-  border-radius: 10px;
-  background: var(--grain), linear-gradient(140deg,#3b4a63,#19263c);
-  border: 3px solid #edc378;
-  box-shadow: inset 0 0 0 3px #1c2435, inset 0 0 0 4px #b99964, 0 0 0 2px #202333, 0 6px 0 1px #795027, 0 8px 0 2px #141f31, 0 16px 35px #11182e88;
+  .th-hud[data-view=match][data-request=CHOOSE_VENTURE_CELL] .th-roster {
+    right: 1.8vw;
+    width: min(var(--tray), 46.5vw - var(--tv-side) / 2);
+    font-size: clamp(12px, min(1.59vw, 3.23vh), 32px);
+  }
 }
 @media (max-aspect-ratio: 13/10), (width < 780px) {
-  .th-hud[data-view=match] .th-slot[data-prompt=CHOOSE_VENTURE_CELL] {
-    top: calc(50% - 20px);
-    width: min(87vw, 100dvh - 242px, 490px);
+  .trodain {
+    --tv-side: min(88vw, max(155px, 100dvh - 248px), 490px);
+    --tv-top: max(74px, 50dvh - var(--tv-side) / 2 - 40px);
   }
-}
-@media (max-height: 510px) {
-  .th-hud[data-view=match] .th-slot[data-prompt=CHOOSE_VENTURE_CELL] {
-    width: min(48vw, max(172px, 100dvh - 230px));
-  }
-  .th-slot[data-prompt=CHOOSE_VENTURE_CELL] .th-choice { padding: 8px; gap: 4px; }
+  .th-hud[data-request=CHOOSE_VENTURE_CELL] .th-map { display: none; }
+  .th-slot .th-venture + button.th-gold { min-height: 32px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .th-hud *, .th-hud *::before, .th-hud *::after { animation: none !important; transition: none !important; }
@@ -719,6 +848,41 @@
 }
 @media (height < 520px) {
   .th-buyer { bottom: 12px; font-size: 12px; width: 144px; }
+}
+@media (min-width: 780px) and (aspect-ratio > 13/10) {
+  /* The single ledger shares the right and lower edge of the full roster. */
+  .th-hud[data-view=match] .th-buyer {
+    bottom: 12.3dvh;
+    right: 6.25vw;
+    width: min(20.45vw, 38dvh, 370px);
+    min-width: 145px;
+    font-size: clamp(12px, min(1.82vw, 3.23dvh), 32px);
+    padding: .12em .45em .18em;
+    line-height: 1;
+  }
+  .th-hud[data-view=match] .th-buyer header {
+    min-height: 1.46em;
+    padding: .08em .4em .1em 1.7em;
+    margin: -.1em -.4em .06em;
+    font-size: 1.06em;
+  }
+  .th-hud[data-view=match] .th-buyer .th-knight { width: 1.36em; top: 49%; }
+  .th-hud[data-view=match] .th-buyer .th-value {
+    align-items: center;
+    padding: .04em 0;
+  }
+  .th-hud[data-view=match] .th-buyer .th-value span { font-size: .93em; }
+  .th-hud[data-view=match] .th-buyer .th-value b {
+    font-size: 1.04em;
+    letter-spacing: -.04em;
+  }
+  /* Move the web-only controls out of the way of the holdings strip and
+     turn banner. Keep them above the safe inset and below both ledgers. */
+  .trodain:has(.court-stock-line, .th-hud[data-view=match] .th-status) :is(.th-tools, .court-speed) {
+    top: auto;
+    bottom: max(1.8dvh, env(safe-area-inset-bottom));
+  }
+  .trodain:has(.court-stock-line) .court-notice { left: 40%; }
 }
 @media (max-aspect-ratio: 13/10), (width < 780px) {
   .trodain:has(.th-buyer) :is(.court-notice, .court-details) {

@@ -1,328 +1,453 @@
-/* The camera and the action panel share the upper-left command area. */
+/* Dimensions are expressed in 880 × 495 reference units. On wider decks,
+   retain the vertical scale and anchor side panels to the safe margins. */
 .trodain.is-playing {
-  --event-gold: #ffd678;
-  --event-night: linear-gradient(100deg, #081424f0, #0b172ad9 82%, #111d30c9);
-  --event-frame: inset 0 1px #ffe9bc40, 0 6px 16px #07122a4d;
-  --event-top: 6vh;
-  --event-left: 5vw;
-  --event-width: clamp(230px, 26vw, 425px);
-  --event-clearance: calc(13.1vh + clamp(100px, min(17vw, 26vh), 300px) + 12px);
+  --unit:min(.11363636vw,.2020202vh);
+  --event-gold:#ffd678;
+  --event-night:linear-gradient(100deg,#081424f0,#0b172ad9 82%,#111d30c9);
+  --event-frame:inset 0 1px #ffe9bc40,0 5px 12px #07122a4d;
+  --event-rule:max(2px,calc(2.6 * var(--unit))) solid #dbbe86;
+  --event-left:6.25vw;
+  --event-top:5.65vh;
+  --event-width:min(36.14vw,64.24vh);
 }
-
 .trodain.is-playing .game-side .action-panel {
-  --ink: #16253e;
-  --caption: #613e24;
-  --rule: #94521f66;
-  --heading: Georgia, "Times New Roman", serif;
-  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' width='140' height='140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.64' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.1' d='M0 0h140v140H0z'/%3E%3C/svg%3E");
-  position: fixed;
-  inset: var(--event-top) auto auto var(--event-left);
-  z-index: 9;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: max-content;
-  gap: .48em;
-  /* Override the fixed pixel widths of the original transaction forms. */
-  width: var(--event-width) !important;
-  max-height: calc(100dvh - var(--event-top) - var(--event-clearance));
-  padding: .84em;
-  overflow: auto;
-  scroll-padding: .7em;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #895423 #f5dbac;
-  pointer-events: auto;
-  overflow-wrap: anywhere;
-  font: 600 clamp(13px, min(1.36vw, 2.12vh), 21px)/1.25 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  background: var(--grain), linear-gradient(168deg, #edc78a, #fff2cd 29%, #f2dbaf 72%, #d2a067);
-  border: 2px solid #182338;
-  border-radius: 4px 17px 5px 10px;
-  box-shadow: inset 0 0 0 3px #ffefc0, inset 0 0 0 4px #986130,
-    0 3px #925427, 0 5px #151e2e, 0 8px 16px #0d1b366e;
+  --label:clamp(13px,calc(16 * var(--unit)),32px);
+  --command:clamp(15px,calc(20 * var(--unit)),40px);
+  --small:clamp(12px,calc(14 * var(--unit)),28px);
+  position:fixed; inset:var(--event-top) auto auto var(--event-left);
+  z-index:10; display:grid; align-content:start; grid-template-columns:minmax(0,1fr);
+  gap:calc(6 * var(--unit)); width:var(--event-width)!important;
+  max-height:90vh; padding:0; overflow:auto; overscroll-behavior:contain;
+  scroll-padding:8px; scrollbar-width:thin; scrollbar-color:#cdaa64 #14233e;
+  background:none; border:0; border-radius:0; box-shadow:none; backdrop-filter:none;
+  font:600 var(--label)/1.15 system-ui,sans-serif; color:#fff6df;
+  text-shadow:0 1px 2px #111827; font-variant-numeric:tabular-nums;
+  pointer-events:auto; overflow-wrap:anywhere;
 }
-.trodain .game-side .action-panel * { min-width: 0; }
-.trodain .game-side .action-panel :is(.prompt-header, form, .investment-selected-shop, dl, p) { margin: 0; }
-.trodain .game-side .prompt-header {
-  position: relative;
-  display: block;
-  padding: .12em .1em .78em;
-  border-bottom: 3px double #a96b38;
+.trodain .game-side .action-panel * {min-width:0}
+.trodain .game-side .action-panel :is(p,h2,h3,form,dl,dt,dd,fieldset){margin:0}
+.trodain .game-side .action-panel :is(dt,dd){padding:0;text-transform:none;font:inherit;color:inherit;letter-spacing:0}
+.trodain .game-side .action-panel dd {text-align:right;white-space:nowrap;font-weight:800}
+.trodain .game-side .action-panel :is(.prompt-header,.liquidation-asset-options,.action-list,.trade-player-options,
+  .script-decision-options,.trade-navigation-actions,.investment-secondary-actions,.investment-selected-shop,
+  .offer-response-actions,.investment-selection-hint,.trade-selection-count,.trade-property-chips),
+.trodain .game-side .action-panel.liquidation-choice-widget h2 {
+  background:var(--event-night); border:none; border-block:var(--event-rule);
+  border-radius:0; box-shadow:var(--event-frame); padding:.26em;
 }
-.trodain .game-side .prompt-header::after {
-  content: "";
-  position: absolute;
-  bottom: -.38em;
-  left: 50%;
-  width: .49em; height: .49em;
-  transform: translateX(-50%) rotate(45deg);
-  border: 1px solid #81512d;
-  background: #243d5d;
-  box-shadow: 0 0 0 2px #f7e5b8;
+.trodain .game-side .action-panel :is(.action-list,.trade-player-options,.liquidation-asset-options,.script-decision-options,.offer-response-actions) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; width:78%;
 }
-.court-seal {
-  float: left;
-  position: relative;
-  width: 3.4em;
-  margin: -.12em .55em .28em -.16em;
-  transform: rotate(-7deg);
-  filter: drop-shadow(0 .13em #75492866);
+.trodain .game-side .action-panel .prompt-header,
+.trodain .game-side .action-panel.liquidation-choice-widget h2 {
+  display:block; width:100%; padding:.41em .68em;
+  color:#fff9e7; font:700 clamp(15px,calc(19 * var(--unit)),40px)/1.2 Georgia,serif;
 }
-.trodain .game-side .action-panel .eyebrow {
-  color: #87522b;
-  text-transform: uppercase;
-  font-size: max(10px, .7em);
-  font-weight: 850;
-  letter-spacing: .11em;
+.trodain .game-side .action-panel .prompt-header h2 {font:inherit;color:inherit}
+.trodain .game-side .action-panel .prompt-header p {font:500 var(--small)/1.18 system-ui,sans-serif;color:#ffe8b8;margin-top:.3em}
+.trodain .game-side .action-panel .prompt-header .eyebrow {display:none}
+.court-seal {float:left;width:1.4em;margin:-.08em .48em 0 -.18em;transform:rotate(-7deg)}
+.trodain .game-side .action-panel :is(.investment-selection-hint,.trade-selection-count,.investment-selected-shop,.muted) {
+  padding:.5em .72em; font:600 var(--small)/1.3 system-ui,sans-serif; color:#fff4d3;
 }
-.trodain .game-side .prompt-header h2 {
-  font: 700 1.43em/1.05 var(--heading);
-  color: var(--ink);
-  margin: .12em 0 .2em;
-  text-wrap: balance;
-  text-shadow: 0 1px #fffae5;
+.trodain .game-side .action-panel .investment-selected-shop {display:grid;gap:.15em}
+.trodain .game-side .action-panel .investment-selected-shop strong {font-size:1.18em}
+.trodain .game-side .action-panel :is(small,.investment-selected-shop span,.investment-selected-shop small) {
+  color:#ffe4aa;font:500 var(--small)/1.2 system-ui,sans-serif;
 }
-.trodain .game-side .action-panel :is(.prompt-header p:not(.eyebrow), .investment-selection-hint, .muted) {
-  clear: both;
-  color: #4e3625;
-  font-size: max(12px, .87em);
-  line-height: 1.28;
-  padding-top: .25em;
+.trodain .game-side .action-panel :is(.investment-amount-input,.amount-input) {
+  display:grid; gap:.23em; align-items:center; text-align:center;
+  color:#fff7dd; font:600 var(--label)/1.12 system-ui,sans-serif; text-transform:none; letter-spacing:0;
 }
-.trodain .game-side .prompt-header button { clear: both; display: block; width: 100%; margin-top: .36em; }
-
-/* Keep multi-step transactions on one scroll surface, including their buttons. */
-.trodain .game-side .action-panel :is(form, .action-list, .choice-table, .trade-player-options,
-  .liquidation-asset-options, .script-decision-options, .offer-response-widget, .offer-response-actions,
-  .counter-offer-actions) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .38em;
-}
-.trodain .game-side .action-panel :is(.investment-selected-shop, .negotiation-summary, .trade-proposal-summary section) {
-  padding: .55em .65em;
-  gap: .2em;
-  border: 1px solid #a07542;
-  border-radius: 2px 7px 2px 5px;
-  color: var(--ink);
-  background: #fff5da85;
-  box-shadow: inset 0 0 0 2px #fff2c8a6;
-}
-.trodain .game-side .action-panel :is(.investment-selected-shop span, small, .trade-selection-count,
-  .trade-proposal-summary span, .investment-summary dt) {
-  color: var(--caption);
-  font: 650 max(11px, .81em)/1.27 system-ui, sans-serif;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.trodain .game-side .investment-selected-shop > strong { font: bold 1.22em/1.12 var(--heading); }
-.trodain .game-side .action-panel .investment-summary > div { border-color: var(--rule); gap: .5em; }
-.trodain .game-side .action-panel dd {
-  color: var(--ink);
-  font-size: 1em;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: right;
-  overflow: visible;
-}
-.trodain .game-side .action-panel .investment-summary dd:last-child { color: var(--ink); }
-.trodain .game-side .action-panel :is(.investment-amount-input, .amount-input, .trade-gold-terms legend) {
-  color: var(--caption);
-  font: 800 max(11px, .81em)/1.24 system-ui, sans-serif;
-  letter-spacing: .04em;
-  gap: .35em;
+.trodain .game-side .action-panel :is(.investment-amount-input,.amount-input):has(input[type=number])::after {
+  color:#efdbac; font:500 var(--small)/1.2 system-ui,sans-serif;
 }
 .trodain.is-playing .game-side .action-panel input[type=number] {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.1em;
-  padding: .3em .5em;
-  border: 1px solid #80532d;
-  border-radius: 3px;
-  background: #fff9e3;
-  box-shadow: inset 0 2px 4px #6a3a2129;
-  color: var(--ink);
-  font: 800 max(16px, 1.26em)/1.1 system-ui, sans-serif;
-  text-align: center;
+  width:100%; min-height:1.6em; padding:.12em .4em; text-align:right;
+  font:800 max(16px,calc(22 * var(--unit)))/1.15 system-ui,sans-serif;
+  color:#102038; background:#fff6da; border:2px solid #8c7557; border-radius:3px;
 }
-.trodain.is-playing .game-side .action-panel input:is(:focus-visible, [data-court-focus]) {
-  outline: 2px solid #1c3553;
-  outline-offset: -2px;
-  box-shadow: inset 0 0 0 4px #ffce54;
+.trodain.is-playing .game-side .action-panel input:is(:focus-visible,[data-court-focus]) {
+  outline:2px solid #1c3553; outline-offset:-2px; box-shadow:inset 0 0 0 4px #ffce54;
 }
 .trodain.is-playing .game-side .action-panel button {
-  min-height: 2.22em;
-  padding: .35em .55em;
-  border-radius: 2px 7px 3px 4px;
-  border: 1px solid var(--rule);
-  background: linear-gradient(#fff6d87a, #e2b66e57);
-  color: var(--ink);
-  font: 700 1.06em/1.15 var(--heading);
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  text-shadow: 0 1px #fff3d3;
-  box-shadow: inset 0 1px #fffbe463;
-  touch-action: manipulation;
+  min-height:1.55em; padding:.15em .5em; border:0; border-radius:2px; box-shadow:inset 0 -1px #e4d1a72e;
+  color:inherit; background:#09182aac; text-shadow:inherit;
+  font:700 var(--command)/1.15 Georgia,serif; text-align:left; text-wrap:balance;
+  overflow-wrap:anywhere; touch-action:manipulation;
 }
-.trodain.is-playing .game-side .action-panel button:is([type=submit], .is-selected),
-.trodain.is-playing .game-side .action-panel .investment-selected-shop button:not(.secondary) {
-  background: var(--grain), linear-gradient(#2e496a, #142339);
-  color: #fff0c8;
-  text-shadow: 0 1px #0a1428;
-  box-shadow: inset 0 0 0 1px #182338, inset 0 0 0 2px #d6aa63;
+.trodain.is-playing .game-side .action-panel button:is(.is-selected,[type=submit]) {color:var(--event-gold)}
+.trodain.is-playing .game-side .action-panel :is(.investment-amount-actions,.investment-secondary-actions,
+  .trade-navigation-actions,.trade-property-chips,.investment-selected-shop) button {
+  padding:.3em; font-size:var(--label); text-align:center;
 }
-.trodain .game-side .action-panel :is(.trade-player-options, .liquidation-asset-options) button {
-  gap: .18em;
-  align-content: center;
-  text-align: left;
+.trodain.is-playing .game-side .action-panel button:enabled:is(:hover,:focus-visible,[data-court-focus]) {
+  color:#16243c; text-shadow:0 1px #fff6da;
+  background:linear-gradient(#ec9c2c,#fff4b3 45%,#ffca51 86%,#f4982d);
+  outline:1px solid #834722;outline-offset:-1px;
 }
-.trodain .game-side .action-panel :is(.trade-player-options, .liquidation-asset-options) button strong { font-size: 1.08em; }
-.trodain .game-side .action-panel :is(.trade-player-options, .liquidation-asset-options) button span {
-  font: 650 max(11px, .75em)/1.26 system-ui, sans-serif;
-  color: #624125;
+.trodain .game-side .action-panel button:disabled {opacity:.52;filter:saturate(.35)}
+/* ui_game_031 standard buyer pane. Align each player's three amounts
+   with the same row captions, retaining one real button per candidate. */
+.trodain .game-side .action-panel .trade-player-options.cc-partners {
+  display:flex;align-items:end;width:auto;padding:0;border:0;background:none;box-shadow:none;
+  font:650 var(--label)/1 system-ui,sans-serif;
 }
-.trodain .game-side .action-panel .script-decision-options button span { font: inherit; }
-.trodain .game-side .action-panel .trade-gold-terms {
-  border-color: var(--rule);
-  border-radius: 2px;
-  padding: .33em;
-  gap: .35em;
+.trodain .game-side .trade-player-options.cc-partners>div {
+  order:-1;display:grid;grid-template-rows:repeat(3,1fr);align-items:center;
+  background:var(--event-night);box-shadow:inset 0 0 0 2px #d6bc90;
+  width:calc(108 * var(--unit));height:calc(72 * var(--unit));padding:calc(5 * var(--unit)) .65em;
 }
-.trodain .game-side .action-panel :is(.trade-gold-terms, .trade-property-chips) button {
-  font-size: max(12px, .89em);
-  padding: .3em;
+.trodain.is-playing .game-side .action-panel .trade-player-options.cc-partners button {
+  position:relative;display:grid;grid-template-rows:1fr repeat(3,20%);gap:0;
+  justify-items:end;align-items:center;width:calc(84.5 * var(--unit));height:calc(103 * var(--unit));
+  font:inherit;text-align:right;padding:0 0 calc(4 * var(--unit));
+  box-shadow:inset 0 0 0 max(2px,calc(3 * var(--unit))) var(--banner);
 }
-.trodain .game-side .action-panel .trade-proposal-summary section strong { font-size: .9em; }
-.trodain .game-side .trade-exchange-arrow { color: var(--caption); }
-.trodain .game-side .trade-selection-count { border: 1px dashed var(--rule); border-radius: 3px; }
-.trodain.is-playing .game-side .action-panel button:enabled:is(:hover, :focus-visible, [data-court-focus]) {
-  background: var(--grain), linear-gradient(100deg, #ffe49a, #fff4b3 34%, #ffca51 78%, #ec9c2c);
-  color: var(--ink);
-  border-color: #fff0a0;
-  box-shadow: inset 0 0 0 1px #814728, inset 0 0 0 3px #fff0aa, inset 0 -5px 7px #ab521655;
-  outline: 2px solid #683e26;
-  outline-offset: -2px;
-  text-shadow: 0 1px #fff6da;
+.trodain .game-side .trade-player-options.cc-partners button span {
+  padding-right:calc(7 * var(--unit));font:inherit;color:inherit;
 }
-.trodain .game-side .action-panel button:disabled { opacity: .55; filter: saturate(.4); }
-
-/* Keep Send visible with the adjustment. On a short board the map would
-   occupy the space directly under this taller negotiation panel. */
-.trodain.is-playing:has(.counter-offer-widget) .th-map { display:none; }
-.trodain.is-playing .game-side .action-panel:has(.counter-offer-widget) {
-  --event-clearance: 3vh;
+.trodain .game-side .trade-player-options.cc-partners button span[data-compact] {
+  font-size:.86em;letter-spacing:-.035em;white-space:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:thin;
 }
-@media (min-width:780px) and (min-aspect-ratio:13/10) {
-  .trodain.is-playing .game-side .action-panel:has(.counter-offer-widget) {
-    --event-width:clamp(300px,32vw,480px);
+.trodain .action-panel .trade-player-options.cc-partners .th-knight {
+  justify-self:center;width:calc(33 * var(--unit));height:calc(33 * var(--unit));
+}
+.trodain .game-side .action-panel .trade-player-options.cc-partners button :is(strong,small) {
+  position:absolute;left:0;width:100%;text-align:center;white-space:nowrap;
+  color:#fff9df;background:#101c30e8;font:650 var(--small)/1.5 system-ui,sans-serif;
+}
+.trodain .game-side .trade-player-options.cc-partners strong {bottom:100%}
+.trodain .game-side .action-panel .trade-player-options.cc-partners button small {
+  top:100%;font-size:max(10px,calc(12 * var(--unit)));line-height:1.26;white-space:normal;
+}
+@media (width > 780px) and (aspect-ratio > 13/10) {
+  .trodain .game-side .action-panel .trade-player-options.cc-partners {
+    position:fixed;top:33.13vh;left:calc(50vw - 300 * var(--unit));
+  }
+  .trodain .game-side .action-panel:has(.cc-partners) .sell-shop-summary {
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .trodain .game-side .action-panel:has(.cc-partners) .sell-shop-summary span {display:none}
+  .trodain .game-side .action-panel .trade-player-options.cc-partners ~ :is(.investment-cancel,.investment-secondary-actions) {
+    position:fixed;top:62vh;left:calc(50vw - 300 * var(--unit));width:calc(361.5 * var(--unit));
   }
 }
-@media (max-height:470px) {
-  .trodain .game-side .action-panel:has(.counter-offer-widget) .prompt-header p { display:none; }
-  .trodain .game-side .action-panel:has(.counter-offer-widget) .court-seal { width:2em; }
-}
-
-@media (height < 710px), (width < 780px), (max-aspect-ratio: 13/10) {
-  .trodain.is-playing:has(.game-side .action-panel) .th-map { display: none; }
-  .trodain.is-playing { --event-clearance: 3vh; }
-}
-@media (width < 780px), (max-aspect-ratio: 13/10) {
-  .trodain.is-playing {
-    --event-left: 12px;
-    --event-top: max(12px, env(safe-area-inset-top));
-    --event-width: min(315px, 100vw - 215px);
-    --event-clearance: calc(106px + env(safe-area-inset-bottom));
+@media (max-width:780px),(max-aspect-ratio:13/10) {
+  .trodain.is-playing .game-side .action-panel:has(.trade-player-options.cc-partners) {
+    width:min(390px,calc(100vw - 24px))!important;
+    /* Keep both rows of board tools usable above the wide chooser. */
+    --event-top:calc(max(12px,env(safe-area-inset-top)) + 108px);
   }
-  .trodain.is-playing .game-side .action-panel { font-size: 13px; padding: .75em; }
-  .trodain.is-playing .game-side .action-panel.is-selecting {
-    max-height: min(max(240px, 42dvh), calc(100dvh - var(--event-top) - var(--event-clearance)));
+  .trodain .game-side .action-panel .trade-player-options.cc-partners {
+    margin:24px 0 20px;--small:12px;font-size:clamp(12px,3.8vw,15px);
   }
+  .trodain .game-side .trade-player-options.cc-partners>div {width:22%}
+  .trodain .game-side .action-panel .trade-player-options.cc-partners button small {font-size:clamp(10px,3vw,12px)}
 }
-@media (width <= 470px) {
-  .trodain.is-playing { --event-width: calc(100vw - 130px); }
-  .trodain .game-side .court-seal { width: 2.8em; }
-  .trodain .game-side .action-panel .prompt-header h2 { font-size: 1.24em; }
-  .trodain .game-side .action-panel .trade-gold-terms > div { grid-template-columns: 1fr; }
+.trodain .action-panel .th-knight {position:static;transform:none;width:100%;height:100%}
+.trodain .action-panel .cc-face {display:block;width:100%;height:calc(39 * var(--unit))}
+.trodain .action-panel .trade-selection-count {text-align:center}
+.trodain .action-panel :is(.trade-navigation-actions,.trade-property-chips,.investment-secondary-actions) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15em;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .trodain.is-playing .game-side .action-panel { animation: court-ledger-in .18s ease-out; }
-  @keyframes court-ledger-in { from { opacity: 0; transform: translateX(-.6em); } }
-}
-@media (forced-colors: active) {
-  .trodain.is-playing .game-side .action-panel button[data-court-focus] { outline: 3px solid Highlight; }
-}
-
-/* An inspected shop has a dismiss button. Dock it above the roster on narrow
-   screens while a transaction is open, leaving landing previews in place. */
-@media (width <= 520px) {
-  .trodain.is-playing:has(.court-shop header button) {
-    --inspection-height: min(144px, 29dvh);
-    --inspection-space: calc(var(--event-clearance) + var(--inspection-height) + 16px);
-  }
-  .trodain.is-playing:has(.game-side .action-panel, .th-slot[data-prompt=INVEST]) .court-shop:has(header button) {
-    top: auto;
-    bottom: var(--event-clearance);
-    width: min(184px, 51vw);
-    max-height: var(--inspection-height);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .trodain.is-playing:has(.court-shop header button) .game-side .action-panel,
-  .trodain.is-playing:has(.court-shop header button) .th-slot[data-prompt=INVEST] .th-panel {
-    max-height: calc(100dvh - var(--event-top) - var(--inspection-space));
-  }
-}
-
-/* Forced sale begins with the same short choice and personal balance strip
-   as the original court. Leave the center of the board unobstructed. */
-.trodain.is-playing .game-side .action-panel.liquidation-choice-widget {
-  --event-width:min(36vw,64vh);
-  backdrop-filter:none;
-  left:6.25vw;
-  padding:0;
-  background:none;
-  border:0;
-  box-shadow:none;
-  overflow:visible;
-  color:#fff6d9;
-  font:700 clamp(15px,min(2.15vw,3.85vh),36px)/1.2 Georgia,serif;
-}
+.trodain .game-side .action-panel .investment-selection-hint {color:#fff0ce}
 .th-hud .th-buyer .th-value b[data-deficit] { color:#ff9288; }
-.trodain .liquidation-choice-widget h2 {
-  font:inherit;
-  color:inherit;
-  margin:0;
-  padding:.55em .72em;
-  background:var(--event-night);
-  border-block:2px solid #d8b574;
-  box-shadow:var(--event-frame);
-}
-.trodain .game-side .liquidation-choice-widget .liquidation-asset-options {
-  display:grid;
-  width:78%;
-  gap:0;
-  grid-template-columns:1fr;
-  background:var(--event-night);
-  border-block:2px solid #d8b574;
-  padding:.18em;
-}
-.trodain.is-playing .game-side .liquidation-choice-widget .liquidation-asset-options button {
-  display:block;
-  min-height:1.58em;
-  padding:.12em .45em;
-  border:none;
-  box-shadow:none;
-  font:inherit;
-  text-align:left;
-}
-.trodain.is-playing .game-side .liquidation-choice-widget .liquidation-asset-options button:not([data-court-focus],:hover,:focus-visible) {
-  background:transparent;
-  color:inherit;
-}
-@media(max-width:780px),(max-aspect-ratio:13/10) {
-  .trodain.is-playing .game-side .action-panel.liquidation-choice-widget {
-    --event-width:min(75vw,310px);
-    top:max(96px,15vh);
+.trodain:has(.game-side .action-panel:not(.is-selecting,.liquidation-choice-widget)) .th-map {display:none}
+
+/* Consolidate the existing picker commands on one baseline, leaving the
+   route map and the board cursor usable throughout property selection. */
+@media (width > 780px) and (aspect-ratio > 13/10) {
+  .trodain:has(.game-side .is-selecting) .th-hud[data-view=match] {--locator-bottom:17.5vh}
+  .trodain.is-playing .game-side .action-panel.is-selecting {
+    --key-width:calc(187 * var(--unit));
+    --key-gap:calc(4 * var(--unit));
+    --key-left:6.82vw;
+    overflow:visible;gap:0;
   }
+  .trodain.is-playing .game-side .trade-exchange-widget.is-selecting {--key-width:calc(139 * var(--unit))}
+  .trodain .game-side .is-selecting .court-seal {display:none}
+  .trodain .game-side .is-selecting .prompt-header {padding:.39em .75em;border-bottom:0}
+  .trodain .game-side .is-selecting .prompt-header p {margin-top:0}
+  .trodain .game-side .is-selecting .prompt-header .cc-picker-hint {
+    position:fixed;top:93.6vh;left:var(--key-left);
+    margin:0;padding:.15em .68em;background:#0e1d35c7;white-space:nowrap;
+  }
+  .trodain .game-side .action-panel.is-selecting .investment-selected-shop {
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .6em;
+    padding:.03em .9em .42em;border-top:0;box-shadow:none;grid-row:2;
+  }
+  .trodain .game-side .is-selecting:not(.shop-negotiation-widget) .investment-selected-shop > span {display:none}
+  .trodain .game-side .action-panel.is-selecting :is(.trade-selection-count,.trade-property-chips) {
+    width:77%;margin-top:.3em;padding:.2em;
+  }
+  .trodain .game-side .is-selecting .trade-navigation-actions {display:contents}
+  .trodain.is-playing .game-side .action-panel.is-selecting :is(.investment-selected-shop button,
+    .trade-navigation-actions button,.investment-cancel,button[data-menu-back]) {
+    position:fixed;top:87.85vh;left:var(--key-left);margin:0;
+    width:var(--key-width);min-height:calc(22 * var(--unit));padding:.13em .2em;
+    text-align:center;font:600 var(--small)/1.08 system-ui,sans-serif;
+    background-color:#0e1b35e8;border-block:1px solid #c7af83;
+  }
+  .trodain.is-playing .game-side .action-panel.is-selecting > button[data-menu-back],
+  .trodain.is-playing .game-side .action-panel.is-selecting .trade-navigation-actions button[data-menu-back] {
+    left:calc(var(--key-left) + var(--key-width) + var(--key-gap));
+  }
+  .trodain.is-playing .game-side .action-panel.is-selecting .trade-navigation-actions button[data-menu-first] {
+    left:calc(var(--key-left) + 2 * (var(--key-width) + var(--key-gap)));
+  }
+  .trodain.is-playing .game-side .action-panel.is-selecting.trade-exchange-widget > button.investment-cancel {
+    left:calc(var(--key-left) + 3 * (var(--key-width) + var(--key-gap)));
+  }
+}
+
+/* Two participants replace the full roster while reviewing terms.
+   Keep board selection controls outside the full-screen treatment. */
+.trodain:has(.cc-pair,.cc-shop,[data-commerce=CANNON_TARGET]) :is(.th-roster,.th-buyer,.th-tools,.court-shop) {display:none}
+.trodain:has(.cc-pair,.cc-shop,[data-commerce=CANNON_TARGET]) .court-speed {right:2vw;top:2vh}
+.trodain.is-playing .game-side .action-panel:has(.cc-pair,.cc-shop),
+.trodain.is-playing .game-side .action-panel[data-commerce=CANNON_TARGET] {
+  display:block;inset:0;width:100%!important;height:100%;max-height:none;background:#06132861;
+}
+.trodain .game-side .action-panel:is(:has(.cc-pair,.cc-shop),[data-commerce=CANNON_TARGET]) .prompt-header {
+  position:absolute;left:var(--event-left);top:var(--event-top);width:var(--event-width);
+}
+.trodain .game-side .action-panel:has(.cc-pair,.cc-shop) .prompt-header p {display:none}
+.trodain .game-side .action-panel:has(.cc-pair,.cc-shop) .prompt-header .court-seal {display:none}
+.cc-pair {
+  position:fixed; top:19vh; left:50%; transform:translateX(-50%);
+  width:calc(586 * var(--unit)); display:grid; grid-template-columns:1fr 1fr;gap:calc(16 * var(--unit));
+}
+.cc-pair article {
+  height:calc(149 * var(--unit)); display:grid;grid-template-rows:33% 67%;padding:.25em .62em;
+  background:var(--event-night);border-block:var(--event-rule);box-shadow:var(--event-frame);
+}
+.cc-pair header {display:flex;flex-wrap:wrap;gap:0 .65em;align-items:center;font-size:var(--small)}
+.cc-pair header b {width:100%;color:#ffe3a6}
+.cc-pair header span {display:flex;gap:.22em;align-items:center;white-space:nowrap}
+.cc-pair .cc-house {width:1.65em;height:1.65em}
+.cc-pair header:has(span+span) .cc-house {width:1.15em}
+.cc-pair dl,.cc-funds dl {display:grid;grid-auto-rows:1fr}
+.cc-pair dl div,.cc-funds dl div {display:flex;gap:.24em;align-items:center;justify-content:space-between}
+.cc-pair dl div:last-child {border-top:1px solid #bfa57c;color:#ffdf99}
+.trodain .cc-pair dl div dt {width:65%;text-align:right}
+@media (width > 780px) and (aspect-ratio > 13/10) {
+  .trodain .game-side .action-panel :is(.cc-pair,.cc-funds) dd {font-size:1.125em;line-height:1}
+}
+.trodain .game-side .action-panel :is(.cc-pair,.cc-funds) dd[data-compact] {
+  font-size:.92em;letter-spacing:-.035em;overflow-x:auto;scrollbar-width:thin;
+}
+.cc-funds {
+  position:fixed; top:51.25vh; right:6.36vw; width:calc(180 * var(--unit));
+  font-size:var(--label); line-height:1.08;
+}
+.cc-funds section {
+  display:grid;grid-template-rows:29% 71%;height:calc(90 * var(--unit));padding:2px;
+  border-radius:.42em;background:var(--banner);box-shadow:0 1px 4px #1118;
+}
+.cc-funds section>b {display:flex;gap:.24em;align-items:center;background:#18213e4d;padding:0 .35em}
+.trodain .cc-funds section>b .th-knight {width:1.26em}
+.cc-funds dl {background:#101b35;padding:0 .36em;border-radius:.24em}
+.cc-funds dl div+div {border-top:1px solid var(--banner)}
+.trodain .game-side .action-panel:has(.cc-pair,.cc-shop) .offer-response-widget {display:contents}
+.trodain .game-side .action-panel:has(.cc-pair) :is(.offer-response-actions,.cc-original),
+.trodain .game-side .action-panel:has(.cc-pair) .counter-offer-widget,
+.trodain .game-side .action-panel.is-terms form {
+  position:absolute;top:51.7vh;left:50%;transform:translateX(-50%);
+  width:calc(191 * var(--unit)); background:var(--event-night);border-block:var(--event-rule);padding:.24em;
+}
+.trodain .game-side .action-panel:has(.cc-pair) .cc-original {
+  width:calc(188 * var(--unit));left:16.6vw;transform:none;text-align:center;padding:.55em .2em;
+}
+.trodain .game-side .action-panel:has(.cc-pair) .counter-offer-widget {
+  display:grid;gap:.38em;transform:none;left:calc(50% - 135 * var(--unit));width:calc(270 * var(--unit));
+}
+.trodain .game-side .action-panel:has(.cc-pair) .counter-offer-widget > label {gap:.16em}
+.trodain .game-side .action-panel .counter-offer-actions button {width:100%;text-align:center}
+.trodain .game-side .action-panel.is-terms form {display:grid;gap:0;transform:none;left:calc(50% - 95.5 * var(--unit))}
+.trodain .game-side .is-terms :is(.trade-gold-terms,.trade-gold-terms>div,.trade-navigation-actions) {display:contents}
+.trodain .game-side .is-terms .trade-gold-terms legend {display:none}
+.trodain .game-side .is-terms .trade-gold-terms div button {font-size:var(--command)}
+.trodain .game-side .is-terms .trade-gold-terms div button:last-child {grid-row:2}
+.trodain .game-side .is-terms .trade-gold-terms div button:nth-child(2) {grid-row:3}
+.trodain .game-side .is-terms .trade-navigation-actions button[type=submit] {grid-row:1}
+.trodain .game-side .is-terms .trade-navigation-actions button[data-menu-back] {grid-row:4}
+.trodain .game-side .is-terms .trade-gold-terms div button:first-child {grid-row:5}
+.trodain .game-side .is-terms .trade-cash-preview,
+.trodain .game-side .is-terms .trade-gold-terms .investment-amount-input {
+  position:fixed;left:10vw;width:calc(205 * var(--unit));top:51.7vh;
+  padding:.5em;background:var(--event-night);border-block:var(--event-rule);
+}
+.trodain .game-side .is-terms .trade-cash-preview {top:78vh;font-size:var(--small)}
+.trodain .game-side .is-terms .trade-cash-preview dt {text-transform:none;color:inherit}
+
+/* One property, the price offered and the two purses. */
+.cc-shop {
+  position:absolute;left:50%;top:20.6vh;transform:translateX(-50%); width:calc(252 * var(--unit));
+  text-align:right;color:#fff8e4; font-size:var(--label);
+}
+.cc-shop header {
+  display:flex;align-items:center;gap:.7em;justify-content:space-between;
+  min-height:calc(48 * var(--unit));padding:.25em .62em;
+  text-align:center;background:var(--event-night);border-block:var(--event-rule);
+}
+.cc-shop header b {font-size:1.65em}
+.cc-shop header b[data-compact] {font-size:1.22em;letter-spacing:-.03em}
+.trodain .game-side .cc-shop header b small {color:var(--event-gold);margin-left:.14em}
+.cc-shop h3 {
+  display:block; width:89%;padding:.22em .6em;border-radius:0 1em 1em 0;
+  font:700 1.09em/1.15 Georgia,serif;color:#152842;text-shadow:0 1px #fffcee;
+  background:linear-gradient(#fff8e1,#dcbe8b);
+}
+.trodain .game-side .action-panel .cc-shop :is(div,h3) {margin-inline:auto}
+.cc-shop>div {
+  display:grid; grid-template-columns:39% 1fr;align-items:center; width:87%;padding:.5em;
+  border-bottom:var(--event-rule);background:var(--event-night);
+}
+.cc-shop>div>span {text-align:center}
+.cc-shop .cc-house {width:88%}
+.cc-shop output {
+  position:absolute;top:48%;left:94%;width:max-content;max-width:7em;color:#12203c;text-shadow:none;
+  background:#fff7df;padding:.32em .74em;border:2px solid #b39262;border-radius:1em;
+}
+.trodain .cc-shop dl dd {font-size:1.12em;margin-bottom:.24em}
+.trodain .game-side .action-panel:has(.cc-shop) :is(.offer-response-actions,.counter-offer-widget),
+.trodain .game-side .action-panel.is-amount form {
+  position:absolute;top:16.4vh;left:var(--event-left);width:calc(244 * var(--unit));
+  background:var(--event-night);border-block:var(--event-rule);padding:.3em;
+}
+.trodain .game-side .action-panel:has(.cc-shop) .counter-offer-widget {display:grid;gap:.38em}
+.trodain .game-side .counter-offer-widget .cc-shop {position:fixed}
+.trodain .game-side .action-panel.is-amount form {gap:.48em;font-size:var(--small);width:calc(252 * var(--unit))}
+.trodain .game-side .action-panel.is-amount form label {font-size:var(--small)}
+.trodain .game-side .action-panel.is-amount .investment-summary div {padding:0;gap:.25em}
+.trodain .game-side .action-panel.is-amount .investment-summary dd {color:inherit}
+
+/* The live protocol supplies a sealed bid. Show balances, never rival bids. */
+.trodain .game-side .action-panel[data-commerce=AUCTION_BID] .prompt-header {width:30vw}
+.trodain .game-side .action-panel[data-commerce=AUCTION_BID] .cc-shop {left:11vw;top:15vh;transform:none}
+.cc-bidders {
+  position:absolute;left:42.5vw;top:63.5vh;display:flex;gap:.34em;
+  font-size:var(--small);text-align:right;
+}
+.cc-bidders>:is(div,section) {
+  display:grid;grid-auto-rows:1fr;align-content:center;padding:.38em;
+  border:2px solid var(--banner,#edd5a4);border-radius:.45em;background:var(--event-night);
+}
+.cc-bidders section {position:relative;min-width:calc(78 * var(--unit));font-weight:750}
+.cc-bidders b {
+  position:absolute;left:0;bottom:100%;width:100%;text-align:center;white-space:nowrap;
+  background:#0e1b34c2;border-radius:1.6em 1.6em 0 0;padding-bottom:.26em;
+}
+.trodain .action-panel .cc-bidders .th-knight {display:block;height:calc(68 * var(--unit))}
+.trodain .game-side .action-panel[data-commerce=AUCTION_BID] form {
+  position:absolute;top:10.4vh;left:45vw;width:calc(304 * var(--unit));padding:.52em;
+  background:var(--event-night);border-block:var(--event-rule);
+  display:grid;grid-template-columns:1fr 1fr;gap:.32em;
+}
+.trodain .game-side .action-panel[data-commerce=AUCTION_BID] form :is(label,p) {grid-column:1/-1}
+.trodain .game-side .action-panel[data-commerce=AUCTION_BID] form button {text-align:center}
+
+@media (width > 780px) and (aspect-ratio > 13/10) {
+  /* One frame, with a row per building supplied by this board. */
+  .trodain.is-playing .game-side .action-panel:is([data-commerce=VACANT_PLOT_TYPE],[data-commerce=RENOVATE]) {
+    left:calc(50% - 293 * var(--unit)); top:27.7%; width:calc(309 * var(--unit))!important;
+    gap:0; padding:0 calc(9 * var(--unit)) calc(7 * var(--unit)); max-height:65vh;
+    background:var(--event-night); border-block:var(--event-rule); box-shadow:var(--event-frame);
+  }
+  .trodain .game-side .action-panel:is([data-commerce=VACANT_PLOT_TYPE],[data-commerce=RENOVATE]) :is(.action-list,.prompt-header) {
+    width:100%; padding:0; background:none; border:none; box-shadow:none; text-align:center;
+  }
+  .trodain .game-side .action-panel:is([data-commerce=VACANT_PLOT_TYPE],[data-commerce=RENOVATE]) .prompt-header {
+    display:grid; place-content:center; margin:0; min-height:calc(29 * var(--unit));
+  }
+  .trodain .game-side .action-panel:is([data-commerce=VACANT_PLOT_TYPE],[data-commerce=RENOVATE]) .court-seal {display:none}
+  .trodain.is-playing .game-side .action-panel:is([data-commerce=VACANT_PLOT_TYPE],[data-commerce=RENOVATE]) button {
+    min-height:1.3em; padding:0 .3em; font:600 var(--label)/1.2 system-ui,sans-serif;
+  }
+}
+
+/* Three cannon targets, each with a portrait above its label. */
+.trodain .game-side .action-panel[data-commerce=CANNON_TARGET] .action-list {
+  position:absolute;left:50%;top:43.75%;transform:translate(-50%,-50%);
+  display:flex;gap:0;width:auto;padding:0;
+}
+.trodain.is-playing .game-side .action-panel[data-commerce=CANNON_TARGET] button {
+  display:grid;gap:.26em;text-align:center;justify-items:center;
+  width:calc(142 * var(--unit));min-height:calc(81 * var(--unit));padding:.22em;
+  font:600 var(--label)/1.16 system-ui,sans-serif;
+}
+.trodain .action-panel[data-commerce=CANNON_TARGET] .cc-face {height:calc(31 * var(--unit))}
+.trodain .game-side .action-panel .counter-offer-widget .cc-original {position:fixed;left:9vw}
+.trodain .game-side .action-panel:has(.cc-pair) .prompt-header {padding-block:.34em}
+.trodain .game-side .action-panel .trade-navigation-actions button[data-menu-first] {color:var(--event-gold)}
+.trodain .game-side .action-panel .trade-navigation-actions button:is(:hover,[data-court-focus]) {color:#152039}
+
+/* Retain every control on portrait devices. Long offers scroll as one surface
+   so the highlighted control stays visible to keyboard and touch users. */
+@media (max-width:780px),(max-aspect-ratio:13/10) {
+  .trodain.is-playing {
+    --unit:1px;--event-width:min(64vw,306px);
+    --event-left:12px;--event-top:max(12px,env(safe-area-inset-top));
+  }
+  .trodain.is-playing .game-side .action-panel {
+    --command:17px;--label:15px;--small:13px;max-height:calc(100dvh - var(--event-top) - 134px);
+  }
+  .trodain.is-playing .game-side .action-panel:is(.liquidation-choice-widget,.liquidation-shop-widget) {
+    top:max(116px,16vh); max-height:calc(80dvh - 140px);
+  }
+  .trodain .game-side .action-panel .prompt-header,
+  .trodain .game-side .action-panel.liquidation-choice-widget h2 {font-size:17px}
+  .trodain.is-playing .game-side .action-panel button {min-height:34px}
+  .trodain:has(.game-side .is-selecting) .th-map {display:none}
+  .trodain.is-playing .game-side .action-panel:has(.cc-pair,.cc-shop),
+  .trodain.is-playing .game-side .action-panel[data-commerce=CANNON_TARGET] {
+    --command:17px; --label:14px; --small:12px;
+    display:flex;flex-direction:column; align-items:center;
+    inset:0;max-height:100dvh;padding:54px 10px 14px;gap:10px;
+  }
+  .trodain.is-playing .game-side .action-panel:is(:has(.cc-pair,.cc-shop),[data-commerce=CANNON_TARGET])
+  :is(.prompt-header,.cc-shop,.cc-pair,.cc-funds,.cc-bidders,.offer-response-actions,.cc-original,
+    .counter-offer-widget>label,.counter-offer-actions,form,.trade-cash-preview,.trade-gold-terms label,.action-list) {
+    position:static;transform:none;width:min(100%,410px);flex-shrink:0;
+  }
+  .trodain.is-playing .game-side .action-panel:has(.cc-pair) .prompt-header {padding:.5em .7em}
+  .trodain.is-playing .game-side .action-panel:has(.cc-pair,.cc-shop) .counter-offer-widget {display:contents}
+  .trodain .game-side .action-panel:has(.cc-pair,.cc-shop) .counter-offer-widget > :is(label,.counter-offer-actions) {
+    background:var(--event-night);border-block:var(--event-rule);padding:.38em;
+  }
+  .trodain .game-side .action-panel .cc-pair {gap:5px}
+  .cc-pair article {height:auto;display:block;padding:.38em}
+  .cc-pair header {flex-wrap:wrap;justify-content:start;gap:.14em .4em}
+  .cc-pair header b {width:100%}
+  .cc-pair header span {font-size:11px}
+  .cc-pair dl {display:block;margin-top:.36em}
+  .cc-pair dl div {min-height:2.5em;line-height:1.08;font-size:12px}
+  .cc-funds {display:grid;grid-template-columns:1fr 1fr;gap:5px;order:9}
+  .cc-funds section {height:84px}
+  .cc-shop {display:grid;grid-template-columns:38% 62%;align-items:stretch}
+  .cc-shop header {display:grid;gap:0;grid-row:1/3}
+  .trodain .game-side .cc-shop :is(h3,div) {width:100%;margin:0}
+  .trodain .game-side .cc-shop dl dd {font-size:1em}
+  .cc-shop:has(output) header {grid-row:1}
+  .cc-shop output {
+    position:static;grid-column:1;grid-row:2;place-self:start center;max-width:100%;margin-top:.4em;
+  }
+  .cc-bidders {margin-top:75px;align-self:center;justify-content:center;order:9;gap:.15em}
+  .cc-bidders section {min-width:0;flex:1}
+  .trodain .action-panel .cc-bidders .th-knight {height:48px}
+  .trodain .game-side .is-terms .trade-cash-preview {margin-top:5px}
+  .trodain.is-playing .game-side .action-panel[data-commerce=CANNON_TARGET] .action-list {flex-wrap:wrap;justify-content:center}
+  .trodain.is-playing .game-side .action-panel[data-commerce=CANNON_TARGET] button {width:100px;flex:1}
+}
+@media (max-width:520px) {
+  .trodain.is-playing:has(.game-side .is-selecting) .court-shop:has(header button) {
+    top:auto;bottom:116px;width:min(184px,51vw);max-height:144px;overflow:auto;
+  }
+  .trodain.is-playing:has(.court-shop header button) .game-side .action-panel.is-selecting {
+    max-height:calc(100dvh - 288px);
+  }
+}
+@media (forced-colors:active) {
+  .trodain.is-playing .game-side .action-panel button[data-court-focus] {outline:3px solid Highlight}
 }

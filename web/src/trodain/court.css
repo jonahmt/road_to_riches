@@ -98,23 +98,87 @@
 .court-shop dd {font-size:1.26em;font-weight:800;color:white;margin:0}
 .court-shop dd+dt {margin-top:.5em}
 .court-shop footer {padding:.2em .7em;background:#0f1827af;border-left:.54em solid}
+.court-shop .iv-shares {display:none}
 .court-stock-line {padding:.4em;gap:.3em;font-size:.84em}
 .court-stock-line span {text-align:center;flex:1;border-top:3px solid #dfb966}
 .court-stock-line b {display:block;color:#ffe099}
-@media(min-width:780px) and (aspect-ratio > 13/10) and (max-height:560px) {
-  /* Leave space below the camera controls and above the four player rows. */
-  .court-shop {
-    --shop-top:max(52px,12vh);
-    top:var(--shop-top);
-    max-height:calc(92dvh - 175px - var(--shop-top));
-    overflow-y:auto;
-    scrollbar-width:thin;
-    font-size:12px;
+@media(min-width:780px) and (aspect-ratio > 13/10) {
+  .court-details {
+    inset: 16.77dvh 6.25vw auto auto;
+    transform: none;
+    justify-content: end;
+    width: min(29.55vw, 53dvh);
+    padding: .35em .6em;
+    font-size: min(2.16vw, 3.84dvh);
   }
-  .court-shop-info {padding:.35em .65em}
-  .court-shop canvas {max-height:58px;object-fit:contain}
-  .court-shop header button {min-height:24px}
-  .court-stock-line {padding:.26em}
+  .court-shop:not([data-investing]) {
+    right: 6.25vw;
+    top: 16.77dvh;
+    width: min(25.57vw, 46dvh);
+    height: 35.75dvh;
+    font-size: min(1.82vw, 3.23dvh);
+    line-height: 1.08;
+    display: grid;
+    grid-template-rows: 1.6em 1fr;
+  }
+  /* The shop name lives below the district band. Align numbers to
+     the right edge even if this shop has no capital row. */
+  .trodain.is-playing .court-shop header {
+    position: relative;
+    justify-content: flex-end;
+    padding: 0 .49em;
+    font-size: 1.18em;
+  }
+  .court-shop header span {
+    position: absolute;
+    top: 100%;
+    right: 1em;
+    font: 600 .85em/1.3 system-ui, sans-serif;
+    color: #fff6dd;
+  }
+  .court-shop header button { position: absolute; left: 0; min-height: 1.3em; }
+  .trodain .court-shop .court-shop-info {
+    align-items: start;
+    min-height: 0;
+    padding: 1.55em .55em 0;
+    gap: .14em;
+  }
+  .trodain .court-shop dt {
+    font: 600 1em/1.05 system-ui, sans-serif;
+    letter-spacing: -.025em;
+    padding-right: .44em;
+    text-transform: none;
+  }
+  .trodain .court-shop dd { font-size: 1.19em; line-height: 1.11; }
+  .trodain .court-shop dd+dt { margin-top: .24em; }
+  .court-shop figcaption { font-size: .87em; letter-spacing: 0; }
+  .trodain .court-shop figure { width: 44%; }
+  .court-shop:has(footer) canvas { max-height: 5.1em; object-fit: contain; }
+  .court-shop footer {
+    position: absolute;
+    bottom: .4em;
+    left: .45em;
+    font-size: .86em;
+    padding: .18em .45em;
+  }
+  /* Holdings sit above the card. The thumbnail and rent stay in the
+     same location when a stop advances to a purchase. */
+  .court-stock-line { display: none; }
+  .court-shop .iv-shares {
+    display: grid;
+    top: auto;
+    bottom: calc(100% + 2px);
+    right: -.35vw;
+    width: 104.89%;
+  }
+  .court-route::before, .court-route::after { width: min(7.5vw, 13.3dvh); }
+  .court-route kbd {
+    top: min(3.75vw, 6.65dvh);
+    font-size: min(1.7vw, 3dvh);
+  }
+}
+@media (min-width:780px) and (aspect-ratio > 13/10) and (max-height:360px) {
+  .court-shop:not([data-investing]) { top: 18dvh; }
 }
 @media(max-aspect-ratio:13/10),(width < 780px) {
   .court-shop {top:82px;right:12px;width:clamp(134px,37vw,210px);font-size:11px}

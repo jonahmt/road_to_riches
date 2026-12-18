@@ -10,6 +10,7 @@ import type { GameState, SquareStatus } from "../src/protocol.ts";
 // Load the production shop panel and pricing helpers without a server or WebGL.
 const hooks = registerHooks({
   resolve(path, context, next) {
+    if (["./ShareStrip", "./Portrait", "./Locator"].includes(path)) return next(path + ".tsx", context);
     if (context.parentURL?.includes("/src/trodain/") && path.startsWith(".") && !path.endsWith(".ts") && !path.endsWith("?url")) {
       return next(path + ".ts", context);
     }
@@ -17,7 +18,7 @@ const hooks = registerHooks({
   },
   load(url, context, next) {
     if (url.endsWith(".glb?url")) return { format: "module", source: "export default import.meta.url", shortCircuit: true };
-    if (url.endsWith("/ShopInfo.tsx")) {
+    if (url.endsWith(".tsx")) {
       const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
         compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
       });
@@ -66,7 +67,7 @@ test("all 20 shop panels show the correct district, property value, rent, owner 
     assert.match(html, /<canvas[^>]*aria-hidden="true"/);
     if (property_owner === null) assert.doesNotMatch(html, /<footer/);
     else assert.ok(html.includes("Player " + property_owner + "</footer>"));
-    assert.doesNotMatch(html, /court-stock-line|Close shop information/);
+    assert.doesNotMatch(html, /court-stock-line|iv-shares|Close shop information/);
   }
 });
 
@@ -84,13 +85,19 @@ test("the purchase panel shows holdings while manual inspection identifies the s
   const offer = panel(5, "buy");
   assert.match(offer, /District D/);
   assert.match(offer, /Share <b>124</);
-  for (const [id, count] of [93, 52, 42, 62].entries()) assert.ok(offer.includes("P" + id + "<b>" + count + "</b>"));
+  assert.match(offer, /class="iv-shares" aria-label="District D holdings"/);
+  assert.match(offer, /124<small>G<\/small>/);
+  assert.equal(offer.match(/class="th-knight"/g)?.length, 4);
+  for (const [id, count] of [93, 52, 42, 62].entries()) {
+    assert.ok(offer.includes("P" + id + "<b>" + count + "</b>"));
+    assert.ok(offer.includes(`Player ${id} owns ${count} shares`));
+  }
   const selected = panel(2, "inspect");
   assert.match(selected, /District A/);
   assert.match(selected, /Shop #2</);
   assert.match(selected, /Player 2<\/footer>/);
   assert.match(selected, /aria-label="Close shop information"/);
-  assert.doesNotMatch(selected, /court-stock-line|District D|Shop #5</);
+  assert.doesNotMatch(selected, /court-stock-line|iv-shares|District D|Shop #5</);
 });
 
 test("district stock prices follow district IDs and exclude pending fluctuations", () => {
@@ -100,7 +107,7 @@ test("district stock prices follow district IDs and exclude pending fluctuations
   quote.pending_fluctuation = 25;
   assert.match(panel(5, "buy", state), /Share <b>124</);
   state.stock.stocks = state.stock.stocks.filter(s => s.district_id !== 3);
-  assert.doesNotMatch(panel(5, "buy", state), /court-stock-line/);
+  assert.doesNotMatch(panel(5, "buy", state), /court-stock-line|iv-shares/);
 });
 
 test("a closed shop masks adjusted rent, while reopening restores its price and keeps its rank", () => {

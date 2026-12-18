@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { DISTRICT_COLORS } from "../boardColors";
 import { formatGold } from "../format";
-import { stockPrice, type GameState, type SquareInfo } from "../protocol";
+import type { GameState, SquareInfo } from "../protocol";
 import { closedShopTurns } from "../shopStatusPresentation";
 import { districtLabel } from "../stockOverlay";
+import { ShareStrip } from "./ShareStrip";
 import { adjustedRent, ownerColors, rankOf } from "./models";
 
 interface ShopInfoProps {
@@ -21,7 +22,6 @@ interface ShopInfoProps {
 export function ShopInfo({ state, playerId, square, rent, buying, investing, capital, draw, dismiss }:ShopInfoProps) {
   const picture=useRef<HTMLCanvasElement>(null);
   const district=square.property_district!;
-  const stock=state.stock.stocks.find(s=>s.district_id===district);
   const owner=square.property_owner;
   const rank=rankOf(rent);
   const paint=useEffectEvent(()=>{
@@ -33,12 +33,7 @@ export function ShopInfo({ state, playerId, square, rent, buying, investing, cap
     return ()=>cancelAnimationFrame(frame);
   },[square.id,rank,owner]);
   return <aside className="court-shop" data-investing={investing||undefined} aria-label="Shop information">
-    {buying&&stock&&<div className="court-stock-line">
-      <span>Share <b>{formatGold(stockPrice(stock))}</b></span>
-      {state.players.map(p=><span key={p.player_id} style={{borderColor:ownerColors[p.player_id]}}>
-        {playerId===p.player_id?"You":"P"+p.player_id}<b>{p.owned_stock[district]??"–"}</b>
-      </span>)}
-    </div>}
+    {buying&&<ShareStrip state={state} district={district} purchase={{playerId}}/>}
     <header style={{borderColor:DISTRICT_COLORS[district]}}>
       {districtLabel(district)}
       <span>Shop #{square.id}</span>

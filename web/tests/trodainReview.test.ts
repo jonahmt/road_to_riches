@@ -88,7 +88,32 @@ for (const prompt of reviewPrompts) {
     if (prompt.type === "ACCEPT_OFFER" || prompt.type === "COUNTER_PRICE") {
       assert.ok(!html.includes('class="keycap"'));
       assert.ok(html.includes("You receive 30"));
+      // The proposer gives a 180G shop and 30G for the recipient's 90G
+      // and 120G shops. Both balances must be exactly even.
+      assert.match(html, /cc-pair.*Offered property.*>180<.*Requested property.*>210<.*Supplementary funds.*>-30</);
+      assert.match(html, /Offered property.*>210<.*Requested property.*>180<.*Supplementary funds.*>\+30</);
+      assert.equal(html.match(/Balance<\/dt><dd>0<\/dd>/g)?.length, 2);
+      assert.match(html, /cc-funds.*Player 2.*Ready cash.*Net worth.*You.*Ready cash.*Net worth/);
       assert.ok(!/\bP0\b|Player 0/.test(html.slice(html.indexOf("panel action-panel")).split("</aside>")[0]));
+    }
+    if (prompt.type === "CANNON_TARGET") {
+      assert.match(html,/Target who\?/);
+      assert.equal(html.match(/class="cc-face"/g)?.length, 3);
+    }
+    if (prompt.type === "TRADE") {
+      const partners = html.split('class="trade-player-options cc-partners"')[1].split("</section>")[0];
+      assert.equal(partners.match(/<button[^>]+aria-label="Player /g)?.length, 3);
+      // Player 1 holds 52 shares at 124G, one 300G shop, and 263G in cash.
+      assert.match(partners, /Player 1, Stocks 6.448, Ready cash 263, Net worth 7.011, 1 property"/);
+      assert.match(partners, /<span>6.448<\/span><span>263<\/span><span>7.011<\/span>/);
+      assert.match(partners, /<span>Stocks<\/span><span>Cash<\/span><span>Total<\/span>/);
+      assert.doesNotMatch(partners, /\b1 properties|Player 0/);
+    }
+    if (prompt.type === "AUCTION_BID") {
+      assert.match(html, /cc-shop.*Starting price.*#16.*Shop value.*300G.*Shop price.*Max\. capital/);
+      const bidders = html.split('class="cc-bidders"')[1].split("</section></div>")[0];
+      assert.match(bidders, /You.*Player 2.*Player 3/);
+      assert.doesNotMatch(bidders, /Player 1/);
     }
     if (prompt.type === "VACANT_PLOT_TYPE" || prompt.type === "RENOVATE") {
       assert.ok(html.includes("Tax Office"));
@@ -110,11 +135,72 @@ for (const prompt of reviewPrompts) {
   });
 }
 
+test("a single-shop offer shows the lot, price ratio and two purses instead of a trade pair", async () => {
+  const offer = { type: "buy", buyer_id: 1, seller_id: 0, square_id: 13, price: 240 };
+  const html = await review({pendingRequest: {type:"ACCEPT_OFFER", player_id:0, data:{offer}}});
+  assert.match(html,/Sell this shop at this price\?.*cc-shop.*Purchase price.*240.*#13.*160G.*× 1\.5/);
+  assert.match(html,/cc-funds.*Player 1.*Ready cash.*You.*Ready cash.*Accept.*Counter.*Reject/);
+  assert.doesNotMatch(html,/cc-pair|cc-bidders/);
+});
+
+test("the final property and trade responses keep two choices with the quoted terms visible", async () => {
+  for (const offer of [
+    {type:"buy", buyer_id:0, seller_id:1, square_id:16, price:680},
+    {type:"sell", buyer_id:1, seller_id:0, square_id:22, price:280},
+    {type:"trade", proposer_id:0, target_id:2, offer_shops:[22,27], request_shops:[21], gold_offer:-30},
+  ]) {
+    const html = await review({pendingRequest:{type:"ACCEPT_OFFER",player_id:0,data:{offer}}});
+    assert.match(html, offer.type==="trade" ? /cc-pair.*Balance/ : /cc-shop.*Purchase price/);
+    const actions=html.split('class="offer-response-actions"')[1].split("</div>")[0];
+    assert.match(actions,/Accept.*Reject/);
+    assert.doesNotMatch(actions,/Counter/);
+  }
+});
+
+test("the no-funds investment notice and its only action have separate windows", async () => {
+  const request = reviewPrompts.find(prompt => prompt.type==="INVEST")!;
+  const html = await review({pendingRequest:{...request, data:{...request.data,cash:0,spendable_cash:0}}});
+  assert.match(html, /iv-question">No investment available<\/h2><div class="th-panel th-choice"><button[^>]*>Skip<\/button><\/div>/);
+  assert.doesNotMatch(html, /class="iv-counter"/);
+});
+
+test("a bank auction hides the liquidating seller even after the shop becomes unowned", async () => {
+  const gameState = structuredClone(showcase);
+  gameState.current_player_index = 1;
+  gameState.board.squares[16].property_owner = null;
+  gameState.players[3].bankrupt = true;
+  const html = await review({gameState, pendingRequest: {type:"AUCTION_BID", player_id:0,
+    data:{square_id:16, min_bid:15, cash:120}}});
+  const bidders = html.split('class="cc-bidders"')[1].split("</section></div>")[0];
+  assert.match(bidders, /You.*Player 2/);
+  assert.doesNotMatch(bidders, /Player [13]/);
+});
+
 test("submitted financial prompts stay closed between settlement receipts", async () => {
   for (const pendingRequest of reviewPrompts.filter(p =>
     ["BUY_STOCK", "SELL_STOCK", "LIQUIDATION", "INVEST"].includes(p.type))) {
     const html = await review({pendingRequest, responsePending:true});
     assert.doesNotMatch(html, /class="court-exchange"|th-stock-ask|Choose an asset to sell|Would you like to invest/);
+  }
+});
+
+test("crossing the bank clears the step counter until movement resumes", async () => {
+  // The wire retains the last step count while the bank asks for an order.
+  const dice = { purpose: "movement", animationId: 0, value: 5, remaining: 3 } as const;
+  const bank = reviewPrompts.find(p => p.type === "BUY_STOCK")!;
+  const path = reviewPrompts.find(p => p.type === "CHOOSE_PATH")!;
+  const ask = await review({ dice, pendingRequest: bank });
+  assert.match(ask, /Buy stocks\?/);
+  assert.doesNotMatch(ask, /td-counter/);
+  assert.doesNotMatch(await review({ dice, pendingRequest: bank, responsePending: true }), /td-counter/);
+  for (const type of ["promotion_completed", "stock_trade", "stock_price_changed"]) {
+    const event = reviewEvents.find(e => e.type === type)!;
+    assert.doesNotMatch(await review({ dice, presentations: [event] }), /td-counter/);
+  }
+  const suit = reviewEvents.find(e => e.type === "suit_collected")!;
+  for (const presentations of [[], [suit]]) {
+    const resumed = await review({ dice, pendingRequest: path, presentations });
+    assert.match(resumed, /td-counter.*aria-label="3 steps left"/);
   }
 });
 

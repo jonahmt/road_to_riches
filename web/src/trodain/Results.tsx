@@ -1,8 +1,9 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 
-import { formatGold, netWorth } from "../format";
+import { formatGold, netWorth, stockValue } from "../format";
 import type { GameState } from "../protocol";
 import { ownerColors } from "./models";
+import { Portrait } from "./Portrait";
 import "./results.css";
 
 interface ResultsProps {
@@ -39,10 +40,21 @@ export function Results({ state, winner, onBack }: ResultsProps) {
   }, []);
 
   // A player can win at the bank while another player's net worth is higher.
-  const rows = state.players
-    .map((player) => ({ player, worth: netWorth(state, player) }))
+  const standings = state.players
+    .map((player) => {
+      const worth = netWorth(state, player);
+      const stocks = stockValue(state, player);
+      return { player, worth, stocks, shops: worth - player.ready_cash - stocks };
+    })
     .sort((a, b) => b.worth - a.worth);
   const color = (id: number) => ownerColors[id % ownerColors.length];
+  const rows = [
+    ["Net worth", standings.map(s => s.worth)],
+    ["Cash", standings.map(s => s.player.ready_cash)],
+    ["Stocks", standings.map(s => s.stocks)],
+    ["Shops", standings.map(s => s.shops)],
+    ["Level", standings.map(s => s.player.level)],
+  ] as const;
 
   return (
     <dialog
@@ -55,31 +67,43 @@ export function Results({ state, winner, onBack }: ResultsProps) {
         onBack();
       }}
     >
-      <Crown />
-      <p>Castle Trodain</p>
-      <h2 id="tr-result-title">{winner === null ? "Match complete" : winner === 0 ? "You win!" : `Player ${winner} wins!`}</h2>
+      <header className="tr-winner">
+        <Crown />
+        <p>Castle Trodain</p>
+        <h2 id="tr-result-title">{winner === null ? "Match complete" : winner === 0 ? "You win!" : `Player ${winner} wins!`}</h2>
+      </header>
+      <div className="tr-target">Target <b>{formatGold(state.board.target_networth)}</b></div>
       <table aria-label="Final standings by net worth">
+        <colgroup>
+          <col className="tr-labels"/>
+          {standings.map(({player}) => <col key={player.player_id}
+            style={{ "--banner": color(player.player_id) } as CSSProperties}/>)}
+        </colgroup>
         <thead>
-          <tr><th>Rank</th><th>Player</th><th>Cash</th><th>Net worth</th></tr>
+          <tr>
+            <th scope="col">Rank</th>
+            {standings.map(({ player, worth }) => {
+              const id = player.player_id;
+              const rank = standings.findIndex((entry) => entry.worth === worth) + 1;
+              return <th key={id} scope="col" className={winner === id ? "tr-champion" : undefined}
+                aria-label={`${id === 0 ? "You" : "Player " + id}, rank ${rank}`}
+                style={{ "--banner": color(id) } as CSSProperties}>
+                <Portrait index={id}/><b>{rank}</b>
+              </th>;
+            })}
+          </tr>
         </thead>
         <tbody>
-          {rows.map(({ player, worth }, index) => {
-            const id = player.player_id;
-            const rank = rows.findIndex((row) => row.worth === worth) + 1;
-            return (
-              <tr key={id} className={winner === id ? "tr-champion" : undefined}
-                style={{ "--banner": color(id), "--order": index } as CSSProperties}>
-                <td>{rank}</td>
-                <th scope="row">
-                  <i aria-hidden="true" />
-                  {id === 0 ? "You" : `Player ${id}`}
-                  {player.bankrupt && <small>Out</small>}
-                </th>
-                <td>{formatGold(player.ready_cash)}</td>
-                <td>{formatGold(worth)}</td>
-              </tr>
-            );
-          })}
+          {rows.map(([label, values], index) => <tr key={label} style={{ "--order": index } as CSSProperties}>
+            <th scope="row">{label}</th>
+            {values.map((value, i) => <td key={standings[i].player.player_id}>{formatGold(value)}</td>)}
+          </tr>)}
+          <tr style={{ "--order": rows.length } as CSSProperties}>
+            <th scope="row">Player</th>
+            {standings.map(({player}) => <td key={player.player_id}>
+              {player.player_id === 0 ? "You" : `Player ${player.player_id}`}{player.bankrupt && <small>Out</small>}
+            </td>)}
+          </tr>
         </tbody>
       </table>
       <button type="button" onClick={onBack}>Back to courtyard</button>

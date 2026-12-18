@@ -62,6 +62,17 @@ test("the three reels stop in order and the amount stays hidden during the spin"
   assert.match(html, /disabled=""[^>]*>Continue/);
   assert.deepEqual([...html.matchAll(/ta-rolling" style="animation-duration:(\d+)ms/g)].map(m => +m[1]), [1200, 1700, 2200]);
   assert.doesNotMatch(html, /\+137|club, heart, club/);
+  assert.match(html, /data-stage="spin"/);
+});
+
+test("the result keeps the chart and highlights the supplied center line, with no invented prizes", () => {
+  const html = render({ ...result, data: { ...intro.data, ...result.data } });
+  assert.match(html, /data-stage="result"/);
+  assert.equal(html.match(/class="ta-window"/g)?.length, 3);
+  assert.match(html, /Three alike <b>436.*Two alike <b>73/);
+  assert.match(html, /club, heart, club/);
+  assert.match(render(result), /Three alike <b>—.*Two alike <b>—/);
+  assert.doesNotMatch(render(result), /NaN|undefined/);
 });
 
 test("reduced motion reveals exact reel order and result without delay, including no prize", t => {

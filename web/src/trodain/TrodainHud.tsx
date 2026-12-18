@@ -1,5 +1,5 @@
 import { gameClock } from "./gameClock";
-import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { SUIT_COLORS } from "../boardColors";
 import { getPathKeyActions, getWasdResponseMap } from "../controls";
@@ -8,7 +8,6 @@ import { commissionStatusIndicators } from "../playerStatusPresentation";
 import type { GameState, InputRequest, SquareInfo } from "../protocol";
 import { Investment, type useInvestment } from "./Investment";
 import { Exchange } from "./Exchange";
-import { districtLabel } from "../stockOverlay";
 import { STANDARD_SUITS } from "../suitCollectionPresentation";
 
 import { Locator, team, suitMarks } from "./Locator";
@@ -332,6 +331,12 @@ function useShortcuts({ request, onSubmit, busy, children, onStart, casting }: T
 
 function PreRoll({ onStart, onSubmit, busy, state, request, overview, onOverview }: TrodainHudProps) {
   const [menu, setMenu] = useState(false);
+  const manage = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (!menu && wasOpen.current) manage.current?.focus({ preventScroll: true });
+    wasOpen.current = menu;
+  }, [menu]);
   if (onStart) return <div className="th-roll-wrap">
     <button type="button" className="th-play" disabled={busy} onClick={onStart}>
       <Die/><span>Play match</span>
@@ -344,31 +349,34 @@ function PreRoll({ onStart, onSubmit, busy, state, request, overview, onOverview
     if (action === "trade") return hasOtherShops || request?.data.has_shops !== false;
     return request?.data.has_shops !== false;
   };
-  return <div className="th-panel th-menu" role="group" aria-label="Turn actions"
-    onKeyDown={event => {
-      if (menu && event.key === "Escape") setMenu(false);
-      if (menu && event.key.toLowerCase() === "w") event.preventDefault();
-    }}>
-    <button type="button" className="th-roll" disabled={busy} onClick={() => onSubmit("roll")}>
-      <Die/>Roll dice
-    </button>
-    <button type="button" disabled={busy} aria-pressed={overview} onClick={onOverview}>
-      <ActionCrest action="overview"/>{overview ? "Return to play" : "View board"}
-    </button>
-    <button type="button" disabled={busy || !canChoose("sell_stock")} onClick={() => onSubmit("sell_stock")}>
-      <ActionCrest action="sell_stock"/>Sell stocks
-    </button>
-    <button type="button" className="th-manage" aria-expanded={menu}
-      onClick={() => setMenu(!menu)} disabled={busy}>
-      <ActionCrest action="shops"/>Manage shops
-    </button>
-    <div className="th-shop-actions" role="group" aria-label="Shop actions" hidden={!menu}>
-      {shopActions.map(([action, title]) => <button key={action} type="button"
-        disabled={busy || !canChoose(action)} onClick={() => onSubmit(action)}>
-        <ActionCrest action={action}/>{title}
-      </button>)}
+  return <>
+    <div className="th-panel th-menu" role="group" aria-label="Turn actions">
+      <div className="th-turn-actions" hidden={menu}>
+        <button type="button" className="th-roll" disabled={busy} onClick={() => onSubmit("roll")}>
+          <Die/>Roll dice
+        </button>
+        <button type="button" disabled={busy} aria-pressed={overview} onClick={onOverview}>
+          <ActionCrest action="overview"/>{overview ? "Return to play" : "View board"}
+        </button>
+        <button type="button" disabled={busy || !canChoose("sell_stock")} onClick={() => onSubmit("sell_stock")}>
+          <ActionCrest action="sell_stock"/>Sell stocks
+        </button>
+        <button type="button" ref={manage} className="th-manage" aria-expanded={menu}
+          onClick={() => setMenu(true)} disabled={busy}>
+          <ActionCrest action="shops"/>Manage shops
+        </button>
+      </div>
+      <div className="th-shop-actions" role="group" aria-label="Shop actions" hidden={!menu}>
+        {shopActions.map(([action, title]) => <button key={action} type="button"
+          disabled={busy || !canChoose(action)} onClick={() => onSubmit(action)}>
+          <ActionCrest action={action}/>{title}
+        </button>)}
+      </div>
     </div>
-  </div>;
+    {menu && <button type="button" className="th-shop-back" data-menu-back disabled={busy} onClick={() => setMenu(false)}>
+      <kbd>Esc</kbd> Back
+    </button>}
+  </>;
 }
 
 const arrows: Record<string, string> = { arrowup: "w", arrowdown: "s", arrowleft: "a", arrowright: "d" };
@@ -440,7 +448,6 @@ function Decision(props: DecisionProps) {
   const { state, request, busy, onSubmit } = props;
   const { data, type } = request;
   const square = state.board.squares[Number(data.square_id)];
-  const district = square?.property_district;
   if (type === "CHOOSE_VENTURE_CELL") return <Venture {...props} />;
   if (type === "CHOOSE_PATH") return <output className="th-route-description">
     Move with WASD. {Number(data.remaining)} {data.remaining === 1 ? "step" : "steps"} left.
@@ -448,17 +455,21 @@ function Decision(props: DecisionProps) {
       <span key={key}> {key.toUpperCase().split("").join("+")} {value === "undo" ? "Undo step" : readableType(squareType ?? "Square") + " #" + squareId}</span>
     )}
   </output>;
-  if (type === "CONFIRM_STOP") return <>
-    <h2>{readableType(square?.type ?? "Square")} #{Number(data.square_id)}</h2>
-    <button type="button" className="th-gold" onClick={() => onSubmit(true)} disabled={busy}>Stop here</button>
-    {data.can_undo === true && <button type="button" data-menu-back onClick={() => onSubmit(false)} disabled={busy}>Undo step</button>}
-  </>;
-  if (type === "BUY_SHOP" || type === "FORCED_BUYOUT") return <>
-    <h2>{type === "BUY_SHOP" ? "Buy this shop?" : "Buy out this shop?"}</h2>
-    <p>Shop #{Number(data.square_id)}{district != null && " · " + districtLabel(district)}</p>
-    <button type="button" className="th-gold" disabled={busy} onClick={() => onSubmit(true)}>Buy for {formatGold(Number(data.cost))}</button>
-    <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(false)}>Pass</button>
-  </>;
+  if (type === "CONFIRM_STOP" || type === "BUY_SHOP" || type === "FORCED_BUYOUT") {
+    const stop = type === "CONFIRM_STOP";
+    return <>
+      <h2 className="iv-question">{stop ? (square?.type === "SHOP" ? "Stop here?" :
+        readableType(square?.type ?? "Square") + " #" + Number(data.square_id))
+        : type === "BUY_SHOP" ? "Buy this shop?" : "Buy out this shop?"}</h2>
+      <div className="th-panel th-choice">
+        <button type="button" className="th-gold" disabled={busy} onClick={() => onSubmit(true)}>
+          {stop ? "Stop here" : "Buy for " + formatGold(Number(data.cost))}
+        </button>
+        {(!stop || data.can_undo === true) && <button type="button" data-menu-back disabled={busy}
+          onClick={() => onSubmit(false)}>{stop ? "Undo step" : "Pass"}</button>}
+      </div>
+    </>;
+  }
   return <h2>{readableType(type)}</h2>;
 }
 
@@ -481,7 +492,7 @@ export function useStockOffer(request: InputRequest | null) {
 }
 
 function StockOffer({ stockOffer, busy, onSubmit }: TrodainHudProps) {
-  return <section className="iv-ask th-stock-ask">
+  return <section className="iv-ask th-stock-ask th-board-ask">
     <h2 className="iv-question">Buy stocks?</h2>
     <div className="th-panel th-choice">
       <button type="button" className="th-gold" data-menu-first disabled={busy} onClick={stockOffer?.open}>Yes</button>
@@ -495,10 +506,11 @@ export function TrodainHud(props: TrodainHudProps) {
   useShortcuts(props);
   const trading = isExchangeRequest(request);
   const asking = request?.type === "BUY_STOCK" && props.stockOffer?.asking;
+  const boardChoice = request && ["CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);
   const investing = request?.type === "INVEST";
   const buyerId = props.buyerId ?? (investing || request?.type === "BUY_SHOP" || request?.type === "FORCED_BUYOUT"
     ? request.player_id : undefined);
-  const mapFits = !request || asking || investing || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);
+  const mapFits = !request || asking || investing || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT", "CHOOSE_VENTURE_CELL"].includes(request.type);
   return <div className="th-hud" data-view={onStart ? "preview" : "match"} data-casting={casting} data-overview={props.overview}
     data-request={request?.type}>
     <Paint/>
@@ -524,7 +536,7 @@ export function TrodainHud(props: TrodainHudProps) {
         : trading && request ? <Exchange {...props} request={request}
             onBack={request.type === "BUY_STOCK" ? props.stockOffer?.back : props.onBack}/>
         : children || (onStart || request?.type === "PRE_ROLL" ? <PreRoll {...props} /> : request &&
-        <div className={request.type==="CHOOSE_PATH"?"th-route-info":"th-panel th-choice"} key={request.type + JSON.stringify(request.data)}>
+        <div className={request.type==="CHOOSE_PATH"?"th-route-info":boardChoice?"th-board-ask":"th-panel th-choice"} key={request.type + JSON.stringify(request.data)}>
           <Decision {...props} request={request} />
         </div>))}
     </div>

@@ -30,11 +30,22 @@ function SymbolArt({ suit }: { suit: Suit }) {
 function Reel({ index, face, spinning }: { index: number; face: Suit; spinning: boolean }) {
   // The intermediate artwork is decorative. Only the supplied face is a result.
   const strip = spinning ? Array.from({ length: 10 + index * 4 }, (_, i) => suits[(i + index) % suits.length]) : [];
+  const position = suits.indexOf(face);
   return <div className="ta-window" aria-hidden="true">
     <div className={spinning ? "ta-rolling" : undefined} style={{ animationDuration: stops[index] + "ms" }}>
       {strip.map((s, i) => <SymbolArt key={i} suit={s}/>)}
+      <SymbolArt suit={suits[(position + suits.length - 1) % suits.length]}/>
       <SymbolArt suit={face}/>
+      <SymbolArt suit={suits[(position + 1) % suits.length]}/>
     </div>
+  </div>;
+}
+
+function Prize({ value, three = false }: { value: unknown; three?: boolean }) {
+  const amount = typeof value === "number" ? formatGold(value) : "—";
+  return <div>
+    <span aria-hidden="true"><SymbolArt suit="HEART"/><SymbolArt suit="HEART"/><SymbolArt suit={three ? "HEART" : "CLUB"}/></span>
+    {three ? "Three" : "Two"} alike <b>{amount}</b>
   </div>;
 }
 
@@ -70,27 +81,29 @@ function Cabinet({ presentation, assignedPlayerId, onContinue }: ArcadeProps) {
   }, [ready, onContinue]);
 
   return <div className="ta-overlay" role="dialog" aria-modal="true" aria-labelledby="ta-title">
-    <section className="ta-machine" style={{ "--ta-player": team[playerId % team.length] } as CSSProperties}>
-      <div className="ta-ribbon"><i aria-hidden="true"/>Arcade · {name} · Level {String(data.level)}</div>
-      <h2 id="ta-title">Suit Reels</h2>
-      <div className="ta-reels" role="img" aria-label={intro ? "Three suit reels" : spinning ? "Reels spinning" : reels.join(", ").toLowerCase()}>
-        {reels.map((face, i) => <Reel key={i} index={i} face={face} spinning={spinning}/>)}
+    <div className="ta-stage" data-stage={intro ? "intro" : spinning ? "spin" : "result"}>
+      <section className="ta-machine" style={{ "--ta-player": team[playerId % team.length] } as CSSProperties}>
+        <h2 id="ta-title">Suit Reels</h2>
+        <div className="ta-ribbon"><i aria-hidden="true"/>Arcade · {name} · Level {String(data.level)}</div>
+        <div className="ta-reels" role="img" aria-label={intro ? "Three suit reels" : spinning ? "Reels spinning" : reels.join(", ").toLowerCase()}>
+          {reels.map((face, i) => <Reel key={i} index={i} face={face} spinning={spinning}/>)}
+        </div>
+        <aside className="ta-prizes" aria-label="Payouts">
+          <Prize three value={data.triple_prize}/>
+          <Prize value={data.pair_prize}/>
+        </aside>
+      </section>
+      <div className="ta-display">
+        <div role="status" aria-atomic="true">
+          {intro ? <span>Match the suits to win a prize</span> : spinning ? <strong>Good luck!</strong> :
+            amount > 0 ? <><span>{name} {mine ? "win" : "wins"}</span><strong className="ta-gain">+{formatGold(amount)}</strong></>
+            : <strong>No prize this time</strong>}
+        </div>
+        {owner ? <button type="button" autoFocus disabled={!ready} onClick={onContinue}>
+          {acknowledgmentPending ? "Continuing…" : intro ? "Spin the reels" : "Continue"}
+        </button> : <span className="ta-wait">Waiting for Player {playerId}…</span>}
       </div>
-      <div className="ta-display" role="status" aria-atomic="true">
-        {intro ? <>
-          <span>Match the suits to win a prize</span>
-          <div className="ta-prizes">
-            <span>Two alike <b>{formatGold(Number(data.pair_prize))}</b></span>
-            <span>Three alike <b>{formatGold(Number(data.triple_prize))}</b></span>
-          </div>
-        </> : spinning ? <strong>Good luck!</strong> :
-          amount > 0 ? <><span>{name} {mine ? "win" : "wins"}</span><strong className="ta-gain">+{formatGold(amount)}</strong></>
-          : <strong>No prize this time</strong>}
-      </div>
-      {owner ? <button type="button" autoFocus disabled={!ready} onClick={onContinue}>
-        {acknowledgmentPending ? "Continuing…" : intro ? "Spin the reels" : "Continue"}
-      </button> : <span className="ta-wait">Waiting for Player {playerId}…</span>}
-    </section>
+    </div>
   </div>;
 }
 

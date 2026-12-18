@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { team } from "./Locator";
 import "./ventureReveal.css";
 
 // Each of the five cards puts its own sign in the same engraved sky.
@@ -112,17 +113,36 @@ function Citadel({ id }: { id: number }) {
   </svg>;
 }
 
-export function VentureReveal({ data }: { data: Record<string, unknown> }) {
+function VentureBackdrop({ grid }: { grid: unknown }) {
+  // The claim is already in the authoritative snapshot. It has owners, not a
+  // history of the card drawn at each position, so keep those two facts apart.
+  const cells = grid && typeof grid === "object" && "cells" in grid && Array.isArray(grid.cells)
+    ? grid.cells : [];
+  return <span className="tv-replay" aria-hidden="true">
+    {Array.from({ length: 64 }, (_, index) => {
+      const row = cells[Math.floor(index / 8)];
+      const id = Array.isArray(row) ? row[index % 8] : null;
+      return typeof id === "number" && team[id]
+        ? <span key={index} data-owner={id} style={{ backgroundColor: team[id] }}/>
+        : <span key={index}/>;
+    })}
+  </span>;
+}
+
+export function VentureReveal({ data, grid }: { data: Record<string, unknown>; grid?: unknown }) {
   const name = String(data.name ?? "Venture Card");
   const description = String(data.description ?? "");
   const id = Number(data.card_id);
-  return <span className="tv-card">
-    <span className="tv-heading">
-      Venture Card
-      {data.card_id != null && Number.isInteger(id) && <span>№ {String(id).padStart(3, "0")}</span>}
+  return <>
+    <VentureBackdrop grid={grid}/>
+    <span className="tv-card">
+      <span className="tv-heading">
+        Venture Card
+        {data.card_id != null && Number.isInteger(id) && <span>№ {String(id).padStart(3, "0")}</span>}
+      </span>
+      <Citadel id={id}/>
+      <strong id="venture-card-title">{name}</strong>
     </span>
-    <Citadel id={id}/>
-    <strong id="venture-card-title">{name}</strong>
     {description && <span className="tv-description">{description}</span>}
-  </span>;
+  </>;
 }

@@ -70,6 +70,9 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   }:undefined;
   const target=active&&tour.active ? tour.stop?.square_id??Number(active.data.square_id) : investmentResult?.squareId;
   const pending=client.pendingRequest;
+  // A bank visit interrupts walking without consuming the remaining steps.
+  // Keep the die mounted so it can return without replaying the throw.
+  const showCounter=showDice&&pending?.type!=="BUY_STOCK"&&(!active||active.type==="suit_collected");
   const purchased=client.responsePending&&(pending?.type==="BUY_SHOP"||pending?.type==="FORCED_BUYOUT");
   const request=session.liquidationStock ?? (requestVisible&&!purchased?pending:null);
   const winding=!!armed&&request===armed&&!demo&&!cpu&&!active&&client.status==="connected"&&
@@ -273,7 +276,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
       sq&&inspect!==null&&<button className="court-details" onClick={()=>setInspect(null)}>
         <strong>{readableType(sq.suit??sq.type)} #{sq.id}</strong><span aria-hidden="true">×</span>
       </button>}
-    <TrodainDie winding={winding||(!active&&aiCast)} dice={dice} showSettled={!tour.active&&showDice} cpu={cpu}
+    <TrodainDie winding={winding||(!active&&aiCast)} dice={dice} showSettled={showCounter} cpu={cpu}
       onRelease={winding&&!client.responsePending?release:undefined}/>
     {!ready&&<div className="court-loader" role="status">
       <span>♜</span><strong>Castle Trodain</strong>

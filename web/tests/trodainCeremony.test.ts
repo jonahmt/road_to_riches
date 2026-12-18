@@ -136,9 +136,11 @@ function exercise(presentation: PresentationState, viewer = 0, firstKey?: string
 test("promotion waits for Space, itemizes salary and only then acknowledges", () => {
   const p = example("promotion_completed");
   const first = exercise(p);
+  assert.match(first, /ce-promotion ce-level.*class="ce-suits".*class="ce-rise"/);
   assert.match(first, /Promotion!.*Level 4 to Level 5.*View salary/);
   assert.doesNotMatch(first, /Total promotion salary/);
   const second = exercise(p, 0, " ");
+  assert.match(second, /ce-promotion ce-payday.*class="ce-bank-title".*class="ce-salary"/);
   assert.doesNotMatch(second, /View salary|Level 4 to Level 5/);
   assert.match(second, /Your salary.*Base salary.*\+300.*Level bonus.*\+400.*Shop bonus.*\+1,239.*Comeback bonus.*>0</);
   assert.match(second, /Total promotion salary.*\+1,939.*Ready cash.*2,059.*Continue/);
@@ -150,7 +152,27 @@ test("shop payment includes only applicable commission and dividend rows", () =>
   assert.doesNotMatch(simple, /Commissions|Stock dividends/);
   const payouts = exercise(example("rent_payment-payouts"));
   assert.match(payouts, /Square #25.*You.*Player 2.*>630<small>G/);
-  assert.match(payouts, /Commissions.*Player 1 · 20%.*\+126.*Stock dividends.*Player 2.*\+126/);
+  assert.match(payouts, /Stock dividends · District C.*Player 2, \+126G.*Commissions.*Player 1 · 20%.*\+126G/);
+  // Extra payees belong below the fixed-size receipt, never between the names and amount.
+  assert.match(payouts, /ce-rent-receipt.*ce-payment.*ce-amount.*<\/header><div class="ce-dividends"/);
+  const strip = payouts.split('class="ce-dividends"')[1].split('class="ce-payouts"')[0];
+  assert.equal((strip.match(/class="th-knight"/g) ?? []).length, 4);
+  assert.equal((strip.match(/data-paid="false">—/g) ?? []).length, 3);
+  assert.equal((strip.match(/data-paid="true">\+126<small>G/g) ?? []).length, 1);
+});
+
+test("dividends follow seat order and never infer amounts from holdings or commissions", () => {
+  const payment = example("rent_payment-shop");
+  const html = exercise({ ...payment, data: {
+    ...payment.data, dividends: [{ player_id: 3, amount: 5 }, { player_id: 0, amount: 8 }],
+  } });
+  assert.match(html, /You, \+8G.*Player 1, no dividend.*Player 2, no dividend.*Player 3, \+5G/);
+  assert.doesNotMatch(html, /ce-payouts|Commissions/);
+  const commission = exercise({ ...payment, data: {
+    ...payment.data, commissions: [{ player_id: 2, amount: 13, percent: 20 }],
+  } });
+  assert.match(commission, /Commissions.*Player 2 · 20%.*\+13G/);
+  assert.doesNotMatch(commission, /ce-dividends|Stock dividends/);
 });
 
 test("both market directions preserve the district, share counts and signed impact", () => {
@@ -316,6 +338,8 @@ test("the illustrated card retains the server name, number and description, with
   const html = exercise(card);
   assert.match(html, /aria-labelledby="venture-card-title".*№ 004.*tv-engraving.*id="venture-card-title">Lucky Roll/);
   assert.ok(html.includes(String(card.data.description)));
+  assert.match(html, /class="tv-replay" aria-hidden="true"/);
+  assert.equal(html.match(/data-owner="/g)?.length, state.venture_grid.cells.flat().filter((id: number | null) => id != null).length);
   const fallback = exercise({ ...example("festival_begins"), data: { description: "The gates are open." } });
   assert.match(fallback, /Game Event.*Festival Begins.*The gates are open/);
   assert.doesNotMatch(fallback, /tv-engraving/);

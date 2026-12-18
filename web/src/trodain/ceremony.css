@@ -1,4 +1,6 @@
 .ce-overlay {
+  /* One unit is a pixel of an 880 × 495 picture. Scale both axes together. */
+  --receipt-unit:clamp(.75px,min(100vw / 880,100dvh / 495),2.6px);
   --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' width='140' height='140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.64' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.1' d='M0 0h140v140H0z'/%3E%3C/svg%3E");
   position:absolute; inset:0; z-index:22; overflow:auto; overscroll-behavior:contain;
   display:grid; justify-items:center; align-items:start;
@@ -7,8 +9,7 @@
   color:#19263e; padding:6vh 12px 24px;
   background:linear-gradient(#0d19244d,#0e193218 45%,transparent);
 }
-.ce-overlay.ce-promotion { padding-top:clamp(56px,12vh,150px); }
-.ce-dialog,.ce-quote {
+.ce-dialog,.ce-quote,.ce-rent-receipt,.ce-dividends,.ce-payouts,.ce-bank-title,.ce-salary {
   position:relative; width:min(35em,68vw); padding:1.15em 1.8em 1.25em;
   text-align:center; border:2px solid #172137; border-radius: 6px 17px 6px 15px;
   background: var(--grain), radial-gradient(ellipse at 52% 40%,#fff5d6,#f9e9c2 60%,#e5ba80);
@@ -30,25 +31,29 @@
 .ce-kicker::before,.ce-kicker::after { content:""; width:12%; border-top:3px double #91562c80; }
 .ce-dialog h2 { margin:.2em 0; color:#17253d; font:bold 1.6em/1.09 Georgia,serif; text-shadow:0 1px #fff7de; }
 .ce-dialog p { margin:.3em auto; font:600 1em/1.35 system-ui,sans-serif; }
-.ce-promotion .ce-dialog { width:min(31em,72vw); }
-.ce-promotion h2 {font-size:2.1em;}
-.ce-suits { display:flex; justify-content:center; gap:.38em; margin:-3em auto .42em; }
-.ce-suits svg { width:3.12em; filter:drop-shadow(0 2px #794423); }
+
+.ce-suits { display:flex; justify-content:center; gap:.78em; position:absolute; left:0; right:0; bottom:calc(100% + .17em); }
+.ce-suits svg { width:2em; filter:drop-shadow(0 2px #794423); }
 .ce-suits svg:nth-child(2),.ce-suits svg:nth-child(3){transform:translateY(-.36em)}
 .ce-rise,.ce-payment,.ce-prices { display:flex; justify-content:center; align-items:center; gap:1em; }
-.ce-rise { margin-top:.8em; }
+.ce-rise { gap:1.2em; margin-top:.25em; }
 .ce-rank { display:grid; gap:.1em; color:#384261; font-weight:bold; }
-.ce-rank b { font:900 2.4em/1 Georgia,serif; }
+.ce-rank small { font-size:1em; }
+.ce-rank b { font:900 2.55em/1 Georgia,serif; }
 .ce-new,.ce-amount,.ce-prices strong { color:#ffce55; text-shadow:0 .06em #80421c,0 .1em #132035; }
 .ce-new b,.ce-amount,.ce-prices strong { -webkit-text-stroke:.102em #132035; paint-order:stroke fill; }
 .ce-new small { color:#885025; text-shadow:none; }
 .ce-arrow { color:#85502c; font:900 1.6em/1 Georgia,serif; }
-.ce-salary { margin:.7em 0; }
-.ce-salary div,.ce-payouts { display:flex; justify-content:space-between; border-top:1px solid #8f632e59; padding:.27em .4em; }
+.ce-salary {
+  display:grid; align-content:space-between;
+  width:min(100%,22.8em); min-height:calc(144 * var(--receipt-unit));
+  margin:.18em auto 0; padding:.48em 1.4em;
+}
+.ce-salary div { display:flex; align-items:center; justify-content:space-between; gap:.5em; padding-inline:.4em; line-height:1.06; }
 .ce-salary dt,.ce-salary dd { font-size:1em; color:inherit; text-transform:none; letter-spacing:0; margin:0; }
-.ce-salary dd { font-weight:800; }
-.ce-salary .ce-total { background:#17273f; color:#ffdf83; font:bold 1.17em Georgia,serif; padding:.48em .4em; }
-.ce-cash { font-size:.92em; }
+.ce-salary dd { font-size:1.1em; font-weight:800; flex:none; }
+.ce-salary .ce-total { background:#17273f; color:#ffdf83; font:bold 1.1em/1.15 Georgia,serif; padding-block:.12em; }
+.ce-cash { margin:.28em auto 0; width:fit-content; padding:.22em .9em; border-radius:.45em; color:#ffedbd; background:#17273f; font-size:.8em; }
 .ce-cash b { margin-left:.4em; }
 .ce-dialog .ce-continue {
   margin:.9em auto 0; padding:.36em 1.45em; display:flex; align-items:center; justify-content:center; gap:.6em;
@@ -59,58 +64,133 @@
 .ce-continue:focus-visible,.ce-continue:hover {outline:2px solid #b3712b; outline-offset:2px;}
 .ce-dialog .th-knight { position:static; transform:none; width:1.65em; filter:drop-shadow(0 1px 0 #132034); }
 .ce-party { display:flex; align-items:center; gap:.33em; }
-.ce-amount { display:block; font:bold 2.4em/1.2 Georgia,serif; }
+.ce-amount { display:block; font:bold 2em/1 Georgia,serif; }
 .ce-amount small,.ce-prices small { font-size:.63em; }
-.ce-payouts { margin-top:.5em; align-items:center; gap:.5em; flex-wrap:wrap; font-size:.9em; }
+.ce-payouts { width:100%; margin-top:.75em; padding:.75em 1.1em; display:flex; justify-content:space-between; align-items:center; gap:.5em; flex-wrap:wrap; font-size:.8em; }
+.ce-payouts span {white-space:nowrap}
 .ce-payouts span b { color:#15533b; }
 .ce-venture { align-items:safe center; padding-block:2vh; background:#101f3959; }
 .ce-venture .ce-dialog { width:fit-content; padding:0; box-shadow:none; border:0; background:none; }
-.ce-venture .ce-dialog::before,.ce-venture .ce-dialog::after {display:none;}
 .trodain:has(.ce-overlay,.court-growth) .th-tools {visibility:hidden;}
 @keyframes ce-arrive {from{transform:translateY(-.55em);opacity:.3}}
 @media(max-width:780px),(max-aspect-ratio:13/10) {
-  .ce-dialog,.ce-promotion .ce-dialog {width:min(100%,34em);padding-inline:1.15em;}
-  .ce-dialog h2 {font-size:1.4em}
-  .ce-promotion h2 {font-size:1.9em}
-  .ce-payment {gap:.3em}
   .trodain:has(.ce-overlay:not(.ce-market)) .th-map {visibility:hidden;}
 }
 @media(prefers-reduced-motion:reduce){.ce-dialog{animation:none}}
 
-/* Keep the shop in view for investment. A trade gets a centered receipt. */
-.ce-overlay.ce-investment {background:transparent; padding-top:7vh}
-.ce-overlay.ce-trade {
-  place-items:safe center;
-  padding:12px;
-  background:#08122573;
+/* Keep the amount above the board, with optional payout rows below it. */
+.ce-overlay:not(.ce-venture) {grid-template-columns:minmax(0,1fr)}
+.ce-rent {padding-top:calc(30 * var(--receipt-unit)); background:transparent}
+.ce-rent .ce-dialog {
+  width:min(100%,26em); font-size:calc(20 * var(--receipt-unit));
+  left:calc(-4 * var(--receipt-unit)); --receipt-height:5.05em;
 }
-:is(.ce-trade,.ce-investment) .ce-dialog {
-  width:min(67vw,1280px); min-height:15.5vh;
-  display:grid; align-items:center;
-  padding:.48em .85em;
-  font-size:clamp(16px,min(2.16vw,3.84vh),46px);
-  background:var(--grain),linear-gradient(#fffefa,#fff7e6);
+:is(.ce-rent,.ce-payday,.ce-market) .ce-dialog {
+  padding:0; border:0; background:none; box-shadow:none;
 }
-.ce-trade .ce-dialog {padding-inline:1.45em 4em}
-:is(.ce-trade,.ce-investment) .ce-dialog::before,:is(.ce-trade,.ce-investment) .ce-dialog::after {display:none}
-:is(.ce-trade,.ce-investment) .ce-dialog h2 {margin:0; font-size:1em; line-height:1.2; text-wrap:balance}
-.ce-trade .ce-continue {
-  position:absolute; right:1.15em; margin:0; min-height:34px; min-width:34px;
-  padding:.25em .38em; gap:.26em; font-size:clamp(12px,1.6vh,22px);
+.ce-rent-receipt {
+  width:100%; height:var(--receipt-height); display:grid; align-items:center;
+  grid-template-rows:1.8em 2.4em; padding:.4em .6em .25em;
 }
+.ce-dialog .ce-payment {margin:0; font-size:1.1em; gap:.53em}
+.ce-payment .th-knight {width:1.13em}
+.ce-payment .ce-arrow {font-size:1.45em}
+.ce-dividends {
+  width:100%; min-height:6.4em; margin-top:.3em;
+  padding:.3em 1.3em .44em; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center; gap:.12em 0;
+  box-shadow:inset 0 0 0 3px #ffe1a0,inset 0 0 0 4px #805326,0 2px #172137;
+}
+.ce-dividends>b {
+  grid-column:1/-1; padding-bottom:.15em; border-bottom:3px double #936631;
+  font:bold .95em/1.2 Georgia,serif;
+}
+.ce-dividends>div {display:grid; justify-items:center; gap:.12em; line-height:1}
+.ce-dividends .th-knight {width:2.35em; height:2.35em}
+.ce-dividends strong {font-size:1.15em; color:#15533b}
+.ce-dividends strong[data-paid=false] {color:#786550}
+.ce-dividends small {font-size:.65em; margin-left:.06em}
+/* A commission can coexist with dividends. Leave the right-hand roster clear. */
+@media(min-width:781px) and (aspect-ratio > 13/10) {
+  .ce-dividends+.ce-payouts {
+    display:grid; justify-content:center; width:14em; margin-left:1.6em;
+  }
+}
+
+/* Level and salary are two pages of the same acknowledgment. */
+.ce-level {padding-top:calc(104 * var(--receipt-unit))}
+.ce-level .ce-dialog {
+  width:min(100%,calc(454 * var(--receipt-unit))); min-height:calc(159 * var(--receipt-unit));
+  font-size:calc(19 * var(--receipt-unit)); padding:.7em .55em;
+}
+.ce-level .ce-dialog p {font:700 1em/1.18 Georgia,serif; margin:0}
+.ce-promotion .ce-dialog h2 {font-size:1.1em; line-height:1.14; margin:.06em 0}
+.ce-payday {padding-top:calc(36 * var(--receipt-unit))}
+.ce-payday .ce-dialog {
+  width:min(100%,calc(578 * var(--receipt-unit))); font-size:calc(19 * var(--receipt-unit));
+  --receipt-height:calc(82 * var(--receipt-unit));
+}
+.ce-bank-title {
+  width:100%; min-height:var(--receipt-height); padding:.38em 3.6em;
+  display:grid; align-content:center;
+}
+.ce-bank-title .ce-kicker {font-size:.72em}
+
+/* The banner and the right-hand advance hint use independent anchors. */
+.ce-investment {background:transparent; padding-top:calc(32 * var(--receipt-unit))}
+:is(.ce-trade,.ce-event) {place-items:safe center; padding:12px}
+.ce-trade {background:#08122573}
+:is(.ce-trade,.ce-event,.ce-investment) .ce-dialog {
+  width:min(100%,29.6em); min-height:3.9em; font-size:calc(20 * var(--receipt-unit));
+  display:grid; align-content:center; padding:.46em 3.6em;
+}
+:is(.ce-trade,.ce-investment) .ce-dialog {background:var(--grain),linear-gradient(#fffefa,#fff7e6)}
+.ce-investment .ce-dialog {padding-inline:.85em}
+:is(.ce-trade,.ce-event,.ce-investment) .ce-dialog h2 {margin:0; font-size:1em; line-height:1.2; text-wrap:balance}
+.ce-event .ce-dialog {overflow-wrap:anywhere}
+.ce-event .ce-kicker {font-size:.68em}
+.ce-overlay:not(.ce-event) .ce-dialog::before,.ce-overlay:not(.ce-event) .ce-dialog::after {display:none}
+.ce-overlay:not(.ce-venture) .ce-continue {
+  position:absolute; right:1em; bottom:.92em; margin:0; padding:.25em .38em; gap:.26em;
+  min-height:2.4em; border-radius:.36em; font-size:max(11px,calc(12 * var(--receipt-unit)));
+}
+:is(.ce-rent,.ce-payday,.ce-market) .ce-dialog .ce-continue {
+  top:calc(var(--receipt-height) - .92em); bottom:auto; transform:translateY(-100%);
+}
+.ce-overlay:not(.ce-venture) .ce-continue span {
+  position:absolute; width:1px; height:1px;
+  clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+}
+.ce-overlay:not(.ce-venture) .ce-continue:enabled::after {
+  content:""; border:.38em solid transparent; border-right:0; border-left:.5em solid #192845;
+}
+.ce-overlay:not(.ce-venture) .ce-continue:disabled::after {content:"…"; line-height:1}
 @media(max-width:780px),(max-aspect-ratio:13/10) {
-  :is(.ce-trade,.ce-investment) .ce-dialog {width:100%; min-height:84px}
-  .ce-trade .ce-dialog {padding-inline:1em 3.6em}
-  .ce-trade .ce-continue kbd {display:none}
+  .ce-overlay:not(.ce-venture) {--receipt-unit:.84px}
+  .ce-rent .ce-dialog {left:0}
+  :is(.ce-event,.ce-trade) .ce-dialog,.ce-bank-title {padding-inline:2.65em}
+  .ce-overlay:not(.ce-venture) .ce-continue {min-width:30px; right:.85em}
+  .ce-overlay:not(.ce-venture) .ce-continue kbd {display:none}
+  .ce-dialog .ce-payment {gap:.32em}
+  .ce-dividends {padding-inline:.55em}
+  .ce-dividends strong {font-size:clamp(12px,4vw,18px)}
+  .ce-level .ce-dialog {padding-inline:.86em}
+  .trodain .ce-overlay.ce-level {padding-top:max(66px,15vh)}
+  .ce-salary {padding-inline:.7em}
+  .ce-salary .ce-total {font-size:1em}
+}
+@media(max-width:355px) {
+  .ce-dialog .ce-payment {font-size:.88em}
+  .ce-level .ce-dialog,.ce-payday .ce-dialog {font-size:14px}
 }
 
 /* A broad painted arrow moves over the lit court behind the price and four seats. */
 .ce-market {
   z-index:auto;
-  --quote-height:clamp(92px,min(19.8vh,27vw),250px);
+  --receipt-height:calc(98 * var(--receipt-unit));
   --market-color:#ffdd78;
   --market-ink:#ffdd78;
-  padding-top:6.5vh;
+  padding-top:calc(32 * var(--receipt-unit));
   background:transparent;
 }
 /* Leave the painted arrows below the HUD, but keep pointer input modal. */
@@ -159,21 +239,20 @@
   }
 }
 .ce-market .ce-dialog {
-  z-index:22; width:min(55.7vw,112vh); padding:0;
-  border:0; background:none; box-shadow:none;
+  z-index:22; width:calc(490 * var(--receipt-unit)); left:calc(-2 * var(--receipt-unit));
 }
 .ce-market .ce-quote {
-  width:100%; height:var(--quote-height);
+  width:100%; height:var(--receipt-height);
   display:grid; grid-template-rows:39% 61%;
   align-items:center; justify-items:center;
   padding:.47em .55em .73em;
 }
 .ce-market .ce-dialog h2 {
-  margin:0; font-size:clamp(17px,min(2.68vw,4.2vh),52px);
+  margin:0; font-size:calc(21 * var(--receipt-unit));
 }
 .ce-prices {
   gap:.25em;
-  font:900 calc(var(--quote-height) * .38)/1 Georgia,serif;
+  font:900 calc(var(--receipt-height) * .38)/1 Georgia,serif;
   color:#ffda69;
   text-shadow:0 .055em #7a4519,0 .102em #142036;
 }
@@ -182,10 +261,10 @@
 .ce-prices strong { color:var(--market-ink); }
 .ce-prices small {margin-left:.07em}
 .ce-holdings {
-  width:99%; margin:4.25vh auto 0;
-  height:clamp(85px,min(19vh,26vw),244px);
+  width:calc(486 * var(--receipt-unit)); margin:calc(21 * var(--receipt-unit)) 0 0 auto;
+  height:calc(95 * var(--receipt-unit));
   display:flex; gap:2px;
-  font:750 clamp(13px,min(2.37vw,3.94vh),55px)/1 system-ui,sans-serif;
+  font:750 calc(19 * var(--receipt-unit))/1 system-ui,sans-serif;
   font-variant-numeric:tabular-nums;
 }
 .ce-holdings>div {
@@ -208,24 +287,11 @@
 .ce-holdings strong[data-gain="1"] {color:#69ef94}
 .ce-holdings strong[data-gain="-1"] {color:#ff8380}
 .ce-holdings small {font-size:.7em;margin-left:.05em}
-.ce-market .ce-continue {
-  position:absolute; top:calc(var(--quote-height) - .82em); right:.9em;
-  transform:translateY(-100%); margin:0; padding:.18em .3em; min-height:0;
-  gap:.24em; border-radius:.36em; font-size:clamp(12px,1.8vh,22px);
-}
-:is(.ce-market,.ce-trade) .ce-continue span {
-  position:absolute; width:1px; height:1px;
-  clip-path:inset(50%); overflow:hidden; white-space:nowrap;
-}
-:is(.ce-market,.ce-trade) .ce-continue:enabled::after {
-  content:""; border:.38em solid transparent; border-right:0; border-left:.5em solid #192845;
-}
-:is(.ce-market,.ce-trade) .ce-continue:disabled::after {content:"…"; line-height:1}
 @media(max-aspect-ratio:13/10),(max-width:780px) {
-  .ce-market .ce-dialog {width:min(100%,40em)}
+  .ce-market .ce-dialog {width:min(100%,40em); left:0; --receipt-height:92px}
   .ce-market-trail {inset-inline:7%}
   .ce-market .ce-dialog h2 {font-size:clamp(17px,4.6vw,29px)}
-  .ce-market .ce-holdings {font-size:clamp(13px,4vw,24px)}
+  .ce-market .ce-holdings {width:100%; height:90px; font-size:clamp(13px,4vw,24px)}
   .ce-market .ce-continue {right:.74em; min-height:30px}
 }
 @media(max-width:430px) {

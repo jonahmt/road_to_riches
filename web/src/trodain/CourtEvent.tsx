@@ -48,8 +48,10 @@ export function Promotion({data,mine,salary,id}:{data:PresentationState["data"];
     ["Shop bonus","shop_bonus"],["Comeback bonus","comeback_bonus"],
   ];
   return salary ? <>
-    <span className="ce-kicker">Level {next} · Royal bank</span>
-    <h2 id="ce-title">{mine?"Your salary":who+"’s salary"}</h2>
+    <header className="ce-bank-title">
+      <span className="ce-kicker">Level {next} · Royal bank</span>
+      <h2 id="ce-title">{mine?"Your salary":who+"’s salary"}</h2>
+    </header>
     <dl className="ce-salary">
       {rows.map(([label,key])=><div key={key}><dt>{label}</dt><dd>{signed(Number(data[key]??0))}</dd></div>)}
       <div className="ce-total"><dt>Total promotion salary</dt><dd>{signed(Number(data.total_bonus))}</dd></div>
@@ -57,9 +59,8 @@ export function Promotion({data,mine,salary,id}:{data:PresentationState["data"];
     <div className="ce-cash">Ready cash <b>{gold(Number(data.ready_cash_after))}</b></div>
   </> : <>
     <Suits/>
-    <span className="ce-kicker">Royal bank</span>
-    <h2 id="ce-title">Promotion!</h2>
     <p>{who} returned to the bank with all four suits.</p>
+    <h2 id="ce-title">Promotion!</h2>
     <div className="ce-rise" aria-label={`Level ${level} to Level ${next}`}>
       <Rank value={level}/><span className="ce-arrow" aria-hidden="true">→</span><Rank value={next} bright/>
     </div>
@@ -205,15 +206,27 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
   }else if(type==="rent_payment"){
     const pay=rentPaymentFacts(data,playerId);
     body=<>
-      <span className="ce-kicker">Shop payment · Square #{pay.squareId}</span>
-      <h2 id="ce-title" className="ce-payment">
-        <Party id={pay.payerId} me={me}/><span className="ce-arrow">→</span><Party id={pay.ownerId} me={me}/>
-      </h2>
-      <strong className="ce-amount">{gold(pay.rentAmount)}<small>G</small></strong>
+      <header className="ce-rent-receipt" role="group" aria-label={"Shop payment · Square #"+pay.squareId}>
+        <h2 id="ce-title" className="ce-payment">
+          <Party id={pay.payerId} me={me}/><span className="ce-arrow">→</span><Party id={pay.ownerId} me={me}/>
+        </h2>
+        <strong className="ce-amount">{gold(pay.rentAmount)}<small>G</small></strong>
+      </header>
+      {!!pay.dividends.length&&<div className="ce-dividends" role="group" aria-labelledby="ce-dividend-title">
+        <b id="ce-dividend-title">Stock dividends{pay.districtId!==null&&" · "+districtLabel(pay.districtId)}</b>
+        {state.players.map(({player_id:id})=>{
+          const payout=pay.dividends.find(row=>row.playerId===id);
+          const name=id===me?"You":"Player "+id;
+          const amount=payout?signed(payout.amount):"—";
+          const label=name+(payout?", "+amount+"G":", no dividend");
+          return <div key={id} role="img" aria-label={label} title={label} style={banner(id)}>
+            <Knight index={id}/>
+            <strong data-paid={!!payout}>{amount}{payout&&<small>G</small>}</strong>
+          </div>;
+        })}
+      </div>}
       {!!pay.commissions?.length&&<div className="ce-payouts"><b>Commissions</b>
-        {pay.commissions.map(c=><span key={c.playerId}>{c.playerId===me?"You":"Player "+c.playerId} · {c.percent}% <b>{signed(c.amount)}</b></span>)}</div>}
-      {!!pay.dividends.length&&<div className="ce-payouts"><b>Stock dividends</b>
-        {pay.dividends.map(d=><span key={d.playerId}>{d.playerId===me?"You":"Player "+d.playerId} <b>{signed(d.amount)}</b></span>)}</div>}
+        {pay.commissions.map(c=><span key={c.playerId}>{c.playerId===me?"You":"Player "+c.playerId} · {c.percent}% <b>{signed(c.amount)}G</b></span>)}</div>}
     </>;
   }else if(investment){
     body=<InvestmentReceipt data={data} autoAck={enabled} onContinue={onContinue}/>;
@@ -252,10 +265,13 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
         })}
       </div>
     </>;
-  }else if(venture)body=<VentureReveal data={data}/>;
+  }else if(venture)body=<VentureReveal data={data} grid={state.venture_grid}/>;
   else body=<><span className="ce-kicker">Game Event</span><h2 id="ce-title">{readableType(type)}</h2>
     {typeof data.description==="string"&&<p>{data.description}</p>}</>;
-  return <div className={"ce-overlay"+(promotion?" ce-promotion":"")+(venture?" ce-venture":"")+(trade?" ce-trade":"")+(investment?" ce-investment":"")+(market?" ce-market":"")}
+  const panel=promotion?(salary?"ce-promotion ce-payday":"ce-promotion ce-level")
+    :venture?"ce-venture":trade?"ce-trade":investment?"ce-investment"
+    :market?"ce-market":type==="rent_payment"?"ce-rent":"ce-event";
+  return <div className={"ce-overlay "+panel}
     role="dialog" aria-modal="true" data-direction={direction} ref={dialog} tabIndex={-1} aria-labelledby={venture?"venture-card-title":"ce-title"}>
     {market&&direction!=="flat"&&<><MarketSweep/><MarketArrow/></>}
     <section className="ce-dialog" key={salary?"salary":type} style={banner(playerId)}>

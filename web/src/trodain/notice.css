@@ -22,6 +22,14 @@
 }
 .court-notice strong { color: #ffda83; font: 700 1.18em/1.1 Georgia,serif; }
 .trodain:has(.th-status, .court-details) .court-notice { visibility: hidden; }
+@media (min-width: 780px) and (aspect-ratio > 13/10) {
+  .court-notice {
+    bottom: 2.5dvh;
+    font-size: clamp(13px, min(1.82vw, 3.23dvh), 30px);
+    padding: .38em .65em .48em;
+    max-width: min(32vw, 520px);
+  }
+}
 @media (max-aspect-ratio: 13/10), (width < 780px) {
   .court-notice {
     left: auto;
@@ -29,6 +37,38 @@
     transform: none;
     bottom: max(111px, calc(env(safe-area-inset-bottom) + 99px));
     max-width: min(62vw, 345px);
+  }
+}
+/* A standalone deal has room for the same centered parchment as a stock fill.
+   The ordinary lower notice takes over immediately if play resumes. */
+@media (min-width: 780px) and (min-height: 380px) and (aspect-ratio > 13/10) {
+  .trodain:has(.court-notice[data-transaction]):not(:has(
+    .td-die, .court-route, .court-shop, .court-stock-line, .court-details,
+    .th-hud[data-casting=true], .th-hud[data-overview=true], .th-hud[data-request],
+    .th-status, .th-slot > *, .action-panel, .court-loader
+  )) {
+    & .court-notice {
+      left: 50%;
+      top: 50%;
+      bottom: auto;
+      transform: translate(-50%, -50%);
+      display: block;
+      align-content: center;
+      width: 29.6em;
+      min-height: 3.9em;
+      max-width: calc(100vw - 24px);
+      padding: .55em 1.3em;
+      color: #19263e;
+      font: 700 clamp(15px, min(100vw / 44, 100dvh / 24.75), 52px)/1.2 Georgia, serif;
+      background: linear-gradient(#fffefa, #fff7e6);
+      border: 2px solid #172137;
+      border-radius: 6px 17px 6px 15px;
+      box-shadow: inset 0 0 0 3px #ffe1a0, inset 0 0 0 4px #805326,
+        inset 0 0 0 7px #ffefcc, inset 0 0 0 8px #9d642f88, 0 4px #7e4926, 0 6px #172137;
+    }
+    & .court-notice strong { color: #80502a; font: inherit; }
+    & .court-notice strong::after { content: " · "; }
+    & .th-hud[data-view=match] .th-roster { bottom: 5dvh; }
   }
 }
 @media (prefers-reduced-motion: reduce) { .court-notice { animation: none; } }

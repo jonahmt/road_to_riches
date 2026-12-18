@@ -5,7 +5,7 @@ import type { PlayerState } from "../protocol";
 import type { GameClientState } from "../useGameClient";
 import "./notice.css";
 
-interface Notice { title: string; text: string; debtorId?: number }
+interface Notice { title: string; text: string; debtorId?: number; transaction?: boolean }
 const stockTrade = /^Player (\d+) (bought|sold) (\d+) stock in district (\d+)/;
 const investment = /^Player (\d+) invested (\d+)G in square (\d+)/;
 
@@ -35,10 +35,11 @@ function describe(line: string, actor: number): Notice | null {
   m = line.match(/^No bids in liquidation auction for square (\d+)/);
   if (m) return { title: "No bids", text: `Shop #${m[1]} stays unowned` };
   m = line.match(/^(?:Deal|Counter) accepted! Square (\d+) sold for (\d+)G/);
-  if (m) return { title: "Deal accepted", text: `Shop #${m[1]} sold for ${m[2]}G` };
-  if (/^(?:Trade|Counter-trade) accepted!/.test(line)) return { title: "Trade accepted", text: "Ownership transferred" };
+  if (m) return { title: "Deal accepted", text: `Shop #${m[1]} sold for ${m[2]}G`, transaction: true };
+  if (/^(?:Trade|Counter-trade) accepted!/.test(line))
+    return { title: "Trade accepted", text: "Ownership transferred", transaction: true };
   m = line.match(/^(Offer|Trade|Deal) rejected\./);
-  if (m) return { title: m[1] + " declined", text: "No shops changed hands" };
+  if (m) return { title: m[1] + " declined", text: "No shops changed hands", transaction: true };
   m = line.match(/^Player (\d+) has negative cash!/);
   if (m) return { title: "Cash shortfall", text: `Player ${m[1]} must sell assets`, debtorId: Number(m[1]) };
   m = line.match(/^Player (\d+) completed a line! Bonus: (\d+)G/);
@@ -150,7 +151,8 @@ export function CourtNotice({ client }: { client: GameClientState }) {
   }, [current, expired, hidden]);
 
   if (!current || hidden || expired) return null;
-  return <output className="court-notice" key={current.id} aria-live="polite">
+  return <output className="court-notice" key={current.id} aria-live="polite"
+    data-transaction={pendingRequest ? undefined : current.transaction}>
     <strong>{current.title}</strong>{current.text}
   </output>;
 }

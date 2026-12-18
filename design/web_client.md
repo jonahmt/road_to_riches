@@ -980,13 +980,18 @@ per shop.
 
 The shared transaction controls handle auctions, offers, counteroffers,
 trades and liquidation. They receive selections from the same 3D board.
+The [commerce views](../web/src/trodain/Commerce.tsx) show the lot,
+participants, balances and terms using existing client state. Purchase
+and investment cards share the same district strip on desktop. Movement
+keeps its current step count while bank questions and blocking receipts
+temporarily hide the die.
 Rent receipts include commissions and dividends supplied by the server.
 Nonblocking notices translate known log messages such as Boon, shop
 closures and sales. Results stay on screen after the server closes.
 **Back to courtyard** returns to the preview.
 
 The development [screen gallery](http://127.0.0.1:5187/trodain-review.html)
-runs 49 examples through the same client components in a single embedded preview. Select an
+runs 68 examples through the same client components in a single embedded preview. Select an
 example or use the arrows. Alt+G returns focus to the selector. Submitting
 advances to another example without connecting to a match. The fixtures
 include choices found on other boards, including cannon destinations
@@ -994,8 +999,11 @@ and vacant plots. The Arcade intro and three reel outcomes are previews.
 The current server gives no prize on the Arcade tile. The gallery stays
 out of the production build.
 
-Use `/trodain-review.html?audit` to test the examples and eight additional
-interaction states at five viewport sizes in one reused preview. The
+Use `/trodain-review.html?audit` to test the examples and 31 additional
+interaction states at six viewport sizes in one reused preview. At 880 × 495
+the inspector measures each typeset line separately from its enclosing
+control. It checks key panel bounds, font sizes and text positions against
+[reference coordinates](../web/src/trodain/referenceGeometry.ts). The
 [courtyard comparison](trodain_parity.md) records the video timestamps,
 window and text measurements, checks and differences from the Wii footage.
 

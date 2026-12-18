@@ -21,12 +21,6 @@
   font-size: clamp(10px,1.25vw,15px);
 }
 .trodain:has(.th-hud[data-request=INVEST]) .court-notice { visibility:hidden; }
-.th-hud[data-request=INVEST] .th-buyer {
-  bottom: 12%;
-  right: 6.25vw;
-  width: min(20.6vw,37dvh);
-  font-size: min(1.64vw,2.91dvh);
-}
 .iv-question, .iv-counter, .iv-quote, .iv-actions, .iv-shares,
 .th-hud[data-request=INVEST] .th-slot .th-choice { position:absolute; }
 .iv-question {
@@ -43,12 +37,12 @@
   border-radius: 2px 1.1em 1.1em 2px;
   box-shadow: var(--relief);
   color:var(--vellum);
-  font:700 1.16em/1.14 var(--title);
+  font:700 1.25em/1.14 var(--title);
 }
 .th-hud[data-request=INVEST] .th-slot .th-choice {
-  top:17%;
+  top:15.76%;
   left:6.25%;
-  width:27%;
+  width:27.84%;
   pointer-events:auto;
   gap:.18em;
   padding:.3em;
@@ -56,14 +50,14 @@
 .th-hud[data-request=INVEST] .th-choice button {
   padding:.18em .65em;
   justify-content:flex-start;
-  font-size:1.13em;
+  font-size:1.25em;
   min-height:1.6em;
 }
 .iv-shares {
   right:5.9%;
   top:3.64%;
   width:26.82%;
-  height:13.74%;
+  height:13.13dvh;
   display:grid;
   grid-template-columns:1.24fr repeat(4,1fr);
   gap:.12em;
@@ -73,14 +67,14 @@
 .iv-shares > div {
   min-width:0;
   display:grid;
-  grid-template-rows: 1fr 44%;
+  grid-template-rows: minmax(0,1fr) 44%;
   justify-items:center;
   border-radius: .35em;
   padding:.15em;
   background:linear-gradient(155deg,#fff5,transparent 35%),var(--banner,#d7ab62);
   box-shadow:0 2px 3px #080f25af,inset 0 0 0 1px #fff2c38c;
 }
-.th-hud[data-request=INVEST] .iv-shares svg {
+:is(.th-hud[data-request=INVEST], .court-shop) .iv-shares svg {
   position:static;
   display:block;
   height:100%;
@@ -97,7 +91,7 @@
   border-radius:.24em;
   background:#111b32;
 }
-.iv-shares small,.iv-quote small { margin-left:.16em; color:var(--gold); font-size:.75em; }
+.iv-shares small,.iv-quote small { margin-left:.16em; color:var(--gold,#ffd678); font-size:.75em; }
 .trodain .court-shop[data-investing] {
   top:17.8%;
   right:6.25%;
@@ -108,18 +102,30 @@
   line-height:1.1;
   border-radius: 4px 1em 4px 4px;
 }
+@media (min-width:780px) and (aspect-ratio > 13/10) {
+  .trodain .court-shop[data-investing] {
+    top: 16.77dvh;
+    display: grid;
+    height: 35.75dvh;
+    grid-template-rows: 1.6em 1fr;
+  }
+}
+@media (width < 780px), (aspect-ratio <= 13/10) {
 .trodain .court-shop[data-investing] header { padding:.18em .43em; font-size:1.05em; }
 .court-shop[data-investing] .court-shop-info { padding:.4em .55em; gap:.18em; min-height:8.95em; }
+}
 .court-shop[data-investing] dt, .iv-quote dt {
   text-transform:none;
   color:#ffedc9;
   font-size:1em;
   font-weight:600;
 }
+@media (width < 780px), (aspect-ratio <= 13/10) {
 .court-shop[data-investing] figure { width:41%; }
 .court-shop[data-investing] canvas { max-height:none; }
 .court-shop[data-investing] dd { font-size:1.16em; }
 .court-shop[data-investing] dd + dt { margin-top:.25em; }
+}
 .iv-counter {
   display:flex;
   z-index:1;
@@ -250,6 +256,37 @@
   position:absolute;
   bottom:calc(100% + .65em);
   color:var(--gold);
+}
+/* The district sits at the right edge of the header. The property caption
+   and the old-value labels share an alignment guide below it. */
+@media (min-width:780px) and (aspect-ratio > 13/10) {
+  .th-hud[data-request=INVEST] .th-slot .th-choice { height:calc(80 * var(--iv-unit)); }
+  .th-hud[data-request=INVEST] .th-slot .th-choice:has(button:only-child) { height:calc(45 * var(--iv-unit)); }
+  .th-hud[data-request=INVEST] .th-choice button { padding-inline:.45em; }
+  .iv-quote { height:calc(225 * var(--iv-unit)); grid-template-rows:1.48em 1fr; grid-template-columns:30% 1fr; }
+  .iv-quote header { justify-content:flex-end; font-size:1.2em; }
+  .iv-quote header span {
+    position:absolute; top:calc(27 * var(--iv-unit)); right:42%;
+    font:600 var(--iv-type)/1.15 system-ui,sans-serif; color:var(--vellum);
+  }
+  .iv-quote dl { padding:1.66em .62em 0 .16em; }
+  .iv-quote dl div { grid-template-columns:1fr 1.45em 1fr; line-height:1.08; }
+  .iv-quote dl div + div { margin-top:.24em; }
+  .iv-quote dt { grid-column:1/-1; justify-self:end; padding-right:58%; white-space:nowrap; }
+  .iv-quote dd { font-size:1.23em; padding:0 .1em; }
+  .iv-quote figure { align-self:start; margin-top:1.3em; }
+  .iv-quote canvas { width:84%; margin:auto; }
+  .iv-actions {
+    left:6.82%; bottom:8.1%; transform:none; gap:.26em;
+    font:600 .96em/1 system-ui,sans-serif;
+  }
+  .iv-actions button {
+    width:calc(183 * var(--iv-unit)); height:calc(21 * var(--iv-unit)); min-height:0;
+    text-align:left; padding:0 .42em; border-radius:1em; font:inherit;
+  }
+  .iv-actions output { left:32%; }
+  .iv-actions kbd { margin-right:.18em; }
+  .th-hud[data-request=INVEST]:has(.iv-flow) .th-map span { display:none; }
 }
 @media (max-aspect-ratio: 13/10), (max-width:779px) {
   .trodain:has(.th-hud[data-request=INVEST]) { --iv-unit:min(.245vw,.18dvh); --iv-type:clamp(11px,calc(15 * var(--iv-unit)),19px); }

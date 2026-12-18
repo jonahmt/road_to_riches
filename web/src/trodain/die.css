@@ -81,11 +81,13 @@
 
 @media (min-width: 780px) and (aspect-ratio > 13/10) {
   .td-movement, .td-counter, .td-windup {
-    --td-side: min(14.8vh, 164px);
+    /* At rest a face projects 14/13 of its CSS side in the 7-side lens. */
+    --td-side: min(15.1dvh, 164px);
     --td-scale: 1;
     --td-left: 13.85vw;
     --td-top: 14vh;
-    --td-floor: 70dvh;
+    --td-floor: 66.67dvh;
+    --td-rise: 37.8dvh;
   }
 }
 
@@ -157,6 +159,18 @@
   top: calc(25dvh - 2px); left: calc(50vw - max(16px, 5vw) - 2px);
   transform: translate(-50%,-50%);
   width: max(120px, 26vmin); height: 34dvh;
+}
+@media (min-width: 780px) and (aspect-ratio > 13/10) {
+  .trodain button.td-release {
+    left: 6.25vw;
+    top: 5.65dvh;
+    width: min(36.14vw, 615px);
+    min-height: 13.13dvh;
+    padding: .3em .75em;
+    font-size: min(2.27vw, 4.04dvh);
+  }
+  .td-release kbd { font-size: .9em; }
+  .td-release::before { top: calc(29dvh - 2px); left: calc(43.75vw - 2px); }
 }
 
 .td-counter {

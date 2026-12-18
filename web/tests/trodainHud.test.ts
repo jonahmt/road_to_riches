@@ -103,6 +103,17 @@ test("buying and forced buyouts replace the roster with the buyer’s live balan
   }
 });
 
+test("board questions occupy a separate row above the controls without repeating the shop card", () => {
+  for (const [prompt, title] of [[stop, "Stop here?"], [buy, "Buy this shop?"], [buyout, "Buy out this shop?"]] as const) {
+    const html = render(prompt);
+    assert.ok(html.includes('<h2 class="iv-question">' + title + '</h2><div class="th-panel th-choice">'));
+    assert.match(html, /class="th-map"/);
+    assert.equal((html.match(/data-menu-back/g) ?? []).length, 1);
+  }
+  assert.doesNotMatch(render(make("CONFIRM_STOP", { ...stop.data, can_undo: false })), /data-menu-back/);
+  assert.match(render(make("CONFIRM_STOP", { square_id: 0 })), /Bank #0/);
+});
+
 test("a purchase flyover follows the buyer, including a nonlocal buyer and an empty portfolio", () => {
   const remote = render(null, { buyerId: 2, busy: true });
   assert.match(remote, /<strong>Player 2<\/strong>.*Stocks<\/span><b>6,990<\/b>.*Ready cash<\/span><b>496<\/b>.*Net worth<\/span><b>9,816<\/b>/);
@@ -231,7 +242,7 @@ test("quantity stage displays bounded input, exact order total and cash after ea
   function quantity(mode: "buy" | "sell" | "liquidate", amount: string) {
     return renderToStaticMarkup(createElement(ExchangeQuantity, {
       mode, amount, max: 2, price: 17, id: 1, cash: mode === "liquidate" ? -40 : 34, deficit: 40, setAmount: noop
-    }));
+    })).replace(/<span>([^<>]*)<\/span>/g,"$1");
   }
   const order = quantity("buy", "2");
   assert.match(order, /min="1" max="2" step="1"/);
@@ -247,7 +258,7 @@ test("exchange projections include pending trades without repricing the current 
     return renderToStaticMarkup(createElement(ExchangeQuantity, {
       mode, amount, max: 40, price: 14, pendingFluctuation, id: 0,
       cash: mode === "liquidate" ? -40 : 260, deficit: 40, setAmount: noop
-    }));
+    })).replace(/<span>([^<>]*)<\/span>/g,"$1");
   }
   const forced = preview("liquidate", "3", 0);
   assert.match(forced, />003<\/span>/);

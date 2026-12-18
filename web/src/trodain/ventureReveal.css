@@ -1,15 +1,35 @@
+/* A board-sized backdrop keeps the grid still as the card turns. */
+.trodain .ce-overlay.ce-venture {
+  --tv-face: min(23.7vw, 42.2dvh);
+  --tv-type: min(2.26vw, 4.04dvh);
+  padding: 0;
+  font-size: var(--tv-type);
+  background: #08172f69;
+}
+.trodain .ce-venture .ce-dialog {
+  width: 100%;
+  height: 100%;
+  padding: 12.5dvh 0 0;
+  isolation: isolate;
+  animation: none;
+}
+.tv-replay { z-index: -1; filter: brightness(.58); pointer-events: none; }
+.tv-replay span::before { content: "?"; display: grid; height: 100%; place-items: center; }
+.tv-replay [data-owner]::before { content: attr(data-owner); }
 .tv-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   justify-items: center;
-  gap: clamp(4px, .95dvh, 10px);
-  width: min(100%, 88vw, 450px, max(290px, 55dvh));
-  box-sizing: border-box;
-  padding: clamp(14px, 2.6dvh, 24px);
+  align-items: center;
+  margin: 0 auto;
+  width: var(--tv-face);
+  min-height: 49.6dvh;
+  padding: .54em .55em .68em;
+  gap: .3em;
   color: #11233d;
   text-align: center;
-  font: 600 clamp(16px, min(4.6vw, 2.55dvh), 23px)/1.28 Georgia, "Times New Roman", serif;
+  font: 600 1em/1.1 Georgia, serif;
   text-shadow: none;
   letter-spacing: normal;
   text-transform: none;
@@ -27,66 +47,64 @@
 
 .tv-heading {
   display: flex;
+  justify-content: center;
   align-items: center;
-  gap: .7em;
-  max-width: 100%;
-  font: 800 max(12px, .7em)/1.2 system-ui, sans-serif;
+  width: 100%;
+  gap: .38em;
+  padding-block: .18em;
+  border-block: 1px solid #a26e35;
+  font: 700 .77em/1.12 Georgia, serif;
+  white-space: nowrap;
+  letter-spacing: -.025em;
   color: #65411e;
-  text-transform: uppercase;
-  letter-spacing: .14em;
 }
-
-.tv-heading span {
-  display: inline-block;
-  padding-left: .7em;
-  border-left: 1px solid #a26e35;
-  font: bold 1.18em/1 Georgia, serif;
-  letter-spacing: .04em;
-  color: #162d44;
-}
-
+.tv-heading span { color: #162d44; font-size: 1.15em; }
 .tv-engraving {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 37dvh;
+  max-height: 29dvh;
 }
-
 .tv-card > strong {
   max-width: 100%;
-  font: 700 clamp(24px, min(8.6vw, 4.85dvh), 42px)/1.08 Georgia, "Times New Roman", serif;
-  letter-spacing: -.035em;
+  font: 700 1em/1.06 Georgia, serif;
+  letter-spacing: -.025em;
   color: #132a43;
   text-wrap: balance;
 }
-
 .tv-description {
-  max-width: 97%;
-  padding-bottom: .22em;
-  color: #422b20;
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  width: min(67.3vw, 120dvh);
+  min-height: 26.8dvh;
+  padding: .6em 1.65em;
+  border: .2em solid #c8b99d;
+  border-radius: .54em;
+  box-shadow: inset 0 0 0 1px white, 0 .18em .03em #101e34, 0 .4em .7em #0b172c7a;
+  background: var(--grain), linear-gradient(160deg,#fffdf6,#fffefc 64%,#f3e7d1);
+  color: #18263c;
+  font: 600 1em/1.18 Georgia, serif;
   text-wrap: balance;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
-
-/* Keep the whole inscription available on short landscape screens. */
-@media (max-height: 490px) and (min-width: 470px) {
-  .tv-card {
-    width: min(100%, 88vw, 450px);
-    grid-template-columns: 43% minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    align-content: center;
-    align-items: center;
-    column-gap: 12px;
-    row-gap: 8px;
-    padding: 17px;
+.ce-venture .ce-dialog .ce-continue {
+  position: relative;
+  margin-top: .6em;
+  padding: .17em .9em;
+  font-size: .86em;
+  min-height: 0;
+}
+@media (max-aspect-ratio: 13/10), (width < 780px) {
+  .trodain .ce-overlay.ce-venture {
+    --tv-face: min(62vw, 40dvh);
+    --tv-type: clamp(14px, min(4.6vw, 3.6dvh), 22px);
   }
-  .tv-engraving { grid-area: 1 / 1 / 4 / 2; max-height: 53dvh; }
-  .tv-heading { font-size: 11px; align-self: end; }
-  .tv-description { align-self: start; }
-}
-
-@media (max-height: 490px) and (width < 470px) {
-  .tv-engraving { max-height: 28dvh; }
+  .trodain .ce-venture .ce-dialog { padding-top: max(44px, 10dvh); }
+  .tv-card { min-height: 0; }
+  .tv-description { width: min(91vw, 600px); padding-inline: .9em; min-height: 17dvh; }
+  .ce-venture .ce-dialog .ce-continue { min-height: 34px; font-size: 1em; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

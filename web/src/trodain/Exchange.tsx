@@ -174,10 +174,10 @@ export function ExchangeQuantity({mode, id, max, price, pendingFluctuation = 0, 
     </div>
     <dl aria-live="polite">
       <dt>{buying ? "Purchase amount" : "Sale amount"}</dt>
-      <dd>{valid ? money(price) + " × " + quantity + " = " + money(total) : "—"}</dd>
-      <dt>Ready cash</dt><dd>{valid ? money(cash) + " → " + money(after) : "—"}</dd>
+      <dd className="cx-values">{valid ? <><span>{money(price)} × {quantity}</span> = <span>{money(total)}</span></> : "—"}</dd>
+      <dt>Ready cash</dt><dd className="cx-values">{valid ? <><span>{money(cash)}</span> → <span>{money(after)}</span></> : "—"}</dd>
       <dt>Stock price <small>(projected)</small></dt>
-      <dd>{money(price)} → <strong className={projected > price ? "cx-rise" : projected < price ? "cx-fall" : undefined}>
+      <dd className="cx-values"><span>{money(price)}</span> → <strong className={projected > price ? "cx-rise" : projected < price ? "cx-fall" : undefined}>
         {valid ? money(projected) : "—"}
       </strong></dd>
       {forced && remaining > 0 && <><dt>Still needed</dt><dd>{money(remaining)}</dd></>}
@@ -323,11 +323,14 @@ function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capita
           const shopPrice = rent?.(state, s) ?? s.shop_base_rent ?? 0;
           const rank = rankOf(baseRent?.(state, s) ?? shopPrice);
           const owner = s.property_owner == null ? "Unowned" : ownerName(s.property_owner);
+          const values = [
+            money(s.shop_current_value ?? s.shop_base_value ?? 0),
+            closedShopTurns(s.statuses) != null ? "Closed" : money(shopPrice),
+            s.property_owner == null || !capital ? "–" : money(capital(state, s)),
+          ];
           return <div className="cx-estate" key={s.id} style={{borderColor:s.property_owner == null ? undefined : team[s.property_owner]}} title={`Shop #${s.id} · Level ${rank} · ${owner}`}>
             <ShopMark owner={s.property_owner} rank={rank}/>
-            <span>{money(s.shop_current_value ?? s.shop_base_value ?? 0)}</span>
-            <span>{closedShopTurns(s.statuses) != null ? "Closed" : money(shopPrice)}</span>
-            <span>{s.property_owner == null || !capital ? "–" : money(capital(state, s))}</span>
+            {values.map((value,index)=><span key={index} data-wide={value.length >= 7 || undefined}>{value}</span>)}
           </div>;
         })}
       </div>

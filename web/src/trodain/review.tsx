@@ -13,8 +13,8 @@ const examples = new Map<string, Partial<GameClientState>>();
 for (const pendingRequest of reviewPrompts) {
   examples.set(pendingRequest.type, {
     pendingRequest,
-    dice: pendingRequest.type === "CHOOSE_PATH"
-      ? { value: 5, remaining: 3, purpose: "movement", animationId: 3 } : null,
+    dice: ["CHOOSE_PATH","BUY_STOCK"].includes(pendingRequest.type)
+      ? { value: 5, remaining: 3, purpose: "movement", animationId: 0 } : null,
   });
 }
 for (const event of reviewEvents) examples.set(event.requestId, { presentations: [event] });
@@ -31,11 +31,40 @@ examples.set("first_roll", {
   },
 });
 examples.set("movement_die", { dice: { value: 5, remaining: 5, purpose: "movement", animationId: 2 } });
+examples.set("courtyard_preview", { status:"disconnected", gameState:null, playerId:null });
+examples.set("board_overview", { ...examples.get("PRE_ROLL") });
+examples.set("liquidation_property", { ...examples.get("LIQUIDATION") });
+examples.set("notice", { logs:["Trade accepted!"] });
+examples.set("boon_notice", { logs:["Player 0 gains 20% commission for 1 turns."] });
+examples.set("stop_at_shop", {pendingRequest:{type:"CONFIRM_STOP",player_id:0,
+  data:{square_id:22,square_type:"SHOP",can_undo:true}}});
+examples.set("stop_at_bank", {pendingRequest:{type:"CONFIRM_STOP",player_id:0,
+  data:{square_id:0,square_type:"BANK",can_undo:false}}});
+examples.set("cpu_turn", {});
+examples.set("cpu_move", {dice:{value:4,remaining:2,purpose:"movement",animationId:0}});
+for (const type of ["buy","sell"]) {
+  const offer = type === "buy"
+    ? {type, buyer_id:1, seller_id:0, square_id:22, price:270}
+    : {type, buyer_id:0, seller_id:1, square_id:16, price:700};
+  examples.set("respond_"+type, {pendingRequest:{type:"ACCEPT_OFFER",player_id:0,data:{offer}}});
+  examples.set("counter_"+type, {pendingRequest:{type:"COUNTER_PRICE",player_id:0,data:{offer,original_price:offer.price}}});
+}
+// Same choices as the main cases, with the response-only branch or a
+// cash constraint. Keep these independent of the live transport.
+const invest = examples.get("INVEST")!.pendingRequest!;
+examples.set("investment_credit", { pendingRequest:{...invest, data:{...invest.data, cash:20}} });
+examples.set("investment_empty", { pendingRequest:{...invest, data:{...invest.data, cash:0, spendable_cash:0}} });
+examples.set("stock_unaffordable", { pendingRequest:{type:"BUY_STOCK",player_id:0,data:{...examples.get("BUY_STOCK")!.pendingRequest!.data,cash:1}} });
+for (const offer of [
+  {type:"buy",buyer_id:0,seller_id:1,square_id:16,price:680},
+  {type:"sell",buyer_id:1,seller_id:0,square_id:22,price:280},
+  {type:"trade",proposer_id:0,target_id:2,offer_shops:[22,27],request_shops:[21],gold_offer:-30},
+]) examples.set("final_"+offer.type,{pendingRequest:{type:"ACCEPT_OFFER",player_id:0,data:{offer}}});
 const ids = [...examples.keys()];
 
 function clientFor(id: string) {
   const gameState = structuredClone(showcase) as unknown as GameState;
-  gameState.current_player_index = 0;
+  gameState.current_player_index = id.startsWith("cpu_") ? 1 : 0;
   const player = gameState.players[0];
   const snapshot = examples.get(id)!;
   const square = snapshot.pendingRequest?.data.square_id ?? snapshot.presentations?.[0]?.data.square_id;
@@ -43,8 +72,11 @@ function clientFor(id: string) {
     arrangeReviewPurchase(gameState, snapshot.presentations[0]);
   } else if (typeof square === "number") player.position = square;
   if (snapshot.pendingRequest) player.ready_cash = reviewCash;
-  if (id === "BUY_STOCK") player.position = 0;
-  if (id === "INVEST") player.position = 22;
+  if (snapshot.pendingRequest?.type === "BUY_STOCK") player.position = 0;
+  if (snapshot.pendingRequest?.type === "INVEST") player.position = 22;
+  if (id==="investment_credit" || id==="investment_empty" || id==="stock_unaffordable")
+    player.ready_cash = Number(snapshot.pendingRequest!.data.cash);
+  if (id==="investment_empty") player.owned_stock = {};
   if (id === "CHOOSE_VENTURE_CELL" || id === "venture_card_revealed") player.position = 9;
   const event = snapshot.presentations?.[0];
   if (event?.type === "stock_trade") {
@@ -61,7 +93,7 @@ function clientFor(id: string) {
     player.ready_cash = Number(event.data.ready_cash_after);
   }
   if (event?.type === "suit_collected") player.suits[String(event.data.suit)] = 1;
-  if (id === "LIQUIDATION") player.ready_cash = -175;
+  if (snapshot.pendingRequest?.type === "LIQUIDATION") player.ready_cash = -175;
   if (id === "defeat") player.bankrupt = true;
   if (id === "first_roll" || id === "movement_die") {
     const {board, players, stock} = gameState;
@@ -151,7 +183,15 @@ async function mount() {
     const id = location.hash.slice(1);
     if (listeners.signal.aborted || !examples.has(id)) return;
     const next = () => window.parent.postMessage("advance-example", location.origin);
-    root.render(<App review={{client:clientFor(id),next}}/>);
+    const client = clientFor(id);
+    if (client.logs) {
+      // Simulate delivery after mount. Historical messages are suppressed.
+      root.render(<App review={{client:{...client,logs:[]},next}}/>);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!listeners.signal.aborted && location.hash === "#"+id)
+          root.render(<App review={{client,next}}/>);
+      }));
+    } else root.render(<App review={{client,next}}/>);
   }
   window.addEventListener("hashchange", paint, {signal: listeners.signal});
   paint();

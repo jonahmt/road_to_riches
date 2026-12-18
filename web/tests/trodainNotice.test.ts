@@ -60,6 +60,22 @@ test("investments, buyouts, deals, liquidations and venture rewards get short no
     ["Investment", "Buyout", "Deal accepted", "Auction won", "Venture bonus", "Lucky Roll"]);
 });
 
+test("only negotiated outcomes can use the standalone transaction banner", () => {
+  const { notices } = noticeBatch([], [
+    "Deal accepted! Square 4 sold for 510G.", "Counter accepted! Square 9 sold for 700G.",
+    "Trade accepted!", "Counter-trade accepted!", "Offer rejected.", "Trade rejected.", "Deal rejected.",
+    "Player 1 bought 5 stock in district 2.", "Player 1 sold shop 2 to the bank.",
+    "Player 1 gains 20% commission for 4 turns.",
+  ], 1);
+  assert.deepEqual(notices.filter(n => n.transaction).map(n => n.title), [
+    "Deal accepted", "Deal accepted", "Trade accepted", "Trade accepted",
+    "Offer declined", "Trade declined", "Deal declined",
+  ]);
+  assert.equal(notices[0].text, "Shop #4 sold for 510G");
+  assert.deepEqual(notices.filter(n => !n.transaction).map(n => n.title),
+    ["District C", "Shop sold", "Boon"]);
+});
+
 test("growth replaces only its own sale log, with old-server buyout notices preserved", () => {
   for (const [verb, title] of [["bought shop at", "Shop purchased"], ["forced buyout of", "Buyout"]]) {
     const sale = `Player 3 ${verb} square 10!`;

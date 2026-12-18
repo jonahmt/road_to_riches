@@ -92,13 +92,7 @@ export function Locator({ state, colors = team, overview, onOverview }: LocatorP
       boxShadow: "inset 0 0 0 1px #ffdc8566, 0 2px 5px #080c1699",
     }}>
     <LocatorMap state={state} colors={colors}/>
-    <span aria-hidden="true" style={{
-      position: "absolute", top: "calc(100% + 3px)", left: 0, width: "max-content",
-      minWidth: "100%", display: "flex", gap: ".4em", alignItems: "center",
-      color: "#fff5d4", fontSize: "clamp(10px, calc(var(--locator) * .105), 17px)",
-      lineHeight: 1.35, fontWeight: 650, background: "#081223dd", borderRadius: "1em",
-      padding: ".09em .77em .09em .38em", border: "1px solid #ffe7ac99",
-    }}>
+    <span aria-hidden="true">
       <svg width="1.1em" height="1.1em" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
         <path d="M2 4L7 2L11 4L16 2V14L11 16L7 14L2 16ZM7 2V14M11 4V16" />
       </svg>

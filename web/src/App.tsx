@@ -1,4 +1,5 @@
 import { currentShopRent, remainingShopCapital } from "./shopQuotes";
+import { ExchangeTerms, PartnerOptions, ShopTerms, TargetFace } from "./trodain/Commerce";
 export { currentShopRent };
 import { createContext, lazy, Suspense, useContext } from "react";
 import { useMenuKeys } from "./trodain/menuKeys";
@@ -620,6 +621,7 @@ function isGameplayHotkeySuppressed(): boolean {
 }
 
 const CourtControls = createContext<{
+  state: GameState | null;
   picker: boolean;
   playerId: number | null;
   requestType?: InputRequest["type"];
@@ -716,7 +718,7 @@ function SquareHint({ children, action = "choose" }: { children: string; action?
   if (!court) return <p>{children}</p>;
   if (!court.resume) return null;
   return court.picker
-    ? <p>WASD move · Space {action} · Esc menu</p>
+    ? <p className="cc-picker-hint">WASD move · Space {action} · Esc menu</p>
     : <button type="button" className="secondary" onClick={court.resume}>Choose on board</button>;
 }
 
@@ -1063,7 +1065,7 @@ function App({ review }: AppProps = {}) {
 
   return (
     <CourtControls.Provider value={courtyard ? {
-      picker, playerId: clientState.playerId, requestType: clientState.pendingRequest?.type,
+      picker, state: clientState.gameState, playerId: clientState.playerId, requestType: clientState.pendingRequest?.type,
       resume: options.length ? () => setPickerMenu(false) : undefined,
     } : null}>
     <main
@@ -5452,6 +5454,8 @@ export function BuyShopOfferWidget({
           <p>Player {confirmedChoice.ownerId} can accept, counter, or reject this amount.</p>
         </div>
       </header>
+      {court?.state && <ShopTerms state={court.state} local={court.playerId} squareId={confirmedChoice.squareId}
+        price={normalizedAmount} parties={[request.player_id,confirmedChoice.ownerId]}/>}
       <form onSubmit={submitOffer}>
         <dl className="investment-summary">
           <div>
@@ -5632,8 +5636,8 @@ export function SellShopOfferWidget({
           <CourtSeal/>
           <div>
             <p className="eyebrow">Sell Shop · 2 of 3</p>
-            <h2>Choose a Buyer</h2>
-            <p>Choose who should receive {propertyName(confirmedChoice.squareType)} #{confirmedChoice.squareId} if they accept.</p>
+            <h2>{court ? "Sell this shop to whom?" : "Choose a Buyer"}</h2>
+            {!court && <p>Choose who should receive {propertyName(confirmedChoice.squareType)} #{confirmedChoice.squareId} if they accept.</p>}
           </div>
         </header>
         <div className="investment-selected-shop sell-shop-summary">
@@ -5641,7 +5645,8 @@ export function SellShopOfferWidget({
           <strong>{propertyName(confirmedChoice.squareType)} #{confirmedChoice.squareId}</strong>
           <small>{formatGold(confirmedChoice.currentValue)} current value</small>
         </div>
-        <div className="trade-player-options">
+        {court?.state ? <PartnerOptions state={court.state} choices={targets} pending={responsePending}
+          onChoose={setTargetPlayerId}/> : <div className="trade-player-options">
           {targets.map((player) => (
             <button
               key={player.playerId}
@@ -5654,7 +5659,7 @@ export function SellShopOfferWidget({
               <span>{formatGold(player.readyCash)} ready cash</span>
             </button>
           ))}
-        </div>
+        </div>}
         {targets.length === 0 && (
           <p className="investment-selection-hint">No other non-bankrupt player is available.</p>
         )}
@@ -5691,6 +5696,8 @@ export function SellShopOfferWidget({
           <p>Player {targetPlayer.playerId} can accept, counter, or reject these terms.</p>
         </div>
       </header>
+      {court?.state && <ShopTerms state={court.state} local={court.playerId} squareId={confirmedChoice.squareId}
+        price={normalizedAmount} parties={[targetPlayer.playerId,request.player_id]}/>}
       <form onSubmit={submitSaleOffer}>
         <dl className="investment-summary">
           <div>
@@ -5860,7 +5867,8 @@ export function TradeExchangeWidget({
             <p>Select the player whose properties you want to include in the exchange.</p>
           </div>
         </header>
-        <div className="trade-player-options">
+        {court?.state ? <PartnerOptions state={court.state} choices={players} pending={responsePending}
+          onChoose={onChooseTarget}/> : <div className="trade-player-options">
           {players.map((player) => (
             <button
               key={player.playerId}
@@ -5870,10 +5878,10 @@ export function TradeExchangeWidget({
               onClick={() => onChooseTarget(player.playerId)}
             >
               <strong>Player {player.playerId}</strong>
-              <span>{player.properties.length} properties · {formatGold(player.readyCash)} cash</span>
+              <span>{player.properties.length} {player.properties.length===1 ? "property" : "properties"} · {formatGold(player.readyCash)} cash</span>
             </button>
           ))}
-        </div>
+        </div>}
         {players.length === 0 && (
           <p className="investment-selection-hint">No other player has properties available to exchange.</p>
         )}
@@ -5974,7 +5982,7 @@ export function TradeExchangeWidget({
         <CourtSeal/>
         <div>
           <p className="eyebrow">Shop Exchange · 4 of 4</p>
-          <h2>Review Exchange</h2>
+          <h2>{court ? `Negotiate with Player ${targetPlayer?.playerId} about the exchange.` : "Review Exchange"}</h2>
           <p>Set optional gold terms, then send the complete proposal to Player {targetPlayer?.playerId ?? ""}.</p>
         </div>
       </header>
@@ -5992,13 +6000,15 @@ export function TradeExchangeWidget({
           });
         }}
       >
-        <TradeProposalSummary
+        {court?.state && targetPlayer ? <ExchangeTerms state={court.state} local={court.playerId}
+          proposer={request.player_id} target={targetPlayer.playerId}
+          offered={offeredSquareIds} requested={requestedSquareIds} goldOffer={goldOffer}/> : <TradeProposalSummary
           proposerId={request.player_id}
           targetId={targetPlayer?.playerId ?? null}
           offeredChoices={offeredChoices}
           requestedChoices={requestedChoices}
           goldOffer={goldOffer}
-        />
+        />}
         <fieldset className="trade-gold-terms">
           <legend>Gold terms</legend>
           <div>
@@ -6015,7 +6025,8 @@ export function TradeExchangeWidget({
                   }
                 }}
               >
-                {mode === "none" ? "No Gold" : mode === "offer" ? "You Add Gold" : "You Request Gold"}
+                {mode === "none" ? "No Gold" : court ? (mode === "offer" ? "Pay gold" : "Request gold") :
+                  mode === "offer" ? "You Add Gold" : "You Request Gold"}
               </button>
             ))}
           </div>
@@ -6035,11 +6046,11 @@ export function TradeExchangeWidget({
         </fieldset>
         <dl className="investment-summary trade-cash-preview">
           <div>
-            <dt>Your cash if accepted</dt>
+            <dt>{court ? "Your cash after" : "Your cash if accepted"}</dt>
             <dd>{formatGold(proposerCash - goldOffer)}</dd>
           </div>
           <div>
-            <dt>Player {targetPlayer?.playerId ?? ""} cash if accepted</dt>
+            <dt>Player {targetPlayer?.playerId ?? ""} cash {court ? "after" : "if accepted"}</dt>
             <dd>{formatGold(targetCash + goldOffer)}</dd>
           </div>
         </dl>
@@ -6054,6 +6065,7 @@ export function TradeExchangeWidget({
           </button>
           <button
             type="submit"
+            data-menu-first={court && goldMode === "none" ? "" : undefined}
             disabled={responsePending || !targetPlayer || !proposalComplete || !goldAmountIsValid}
           >
             {responsePending ? "Sending..." : "Send Exchange"}
@@ -6248,6 +6260,17 @@ function NegotiationOfferSummary({
   if (!facts) {
     return <p className="muted">Review the offer before responding.</p>;
   }
+  if (local != null && state) {
+    if (facts.type === "trade" && facts.proposerId != null && facts.targetId != null) return <>
+      <ExchangeTerms state={state} local={local} proposer={facts.proposerId} target={facts.targetId}
+        offered={facts.offerShopIds} requested={facts.requestShopIds} goldOffer={facts.goldOffer ?? 0}/>
+      <p className="cc-original">{formatTradeGoldTerms(facts, local)}</p>
+    </>;
+    if (facts.squareId != null && facts.buyerId != null && facts.sellerId != null) return (
+      <ShopTerms state={state} local={local} squareId={facts.squareId} price={facts.price ?? 0}
+        parties={[facts.buyerId,facts.sellerId]}/>
+    );
+  }
   if (facts.type === "trade") {
     return (
       <dl className="investment-summary negotiation-summary">
@@ -6338,22 +6361,37 @@ export function PromptPanel({
   responsePending: boolean;
 }) {
   const [amount, setAmount] = useState("1");
+  const court = useContext(CourtControls);
+  const offer = court && request && ["ACCEPT_OFFER","COUNTER_PRICE"].includes(request.type)
+    ? negotiationOfferFacts(request.data.offer) : null;
+  const question = !court || !request ? null :
+    request.type === "SCRIPT_DECISION" ? getPromptHelp(request) :
+    request.type === "CANNON_TARGET" ? "Target who?" :
+    request.type === "VACANT_PLOT_TYPE" ? "Build what?" :
+    request.type === "RENOVATE" ? "Renovate into what?" :
+    request.type === "COUNTER_PRICE" ? "Adjust the terms." :
+    offer?.type === "trade" ? "Agree to this exchange?" :
+    offer ? (offer.buyerId === court.playerId ? "Buy this shop at this price?" : "Sell this shop at this price?") : null;
 
   const amountNumber = Math.max(0, Math.floor(Number(amount) || 0));
 
   return (
     <section
       className={`panel action-panel ${request?.type === "CONFIRM_STOP" ? "stop-confirmation-panel" : ""} ${responsePending ? "is-resolving" : ""}`}
+      data-commerce={court ? request?.type : undefined}
       aria-busy={responsePending}
     >
       <header className="panel-header prompt-header">
         <CourtSeal/>
         <div>
           <p className="eyebrow">Action</p>
-          <h2>{request ? getPromptTitle(request) : "Watching the Board"}</h2>
-          <p>{request ? getPromptHelp(request) : "No decision is needed from you right now."}</p>
+          <h2>{question ?? (request ? getPromptTitle(request) : "Watching the Board")}</h2>
+          {!question && <p>{request ? getPromptHelp(request) : "No decision is needed from you right now."}</p>}
         </div>
       </header>
+      {court && state && request?.type === "AUCTION_BID" &&
+        <ShopTerms state={state} local={court.playerId} squareId={asNumber(request.data.square_id)}
+          price={asNumber(request.data.min_bid,1)}/>}
       {request ? (
         <PromptControls
           request={request}
@@ -6392,6 +6430,7 @@ function PromptControls({
   onSubmit: (value: unknown) => void;
 }) {
   const data = request.data;
+  const court = useContext(CourtControls);
 
   if (request.type === "PRE_ROLL") {
     return (
@@ -6502,7 +6541,7 @@ function PromptControls({
         const id = asNumber(target.player_id);
         const position = asNumber(target.position);
         return <button type="button" key={id} disabled={responsePending} onClick={() => onSubmit(id)}>
-          Player {id} · Square #{position}
+          {court ? <><TargetFace id={id}/>Player {id} · #{position}</> : <>Player {id} · Square #{position}</>}
         </button>;
       })}
     </div>;

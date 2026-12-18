@@ -124,8 +124,10 @@ test("results distinguish the winning player from net worth rank, ties and bankr
   }));
   const local = render(0);
   assert.match(local, /You win!/);
-  assert.match(local, /class="tr-champion"[^>]*><td>3<\/td>/);
-  assert.equal(local.match(/<td>1<\/td>/g)?.length, 2);
+  assert.match(local, /class="tr-champion" aria-label="You, rank 3"/);
+  assert.equal(local.match(/rank 1"/g)?.length, 2);
+  assert.equal(local.match(/class="th-knight"/g)?.length, 4);
+  assert.match(local, /Net worth<\/th><td>155<\/td><td>155<\/td><td>140<\/td><td>-42<\/td>/);
   assert.match(local, /Player 3<small>Out<\/small>/);
   assert.match(local, /Back to courtyard/);
   assert.match(render(1), /Player 1 wins!/);
