@@ -176,7 +176,16 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   useEffect(()=>{
     if(active&&active.type!=="suit_collected")audio.current.play(sounds[active.type as keyof typeof sounds]??"click");
   },[active?.requestId]);
-  useEffect(()=>{if(client.gameOverWinner!==undefined)audio.current.play("victory")},[client.gameOverWinner]);
+  useEffect(()=>{
+    if(winner!==undefined){
+      audio.current.stopMusic(.18);
+      audio.current.play("victory");
+    }
+  },[winner]);
+  useEffect(()=>{
+    // The server closes after results. Let the victory cue finish there.
+    if(client.status==="disconnected"&&winner===undefined)audio.current.dispose();
+  },[client.status,winner]);
   const previous=useRef<number|null>(null);
   useEffect(()=>{
     const current=state?.current_player_index;
@@ -220,7 +229,10 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
       buyerId={active?.type==="shop_purchase"?Number(active.data.buyer_id??active.playerId):purchased?pending?.player_id:undefined}
       rent={(s,sq)=>adjustedRent(sq,rent(s,sq))} capital={session.capital} onBack={session.backFromSale}
       onSubmit={submit} onStart={demo?()=>{
-        audio.current.enable(sound);audio.current.play("enter");setOverview(false);setInspect(null);onStart()
+        audio.current.enable(sound);
+        void audio.current.startMusic();
+        audio.current.play("enter");
+        setOverview(false);setInspect(null);onStart()
       }:undefined}
       turn={demo?undefined:turn} busy={busy} status={status}
       overview={overview} onOverview={()=>{setInspect(null);scene.current?.map(!overview);setOverview(!overview)}}

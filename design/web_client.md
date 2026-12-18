@@ -840,6 +840,20 @@ Ctrl+C stops both services and the AI processes.
 Set `RTR_TRODAIN_WEB_PORT` and `RTR_TRODAIN_SERVER_PORT` to distinct
 unused ports to run a separate preview alongside an existing match.
 
+**Play match** starts *Pennants in the Sun*, an original, soft orchestral
+piece in 6/8 at 66⅔ dotted quarters per minute. The recording combines
+local GarageBand instruments with custom plucked strings and percussion.
+The [editable MIDI score](../artifacts/trodain/music/Pennants.mid) has a
+four-bar introduction (7.2 seconds) that plays once, followed by a repeating
+56-bar theme (100.8 seconds). The 44,100 Hz stereo recording at
+`/trodain/pennants.flac` repeats the theme’s first four bars at the end
+so Web Audio can loop over `[14.4, 115.2)` seconds. An extra 100 ms
+beyond the loop end gives browser resamplers the next notes to read
+instead of silence. The shared mute control lets the music continue
+silently. It fades into the victory cue and stops on exit. Only the
+[listening preview](../artifacts/trodain/music/Pennants.m4a) fades
+out at the end of the recording.
+
 React reuses the game client and App widgets for decisions and events.
 Three.js draws the [castle, gardens and pieces](../artifacts/trodain/) from
 Blender meshes. The shader anchors paper grain to each model so the wash

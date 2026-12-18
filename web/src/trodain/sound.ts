@@ -49,13 +49,26 @@ function synthesize(ctx: AudioContext, cue: Cue) {
 
 export class CourtSound {
   private ctx?: AudioContext;
+  private output?: GainNode;
+  private enabled = false;
+  private loading?: AbortController;
+  private music?: AudioBufferSourceNode;
+  private musicGain?: GainNode;
   private clips = new Map<Cue, AudioBuffer>();
 
   enable(value: boolean): void {
-    if (!value) return this.dispose();
+    this.enabled = value;
     if (typeof AudioContext === "undefined") return;
     try {
       const ctx = this.ctx ??= new AudioContext();
+      if (!this.output) {
+        this.output = ctx.createGain();
+        this.output.gain.value = value ? 1 : 0;
+        this.output.connect(ctx.destination);
+      } else {
+        // Muting changes the mix without pausing the match's musical clock.
+        this.output.gain.setTargetAtTime(value ? 1 : 0, ctx.currentTime, .006);
+      }
       if (ctx.state !== "running") {
         void ctx.resume().catch(() => {
           if (this.ctx === ctx) this.dispose();
@@ -67,21 +80,85 @@ export class CourtSound {
     }
   }
 
+  async startMusic(): Promise<void> {
+    const ctx = this.ctx;
+    const output = this.output;
+    if (!ctx || !output || this.loading || this.music) return;
+    const request = this.loading = new AbortController();
+    try {
+      const response = await fetch("/trodain/pennants.flac", { signal: request.signal });
+      if (!response.ok || request.signal.aborted) return;
+      const bytes = await response.arrayBuffer();
+      if (request.signal.aborted) return;
+      const buffer = await ctx.decodeAudioData(bytes);
+      // Decoding cannot be cancelled. An earlier match may finish loading
+      // after the player has returned to the courtyard or started a rematch.
+      if (request.signal.aborted) return;
+      const gain = this.musicGain = ctx.createGain();
+      gain.gain.value = .24;
+      gain.connect(output);
+      const source = this.music = ctx.createBufferSource();
+      source.buffer = buffer;
+      // Play the opening and pickup once, then repeat the 56-bar phrase.
+      source.loop = true;
+      source.loopStart = 14.4;
+      source.loopEnd = 115.2;
+      source.connect(gain);
+      source.start(0);
+    } catch {
+      // A cancelled request or unavailable FLAC decoder leaves cues intact.
+      if (!request.signal.aborted) this.stopMusic();
+    } finally {
+      if (this.loading === request) this.loading = undefined;
+    }
+  }
+
+  stopMusic(fadeSeconds = 0): void {
+    this.loading?.abort();
+    this.loading = undefined;
+    const source = this.music;
+    const gain = this.musicGain;
+    this.music = undefined;
+    this.musicGain = undefined;
+    const disconnect = () => {
+      source?.disconnect();
+      gain?.disconnect();
+    };
+    if (source && gain && this.ctx && fadeSeconds > 0) {
+      // Ease into the victory cue without cutting off a held note mid-wave.
+      const now = this.ctx.currentTime;
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.linearRampToValueAtTime(0, now + fadeSeconds);
+      source.onended = disconnect;
+      source.stop(now + fadeSeconds);
+    } else {
+      try { source?.stop(); } catch { /* Playback never started. */ }
+      disconnect();
+    }
+  }
+
   play(name: Cue): void {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const source = ctx.createBufferSource();
-    const clip = this.clips.get(name) ?? synthesize(ctx, name);
-    this.clips.set(name, clip);
-    source.buffer = clip;
-    source.connect(ctx.destination);
-    source.onended = () => source.disconnect();
-    source.start();
+    if (!ctx || !this.output || !this.enabled) return;
+    try {
+      const source = ctx.createBufferSource();
+      const clip = this.clips.get(name) ?? synthesize(ctx, name);
+      this.clips.set(name, clip);
+      source.buffer = clip;
+      source.connect(this.output);
+      source.onended = () => source.disconnect();
+      source.start();
+    } catch {
+      // An interrupted audio device must never block a game action.
+    }
   }
 
   dispose(): void {
+    this.stopMusic();
     const ctx = this.ctx;
     this.ctx = undefined;
+    this.output?.disconnect();
+    this.output = undefined;
     this.clips.clear();
     if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
   }
