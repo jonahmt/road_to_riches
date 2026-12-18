@@ -88,7 +88,7 @@ function closeSocket(socket: WebSocket | null): Promise<void> {
   });
 }
 
-export function useGameClient(defaultUri: string) {
+export function useGameClient(defaultUri: string, keepResults = false) {
   const socketRef = useRef<WebSocket | null>(null);
   const connectionIdRef = useRef(0);
   const playerIdRef = useRef<number | null>(null);
@@ -407,27 +407,32 @@ export function useGameClient(defaultUri: string) {
         gameIdRef.current = null;
         responsePendingRef.current = false;
         presentationAckPendingRef.current.clear();
-        setClientState((current) => ({
-          ...current,
-          status: "disconnected",
-          playerId: null,
-          gameId: null,
-          gameState: null,
-          pendingRequest: null,
-          dice: null,
-          presentations: [],
-          gameOverWinner: undefined,
-          responsePending: false,
-          error: closeReason ?? current.error,
-          logs: appendLog(
-            current.logs,
-            replacementReason
-              ? `Control moved: ${replacementReason}`
-              : slowClientReason
-                ? `Disconnected: ${slowClientReason}`
-                : "Disconnected from server",
-          ),
-        }));
+        setClientState((current) => {
+          if (keepResults && current.gameOverWinner !== undefined) {
+            return { ...current, status: "disconnected" };
+          }
+          return {
+            ...current,
+            status: "disconnected",
+            playerId: null,
+            gameId: null,
+            gameState: null,
+            pendingRequest: null,
+            dice: null,
+            presentations: [],
+            gameOverWinner: undefined,
+            responsePending: false,
+            error: closeReason ?? current.error ?? (keepResults ? "Connection lost. Rejoin the match to continue." : null),
+            logs: appendLog(
+              current.logs,
+              replacementReason
+                ? `Control moved: ${replacementReason}`
+                : slowClientReason
+                  ? `Disconnected: ${slowClientReason}`
+                  : "Disconnected from server",
+            ),
+          };
+        });
       });
 
       socket.addEventListener("error", () => {
@@ -441,7 +446,7 @@ export function useGameClient(defaultUri: string) {
         }));
       });
     },
-    [],
+    [keepResults],
   );
 
   const submitResponse = useCallback(

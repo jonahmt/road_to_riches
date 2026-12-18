@@ -1,3 +1,7 @@
+import { lazy, Suspense } from "react";
+import sample from "./trodain/showcase.json";
+import { screens } from "./trodain/screens";
+import type { CourtSession } from "./trodain/Court";
 import {
   type CSSProperties,
   FormEvent,
@@ -77,6 +81,7 @@ import { closedShopTurns } from "./shopStatusPresentation";
 import {
   buyShopChoices,
   isCompleteShopExchange,
+  isFinalOffer,
   negotiationPlayerChoices,
   negotiationOfferFacts,
   normalizePositiveOfferPrice,
@@ -99,8 +104,12 @@ import {
 } from "./stockOverlay";
 import { BugReportControl } from "./BugReportControl";
 import { PromotionSuitRow } from "./PromotionSuitRow";
-import { type DiceState, type PresentationState, useGameClient } from "./useGameClient";
+import { type DiceState, type PresentationState, type GameClientState, useGameClient } from "./useGameClient";
 
+const onCourtRoute = typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/trodain";
+const Arcade = lazy(() => import("./trodain/Arcade"));
+const Court = lazy(() => import("./trodain/Court"));
+const Results = lazy(() => import("./trodain/Results").then(module => ({default:module.Results})));
 const DEFAULT_URI = import.meta.env.VITE_GAME_SERVER_URL ?? "ws://localhost:8765";
 const DEFAULT_BACKSTREET_COLOR = "#56cfff";
 
@@ -678,19 +687,25 @@ function isGameplayHotkeySuppressed(): boolean {
   return document.body.dataset.gameplayHotkeysSuppressed === "true";
 }
 
-function App() {
-  const {
-    clientState,
-    connect,
-    disconnect,
-    submitResponse,
-    saveGame,
-    requestSync,
-    submitReport,
-    clearReportSubmission,
-    acknowledgePresentation,
-    dismissPresentation,
-  } = useGameClient(DEFAULT_URI);
+interface AppProps {
+  review?: { client: Partial<GameClientState>; next: () => void };
+}
+
+function App({ review }: AppProps = {}) {
+  const preview = import.meta.env.DEV ? review : undefined;
+  const courtyard = onCourtRoute || Boolean(preview);
+  const wire = useGameClient(DEFAULT_URI, courtyard);
+  const { saveGame, requestSync, submitReport, clearReportSubmission } = wire;
+  const live = preview ? { ...wire.clientState, ...preview.client } : wire.clientState;
+  const connect = preview?.next ?? wire.connect;
+  const disconnect = preview?.next ?? wire.disconnect;
+  const submitResponse = preview?.next ?? wire.submitResponse;
+  const acknowledgePresentation = preview?.next ?? wire.acknowledgePresentation;
+  const dismissPresentation = preview?.next ?? wire.dismissPresentation;
+  const demo = courtyard && !live.gameState;
+  const clientState = demo ? { ...live, gameState: sample as unknown as GameState } : live;
+  const nativeRequest = courtyard && (!live.pendingRequest || screens[live.pendingRequest.type] === "hud");
+
   const [uri, setUri] = useState(DEFAULT_URI);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
   const [reporterOpen, setReporterOpen] = useState(false);
@@ -854,7 +869,7 @@ function App() {
       ? null
       : clientState.pendingRequest;
   useWasdPromptControls(
-    clientState.responsePending || reporterOpen ? null : standardKeyboardRequest,
+    nativeRequest || clientState.responsePending || reporterOpen ? null : standardKeyboardRequest,
     submitResponse,
   );
 
@@ -944,9 +959,9 @@ function App() {
 
   return (
     <main
-      className={`app-shell layout-immersive ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""}`}
+      className={`app-shell layout-immersive ${courtyard ? "trodain" : ""} ${clientState.gameState ? "is-playing" : "is-starting"} ${isRollingOrMoving ? "is-roll-active" : ""} ${stopConfirmationActive ? "is-stop-confirmation" : ""} ${rollActionPromptActive ? "is-roll-action-prompt" : ""} ${ventureRequest ? "has-venture-grid" : ""}`}
     >
-      {rollPhaseVisibility.gameHeader && (
+      {!courtyard && rollPhaseVisibility.gameHeader && (
         <header className="game-header">
           <div className="brand-lockup">
             <p className="eyebrow">Road to Riches</p>
@@ -986,14 +1001,18 @@ function App() {
         />
       ) : (
         <>
-          <PlayerHud
+          {!courtyard && <PlayerHud
             state={clientState.gameState}
             assignedPlayerId={clientState.playerId}
             cashDeltas={paymentCashDeltas}
             suitCollection={activeSuitCollection}
-          />
+          />}
           <section className="game-layout">
             <BoardPanel
+              session={courtyard ? {
+                client: live, demo, requestVisible: nativeRequest && !reporterOpen && !blockingPresentationActive,
+                onStart: () => connect(uri), onSubmit: submitResponse, rent: currentShopRent,
+              } : undefined}
               state={clientState.gameState}
               assignedPlayerId={clientState.playerId}
               dice={clientState.dice}
@@ -1080,7 +1099,7 @@ function App() {
               }
               onSelectSquare={setSelectedSquareId}
             />
-            <aside className="game-side">
+            {!nativeRequest && <aside className="game-side">
               <TurnPanel
                 state={clientState.gameState}
                 assignedPlayer={assignedPlayer}
@@ -1213,16 +1232,16 @@ function App() {
                   />
                 ))}
               <SquarePanel square={focusSquare} state={clientState.gameState} />
-            </aside>
+            </aside>}
           </section>
-          {ventureRequest && (
+          {!courtyard && ventureRequest && (
             <VentureGridOverlay
               request={ventureRequest}
               responsePending={clientState.responsePending}
               onSubmit={submitResponse}
             />
           )}
-          {stockRequest && (
+          {!nativeRequest && stockRequest && (
             <StockOverlay
               request={stockRequest}
               state={clientState.gameState}
@@ -1306,8 +1325,18 @@ function App() {
         />
       )}
 
+      {courtyard && activePresentation && ["arcade_intro", "arcade_result"].includes(activePresentation.type) && (
+        <Suspense fallback={null}>
+          <Arcade presentation={activePresentation} assignedPlayerId={clientState.playerId}
+            onContinue={() => activePresentation.requiresAcknowledgment
+              ? acknowledgePresentation(activePresentation.requestId)
+              : dismissPresentation(activePresentation.requestId)}/>
+        </Suspense>
+      )}
+
       {activePresentation &&
         ![
+          ...(courtyard ? ["arcade_intro", "arcade_result"] : []),
           "venture_card_revealed",
           "promotion_completed",
           "rent_payment",
@@ -1341,7 +1370,7 @@ function App() {
         onSubmitRaw={submitResponse}
       />
 
-      {clientState.status === "connected" && clientState.gameState && (
+      {!courtyard && clientState.status === "connected" && clientState.gameState && (
         <BugReportControl
           submission={clientState.reportSubmission}
           onSubmit={submitReport}
@@ -1351,7 +1380,9 @@ function App() {
       )}
 
       {clientState.gameOverWinner !== undefined && (
-        <div className="game-over-banner">Game over. Winner: Player {clientState.gameOverWinner ?? "none"}</div>
+        courtyard && clientState.gameState ? <Suspense fallback={null}>
+          <Results state={clientState.gameState} winner={clientState.gameOverWinner} onBack={disconnect}/>
+        </Suspense> : <div className="game-over-banner">Game over. Winner: Player {clientState.gameOverWinner ?? "none"}</div>
       )}
     </main>
   );
@@ -1463,7 +1494,12 @@ function StatusPill({
   );
 }
 
-function BoardPanel({
+function BoardPanel({session,...props}: Parameters<typeof FlatBoardPanel>[0] & { session?: CourtSession }) {
+  if (!session) return <FlatBoardPanel {...props} />;
+  return <Suspense fallback={<div className="board-panel"/>}><Court {...props} session={session}/></Suspense>;
+}
+
+function FlatBoardPanel({
   state,
   assignedPlayerId,
   dice,
@@ -2723,7 +2759,7 @@ function countOwnedDistrictShops(state: GameState, districtId: number, ownerId: 
   ).length;
 }
 
-function currentShopRent(state: GameState, square: SquareInfo): number {
+export function currentShopRent(state: GameState, square: SquareInfo): number {
   if (square.property_owner === null) {
     return square.shop_base_rent ?? 0;
   }
@@ -3746,7 +3782,7 @@ function SquarePanel({ square, state }: { square: SquareInfo | null; state: Game
   );
 }
 
-function LiquidationChoiceWidget({
+export function LiquidationChoiceWidget({
   request,
   hasStock,
   hasShops,
@@ -3783,7 +3819,7 @@ function LiquidationChoiceWidget({
   );
 }
 
-function LiquidationShopWidget({
+export function LiquidationShopWidget({
   request,
   choices,
   selectedSquareId,
@@ -4056,7 +4092,7 @@ function VentureGridOverlay({
   );
 }
 
-function StockOverlay({
+export function StockOverlay({
   request,
   state,
   responsePending,
@@ -4293,7 +4329,7 @@ function StockOverlay({
       ? `Buy ${normalizedQuantity}`
       : mode === "sell"
         ? `Sell ${normalizedQuantity}`
-        : `Sell ${normalizedQuantity} shares`;
+        : `Sell ${normalizedQuantity} ${normalizedQuantity === 1 ? "share" : "shares"}`;
 
   return (
     <section
@@ -4508,7 +4544,7 @@ function StockOverlay({
   );
 }
 
-function VentureCardReveal({
+export function VentureCardReveal({
   presentation,
   assignedPlayerId,
   onContinue,
@@ -4575,7 +4611,7 @@ interface SuitCollectionGeometry {
   targetY: number;
 }
 
-function SuitCollectionEffect({
+export function SuitCollectionEffect({
   presentation,
   onComplete,
 }: {
@@ -4685,7 +4721,7 @@ function SuitCollectionEffect({
   );
 }
 
-function GenericPresentation({
+export function GenericPresentation({
   presentation,
   assignedPlayerId,
   onContinue,
@@ -4735,7 +4771,7 @@ function GenericPresentation({
   );
 }
 
-function RentPaymentOverlay({
+export function RentPaymentOverlay({
   presentation,
   state,
   assignedPlayerId,
@@ -4802,6 +4838,25 @@ function RentPaymentOverlay({
           <span className="payment-context">Shop payment · Square #{payment.squareId}</span>
         </div>
 
+        {payment.commissions && (
+          <section className="payment-dividends" aria-label="Commissions">
+            <header><h3>Commissions</h3></header>
+            <div className="payment-dividend-grid">
+              {payment.commissions.map(({ playerId, amount, percent }) => (
+                <article
+                  key={playerId}
+                  className="has-payout"
+                  style={{ "--payment-player-color": getPlayerColor(playerId) } as CSSProperties}
+                >
+                  <span className="payment-player-token">{playerId}</span>
+                  <span>Player {playerId} · {percent}%</span>
+                  <strong>+{formatGold(amount)}</strong>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         {hasDividends && (
           <section className="payment-dividends" aria-labelledby="payment-dividend-title">
             <header>
@@ -4845,7 +4900,7 @@ function RentPaymentOverlay({
   );
 }
 
-function StockPriceChangeOverlay({
+export function StockPriceChangeOverlay({
   presentation,
   state,
   assignedPlayerId,
@@ -4953,7 +5008,7 @@ function StockPriceChangeOverlay({
   );
 }
 
-function PromotionCeremony({
+export function PromotionCeremony({
   presentation,
   assignedPlayerId,
   onContinue,
@@ -5073,7 +5128,7 @@ function PromotionCeremony({
   );
 }
 
-function SquareChoiceWidget({
+export function SquareChoiceWidget({
   request,
   selectedSquareId,
   eligibleSquareIds,
@@ -5307,7 +5362,7 @@ function InvestmentWidget({
   );
 }
 
-function BuyShopOfferWidget({
+export function BuyShopOfferWidget({
   request,
   choices,
   selectedSquareId,
@@ -5491,7 +5546,7 @@ function BuyShopOfferWidget({
   );
 }
 
-function SellShopOfferWidget({
+export function SellShopOfferWidget({
   request,
   choices,
   targets,
@@ -5734,7 +5789,7 @@ function SellShopOfferWidget({
   );
 }
 
-function TradeExchangeWidget({
+export function TradeExchangeWidget({
   request,
   phase,
   players,
@@ -6112,10 +6167,12 @@ function OfferResponseWidget({
           <span className="keycap">D</span>
           Accept
         </button>
-        <button type="button" className="secondary" onClick={() => onSubmit("counter")}>
-          <span className="keycap">S</span>
-          Counter
-        </button>
+        {!isFinalOffer(request) && (
+          <button type="button" className="secondary" onClick={() => onSubmit("counter")}>
+            <span className="keycap">S</span>
+            Counter
+          </button>
+        )}
         <button type="button" className="secondary offer-reject" onClick={() => onSubmit("reject")}>
           <span className="keycap">A</span>
           Reject
@@ -6266,7 +6323,7 @@ function formatTradeGoldTerms(facts: NegotiationOfferFacts): string {
   return "No gold";
 }
 
-function PromptPanel({
+export function PromptPanel({
   request,
   state,
   onSubmit,
@@ -6437,8 +6494,20 @@ function PromptControls({
     );
   }
 
-  if (["CANNON_TARGET", "CHOOSE_ANY_SQUARE", "CHOOSE_SHOP_AUCTION"].includes(request.type)) {
-    const key = request.type === "CANNON_TARGET" ? "targets" : request.type === "CHOOSE_ANY_SQUARE" ? "squares" : "shops";
+  if (request.type === "CANNON_TARGET") {
+    return <div className="action-list">
+      {asArray(data.targets).map(asRecord).map(target => {
+        const id = asNumber(target.player_id);
+        const position = asNumber(target.position);
+        return <button type="button" key={id} disabled={responsePending} onClick={() => onSubmit(id)}>
+          Player {id} · Square #{position}
+        </button>;
+      })}
+    </div>;
+  }
+
+  if (["CHOOSE_ANY_SQUARE", "CHOOSE_SHOP_AUCTION"].includes(request.type)) {
+    const key = request.type === "CHOOSE_ANY_SQUARE" ? "squares" : "shops";
     const options = asArray(data[key]).map(asRecord);
     return (
       <div className="action-list">
@@ -6462,7 +6531,7 @@ function PromptControls({
     return (
       <div className="action-list">
         {options.map((option) => (
-          <button key={String(option)} type="button" onClick={() => onSubmit(option)}>
+          <button key={String(option)} disabled={responsePending} type="button" onClick={() => onSubmit(option)}>
             {readableType(String(option))}
           </button>
         ))}
@@ -6477,15 +6546,13 @@ function PromptControls({
 
   if (request.type === "AUCTION_BID") {
     return (
-      <div className="choice-table">
-        <AmountInput label="Gold" value={amount} onChange={onAmountChange} />
-        <button type="button" onClick={() => onSubmit(amountNumber)}>
-          Send {formatGold(amountNumber)}
-        </button>
-        <button type="button" className="secondary" onClick={() => onSubmit(null)}>
-          Skip
-        </button>
-      </div>
+      <AuctionBidWidget
+        key={`${data.square_id}:${data.min_bid}`}
+        minimum={asNumber(data.min_bid, 1)}
+        cash={asNumber(data.cash)}
+        responsePending={responsePending}
+        onSubmit={onSubmit}
+      />
     );
   }
 
@@ -6504,6 +6571,7 @@ function PromptControls({
         {options.map((option, index) => (
           <button
             key={`${index}:${option.label}`}
+            disabled={responsePending}
             type="button"
             onClick={() => onSubmit(option.value)}
           >
@@ -6530,6 +6598,49 @@ function PromptControls({
     <div className="request-data">
       <p className="muted">This decision needs a temporary manual control. Open Tools to respond.</p>
     </div>
+  );
+}
+
+export function AuctionBidWidget({
+  minimum,
+  cash,
+  responsePending,
+  onSubmit,
+}: {
+  minimum: number;
+  cash: number;
+  responsePending: boolean;
+  onSubmit: (value: unknown) => void;
+}) {
+  const [amount, setAmount] = useState(String(minimum));
+  const bid = Number(amount);
+  const valid = Number.isInteger(bid) && bid >= minimum && bid <= cash;
+  return (
+    <form
+      className="choice-table"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && !responsePending) onSubmit(bid);
+      }}
+    >
+      {cash >= minimum ? (
+        <>
+          <label className="amount-input">
+            Gold
+            <input type="number" min={minimum} max={cash} step="1" value={amount}
+              disabled={responsePending} onChange={(event) => setAmount(event.target.value)} />
+          </label>
+          <button type="submit" disabled={responsePending || !valid}>
+            {valid ? `Bid ${formatGold(bid)}` : "Bid"}
+          </button>
+        </>
+      ) : (
+        <p>Not enough cash for the minimum bid.</p>
+      )}
+      <button type="button" className="secondary" disabled={responsePending} onClick={() => onSubmit(null)}>
+        Skip
+      </button>
+    </form>
   );
 }
 

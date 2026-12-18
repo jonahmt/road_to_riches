@@ -1,0 +1,1261 @@
+{
+  "current_player_index": 3,
+  "board": {
+    "max_dice_roll": 6,
+    "target_networth": 10000,
+    "max_bankruptcies": 1,
+    "num_districts": 5,
+    "starting_cash": 1200,
+    "promotion_info": {
+      "base_salary": 300,
+      "salary_increment": 100,
+      "shop_value_multiplier": 0.1,
+      "comeback_multiplier": 0.1
+    },
+    "squares": [
+      {
+        "id": 0,
+        "position": [
+          16,
+          16
+        ],
+        "type": "BANK",
+        "waypoints": [
+          {
+            "from_id": 1,
+            "to_ids": [
+              17
+            ]
+          },
+          {
+            "from_id": 17,
+            "to_ids": [
+              1
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 1,
+        "position": [
+          20,
+          16
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 0,
+            "to_ids": [
+              2
+            ]
+          },
+          {
+            "from_id": 2,
+            "to_ids": [
+              0
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 3,
+        "property_district": 0,
+        "shop_base_value": 190,
+        "shop_base_rent": 33,
+        "shop_current_value": 380,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 2,
+        "position": [
+          24,
+          16
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 1,
+            "to_ids": [
+              3
+            ]
+          },
+          {
+            "from_id": 3,
+            "to_ids": [
+              1
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 2,
+        "property_district": 0,
+        "shop_base_value": 470,
+        "shop_base_rent": 89,
+        "shop_current_value": 470,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 3,
+        "position": [
+          28,
+          16
+        ],
+        "type": "ARCADE",
+        "waypoints": [
+          {
+            "from_id": 2,
+            "to_ids": [
+              4,
+              28
+            ]
+          },
+          {
+            "from_id": 4,
+            "to_ids": [
+              2,
+              28
+            ]
+          },
+          {
+            "from_id": 28,
+            "to_ids": [
+              2,
+              4
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 4,
+        "position": [
+          32,
+          20
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 5,
+            "to_ids": [
+              3
+            ]
+          },
+          {
+            "from_id": 3,
+            "to_ids": [
+              5
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 3,
+        "shop_base_value": 280,
+        "shop_base_rent": 48,
+        "shop_current_value": 2800,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 5,
+        "position": [
+          32,
+          24
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 4,
+            "to_ids": [
+              6
+            ]
+          },
+          {
+            "from_id": 6,
+            "to_ids": [
+              4
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 3,
+        "shop_base_value": 570,
+        "shop_base_rent": 112,
+        "shop_current_value": 5700,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 6,
+        "position": [
+          28,
+          28
+        ],
+        "type": "SUIT",
+        "waypoints": [
+          {
+            "from_id": 5,
+            "to_ids": [
+              7
+            ]
+          },
+          {
+            "from_id": 7,
+            "to_ids": [
+              5
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": "CLUB",
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 7,
+        "position": [
+          24,
+          32
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 8,
+            "to_ids": [
+              6
+            ]
+          },
+          {
+            "from_id": 6,
+            "to_ids": [
+              8
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 3,
+        "shop_base_value": 140,
+        "shop_base_rent": 21,
+        "shop_current_value": 1202,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 8,
+        "position": [
+          20,
+          32
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 7,
+            "to_ids": [
+              9
+            ]
+          },
+          {
+            "from_id": 9,
+            "to_ids": [
+              7
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 3,
+        "shop_base_value": 340,
+        "shop_base_rent": 65,
+        "shop_current_value": 2327,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 9,
+        "position": [
+          16,
+          32
+        ],
+        "type": "VENTURE",
+        "waypoints": [
+          {
+            "from_id": 8,
+            "to_ids": [
+              10
+            ]
+          },
+          {
+            "from_id": 10,
+            "to_ids": [
+              8
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 10,
+        "position": [
+          12,
+          32
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 9,
+            "to_ids": [
+              11
+            ]
+          },
+          {
+            "from_id": 11,
+            "to_ids": [
+              9
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": 4,
+        "shop_base_value": 210,
+        "shop_base_rent": 38,
+        "shop_current_value": 210,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 11,
+        "position": [
+          8,
+          32
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 10,
+            "to_ids": [
+              12
+            ]
+          },
+          {
+            "from_id": 12,
+            "to_ids": [
+              10
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 3,
+        "property_district": 4,
+        "shop_base_value": 300,
+        "shop_base_rent": 52,
+        "shop_current_value": 300,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 12,
+        "position": [
+          4,
+          28
+        ],
+        "type": "SUIT",
+        "waypoints": [
+          {
+            "from_id": 11,
+            "to_ids": [
+              13
+            ]
+          },
+          {
+            "from_id": 13,
+            "to_ids": [
+              11
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": "DIAMOND",
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 13,
+        "position": [
+          0,
+          24
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 14,
+            "to_ids": [
+              12
+            ]
+          },
+          {
+            "from_id": 12,
+            "to_ids": [
+              14
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 4,
+        "shop_base_value": 160,
+        "shop_base_rent": 25,
+        "shop_current_value": 160,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 14,
+        "position": [
+          0,
+          20
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 13,
+            "to_ids": [
+              15
+            ]
+          },
+          {
+            "from_id": 15,
+            "to_ids": [
+              13
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 3,
+        "property_district": 4,
+        "shop_base_value": 420,
+        "shop_base_rent": 82,
+        "shop_current_value": 420,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 15,
+        "position": [
+          4,
+          16
+        ],
+        "type": "BOON",
+        "waypoints": [
+          {
+            "from_id": 16,
+            "to_ids": [
+              14,
+              18
+            ]
+          },
+          {
+            "from_id": 14,
+            "to_ids": [
+              16,
+              18
+            ]
+          },
+          {
+            "from_id": 18,
+            "to_ids": [
+              16,
+              14
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 16,
+        "position": [
+          8,
+          16
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 15,
+            "to_ids": [
+              17
+            ]
+          },
+          {
+            "from_id": 17,
+            "to_ids": [
+              15
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 1,
+        "property_district": 0,
+        "shop_base_value": 200,
+        "shop_base_rent": 32,
+        "shop_current_value": 300,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 17,
+        "position": [
+          12,
+          16
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 0,
+            "to_ids": [
+              16
+            ]
+          },
+          {
+            "from_id": 16,
+            "to_ids": [
+              0
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 3,
+        "property_district": 0,
+        "shop_base_value": 360,
+        "shop_base_rent": 69,
+        "shop_current_value": 360,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 18,
+        "position": [
+          0,
+          12
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 19,
+            "to_ids": [
+              15
+            ]
+          },
+          {
+            "from_id": 15,
+            "to_ids": [
+              19
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 3,
+        "property_district": 1,
+        "shop_base_value": 150,
+        "shop_base_rent": 22,
+        "shop_current_value": 300,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 19,
+        "position": [
+          0,
+          8
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 18,
+            "to_ids": [
+              20
+            ]
+          },
+          {
+            "from_id": 20,
+            "to_ids": [
+              18
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 3,
+        "property_district": 1,
+        "shop_base_value": 100,
+        "shop_base_rent": 14,
+        "shop_current_value": 200,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 20,
+        "position": [
+          4,
+          4
+        ],
+        "type": "SUIT",
+        "waypoints": [
+          {
+            "from_id": 19,
+            "to_ids": [
+              21
+            ]
+          },
+          {
+            "from_id": 21,
+            "to_ids": [
+              19
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": "SPADE",
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 21,
+        "position": [
+          8,
+          0
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 22,
+            "to_ids": [
+              20
+            ]
+          },
+          {
+            "from_id": 20,
+            "to_ids": [
+              22
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 2,
+        "property_district": 1,
+        "shop_base_value": 180,
+        "shop_base_rent": 27,
+        "shop_current_value": 180,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 22,
+        "position": [
+          12,
+          0
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 21,
+            "to_ids": [
+              23
+            ]
+          },
+          {
+            "from_id": 23,
+            "to_ids": [
+              21
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 1,
+        "shop_base_value": 90,
+        "shop_base_rent": 9,
+        "shop_current_value": 90,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 23,
+        "position": [
+          16,
+          0
+        ],
+        "type": "TAKE_A_BREAK",
+        "waypoints": [
+          {
+            "from_id": 22,
+            "to_ids": [
+              24
+            ]
+          },
+          {
+            "from_id": 24,
+            "to_ids": [
+              22
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 24,
+        "position": [
+          20,
+          0
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 23,
+            "to_ids": [
+              25
+            ]
+          },
+          {
+            "from_id": 25,
+            "to_ids": [
+              23
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 2,
+        "property_district": 2,
+        "shop_base_value": 130,
+        "shop_base_rent": 17,
+        "shop_current_value": 520,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 25,
+        "position": [
+          24,
+          0
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 24,
+            "to_ids": [
+              26
+            ]
+          },
+          {
+            "from_id": 26,
+            "to_ids": [
+              24
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 2,
+        "property_district": 2,
+        "shop_base_value": 210,
+        "shop_base_rent": 36,
+        "shop_current_value": 840,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 26,
+        "position": [
+          28,
+          4
+        ],
+        "type": "SUIT",
+        "waypoints": [
+          {
+            "from_id": 25,
+            "to_ids": [
+              27
+            ]
+          },
+          {
+            "from_id": 27,
+            "to_ids": [
+              25
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": null,
+        "property_district": null,
+        "shop_base_value": null,
+        "shop_base_rent": null,
+        "shop_current_value": null,
+        "suit": "HEART",
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 27,
+        "position": [
+          32,
+          8
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 28,
+            "to_ids": [
+              26
+            ]
+          },
+          {
+            "from_id": 26,
+            "to_ids": [
+              28
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 0,
+        "property_district": 2,
+        "shop_base_value": 120,
+        "shop_base_rent": 15,
+        "shop_current_value": 120,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      },
+      {
+        "id": 28,
+        "position": [
+          32,
+          12
+        ],
+        "type": "SHOP",
+        "waypoints": [
+          {
+            "from_id": 27,
+            "to_ids": [
+              3
+            ]
+          },
+          {
+            "from_id": 3,
+            "to_ids": [
+              27
+            ]
+          }
+        ],
+        "statuses": [],
+        "property_owner": 2,
+        "property_district": 2,
+        "shop_base_value": 320,
+        "shop_base_rent": 60,
+        "shop_current_value": 320,
+        "suit": null,
+        "checkpoint_toll": 0,
+        "vacant_plot_options": [],
+        "backstreet_destination": null,
+        "doorway_destination": null,
+        "switch_next_state": null,
+        "custom_vars": {}
+      }
+    ]
+  },
+  "stock": {
+    "stocks": [
+      {
+        "district_id": 0,
+        "value_component": 15,
+        "fluctuation_component": 0,
+        "pending_fluctuation": 0
+      },
+      {
+        "district_id": 1,
+        "value_component": 8,
+        "fluctuation_component": 0,
+        "pending_fluctuation": 0
+      },
+      {
+        "district_id": 2,
+        "value_component": 18,
+        "fluctuation_component": 0,
+        "pending_fluctuation": 0
+      },
+      {
+        "district_id": 3,
+        "value_component": 120,
+        "fluctuation_component": 4,
+        "pending_fluctuation": 0
+      },
+      {
+        "district_id": 4,
+        "value_component": 11,
+        "fluctuation_component": 0,
+        "pending_fluctuation": 0
+      }
+    ]
+  },
+  "players": [
+    {
+      "player_id": 0,
+      "position": 3,
+      "from_square": 2,
+      "ready_cash": 120,
+      "level": 4,
+      "suits": {},
+      "owned_properties": [
+        22,
+        27,
+        4,
+        5,
+        8,
+        13,
+        7
+      ],
+      "owned_stock": {
+        "3": 93
+      },
+      "statuses": [],
+      "bankrupt": false
+    },
+    {
+      "player_id": 1,
+      "position": 9,
+      "from_square": null,
+      "ready_cash": 263,
+      "level": 4,
+      "suits": {
+        "WILD": 1,
+        "HEART": 1,
+        "SPADE": 1,
+        "DIAMOND": 1
+      },
+      "owned_properties": [
+        16
+      ],
+      "owned_stock": {
+        "3": 52
+      },
+      "statuses": [],
+      "bankrupt": false
+    },
+    {
+      "player_id": 2,
+      "position": 2,
+      "from_square": 1,
+      "ready_cash": 496,
+      "level": 5,
+      "suits": {},
+      "owned_properties": [
+        21,
+        24,
+        25,
+        28,
+        2
+      ],
+      "owned_stock": {
+        "3": 42,
+        "2": 99
+      },
+      "statuses": [],
+      "bankrupt": false
+    },
+    {
+      "player_id": 3,
+      "position": 12,
+      "from_square": 13,
+      "ready_cash": 457,
+      "level": 5,
+      "suits": {
+        "HEART": 1,
+        "SPADE": 1,
+        "DIAMOND": 1,
+        "WILD": 1
+      },
+      "owned_properties": [
+        18,
+        1,
+        17,
+        19,
+        11,
+        14
+      ],
+      "owned_stock": {
+        "3": 62
+      },
+      "statuses": [],
+      "bankrupt": false
+    }
+  ],
+  "venture_grid": {
+    "cells": [
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        3,
+        null
+      ],
+      [
+        null,
+        2,
+        1,
+        1,
+        null,
+        3,
+        null,
+        null
+      ],
+      [
+        null,
+        2,
+        1,
+        1,
+        3,
+        3,
+        null,
+        null
+      ],
+      [
+        2,
+        2,
+        2,
+        3,
+        0,
+        3,
+        null,
+        null
+      ],
+      [
+        null,
+        2,
+        3,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        3,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      [
+        3,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    ]
+  }
+}

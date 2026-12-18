@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from "react";
+import { CourtNotice } from "./CourtNotice";
+import { TrodainHud } from "./TrodainHud";
+import { TrodainDie } from "./TrodainDie";
+import { WINDUP_MS, ROUTE_MS, STEP_MS } from "./camera";
+import { CourtSound } from "./sound";
+import { createCourt, type Frame } from "./scene";
+import { ShopInfo } from "./ShopInfo";
+import { getPathKeyActions } from "../controls";
+import { readableType } from "../format";
+import type { GameState, SquareInfo } from "../protocol";
+import type { GameClientState, DiceState } from "../useGameClient";
+import "./court.css";
+import "./events.css";
+
+export interface CourtSession {
+  client:GameClientState;
+  demo:boolean;
+  requestVisible:boolean;
+  onSubmit:(v:unknown)=>void;
+  onStart:()=>void;
+  rent:Frame["rent"];
+}
+interface Props {
+  session:CourtSession;
+  state:GameState|null;
+  dice:DiceState|null;
+  showDice:boolean;
+  selectedSquare:SquareInfo|null;
+  onSelectSquare:(id:number)=>void;
+  squareSelection:{eligibleSquareIds:ReadonlySet<number>;chosenSquareIds?:ReadonlySet<number>;onConfirmSquare:(id:number)=>void}|null;
+  focusDistrictId:number|null;
+}
+const sounds={promotion_completed:"promotion",suit_collected:"suit",stock_price_changed:"stock",rent_payment:"pay",venture_card_revealed:"card"} as const;
+
+export default function Court({session,state,dice,showDice,onSelectSquare,squareSelection,focusDistrictId,selectedSquare}:Props){
+  const {client,demo,requestVisible,onSubmit,onStart,rent}=session;
+  const host=useRef<HTMLDivElement>(null);
+  const scene=useRef<ReturnType<typeof createCourt>|null>(null);
+  const audio=useRef(new CourtSound());
+  const [ready,setReady]=useState(false);
+  const [fail,setFail]=useState("");
+  const [sound,setSound]=useState(true);
+  const [overview,setOverview]=useState(false);
+  const [inspect,setInspect]=useState<number|null>(null);
+  const [turn,setTurn]=useState(1);
+  const [rolling,setRolling]=useState(false);
+  const [winding,setWinding]=useState(false);
+  const [landing,setLanding]=useState(false);
+  const [aiCast,setAiCast]=useState(false);
+  const [handoff,setHandoff]=useState(false);
+  const actor=state?.players[state.current_player_index];
+  const cpu=actor?.player_id!==client.playerId;
+  const casting=winding||aiCast||rolling;
+  const active=client.presentations[0];
+  const request=requestVisible?client.pendingRequest:null;
+  const busy=client.responsePending||!!active||client.status==="connecting"||casting||landing||handoff||!ready;
+  const choices=request&&!casting&&!landing&&!client.responsePending?getPathKeyActions(request):[];
+  function submit(v:unknown){
+    if(busy)return;
+    if(overview){scene.current?.map(false);setOverview(false)}
+    audio.current.play(v===true&&request?.type==="BUY_SHOP"?"buy":"click");
+    setInspect(null);
+    if(v==="roll"&&request?.type==="PRE_ROLL"){
+      setWinding(true);
+      return;
+    }
+    onSubmit(v);
+  }
+  const selection=request?.type==="INVEST"||request?.type==="BUY_STOCK"||request?.type==="SELL_STOCK"?null:squareSelection;
+  const winner=client.gameOverWinner;
+  const shot=winner!=null?"victory":(winding||aiCast)?"dice":
+    selection?(selectedSquare&&selection.eligibleSquareIds.has(selectedSquare.id)?"cursor":"survey"):
+    request?.type==="FORCED_BUYOUT"?"purchase":"follow";
+  const paths=new Map<number,string>();
+  for(const choice of choices) {
+    const back=request?.data.undo_position;
+    const id=choice.squareId??(Array.isArray(back)?state?.board.squares.find(
+      sq=>sq.position[0]===back[0]&&sq.position[1]===back[1]
+    )?.id:undefined);
+    if(id!==undefined)paths.set(id,choice.key.toUpperCase());
+  }
+  const frame:Frame={
+    shot,winner,
+    state:state!,rent,demo,focusDistrict:focusDistrictId,
+    selecting:!!selection, chosen:selection?.chosenSquareIds,
+    paths,
+    eligible:selection?.eligibleSquareIds??new Set(choices.flatMap(c=>c.squareId===undefined?[]:[c.squareId])),
+    selected:selection?selectedSquare?.id??null:inspect,
+    step:()=>audio.current.play("step"),
+    pick(id,confirm){
+      if(busy)return;
+      // Pointer interaction during travel inspects the tile only.
+      if(selection) {
+        if(!selection.eligibleSquareIds.has(id))return;
+        setInspect(null);
+        audio.current.play("click");
+        if(confirm)selection.onConfirmSquare(id);
+        else onSelectSquare(id);
+        return;
+      }
+      setInspect(n=>n===id?null:id);
+      audio.current.play("click");
+    },
+  };
+  const latest=useRef(frame);
+  latest.current=frame;
+  useEffect(()=>{
+    let live=true;
+    // Avoid creating a throwaway WebGL context on React's development remount.
+    const start=requestAnimationFrame(()=>{
+      try{
+        scene.current=createCourt(host.current!,latest.current,()=>{if(live)setReady(true)},setFail);
+      }catch(e){setFail(String(e))}
+    });
+    return ()=>{live=false;cancelAnimationFrame(start);scene.current?.dispose();audio.current.dispose()};
+  },[]);
+  useEffect(()=>{scene.current?.update(frame)});
+  useEffect(()=>{
+    scene.current?.reset();
+    setOverview(false);
+    setInspect(null);
+  },[demo,client.pendingRequest?.type,winner]);
+  // A single roll command includes the wind-up. Do not consume an input for
+  // the next turn if the prompt was withdrawn during the animation.
+  useEffect(()=>{
+    if(!winding)return;
+    if(demo||request?.type!=="PRE_ROLL"){setWinding(false);return}
+    if(client.responsePending)return;
+    const id=window.setTimeout(()=>onSubmit("roll"),WINDUP_MS);
+    return ()=>clearTimeout(id);
+  },[winding,demo,request,client.responsePending,onSubmit]);
+  useEffect(()=>{
+    if(request?.type!=="CONFIRM_STOP"&&request?.type!=="CHOOSE_PATH"){
+      setLanding(false);return;
+    }
+    setLanding(true);
+    const id=window.setTimeout(()=>setLanding(false),request.type==="CONFIRM_STOP"?360:STEP_MS);
+    return ()=>clearTimeout(id);
+  },[request]);
+  useEffect(()=>{
+    if(!dice?.animationId){setRolling(false);return}
+    setAiCast(false);
+    setWinding(false);setRolling(true);audio.current.play("dice");
+    const id=setTimeout(()=>setRolling(false),cpu?STEP_MS*4.25:ROUTE_MS);
+    return ()=>clearTimeout(id);
+  },[dice?.animationId]);
+  useEffect(()=>{
+    if(active)audio.current.play(sounds[active.type as keyof typeof sounds]??"click");
+  },[active?.requestId]);
+  useEffect(()=>{if(client.gameOverWinner!==undefined)audio.current.play("victory")},[client.gameOverWinner]);
+  const previous=useRef<number|null>(null);
+  useEffect(()=>{
+    const current=state?.current_player_index;
+    if(current===undefined)return;
+    if(demo){previous.current=null;setTurn(1)}
+    else {
+      if(previous.current!==null&&current!==previous.current)setTurn(t=>t+1);
+      previous.current=current;
+    }
+    setInspect(null);
+    setAiCast(false);
+    // The server decides CPU actions. This anticipatory pose is visual only.
+    const entering=!demo&&winner===undefined&&(cpu||request?.type==="PRE_ROLL");
+    setHandoff(entering);
+    if(!entering)return;
+    const enter=window.setTimeout(()=>{setHandoff(false);if(cpu)setAiCast(true)},cpu?220:420);
+    const timeout=window.setTimeout(()=>setAiCast(false),950);
+    return ()=>{clearTimeout(enter);clearTimeout(timeout)};
+  },[state?.current_player_index,demo,winner]);
+  if(!state)return null;
+  const buying=request?.type==="BUY_SHOP"||request?.type==="FORCED_BUYOUT";
+  const landingId=!landing&&!overview&&!casting&&(request?.type==="CONFIRM_STOP"||buying)
+    ? Number(request.data.square_id):null;
+  const sq=selection||active||!ready?null:state.board.squares.find(s=>s.id===(inspect??landingId));
+  const current=state.players[state.current_player_index];
+  const status=demo?(client.status==="connecting"?"Joining match…":undefined):
+    !active&&!casting&&!inspect&&handoff?(cpu?"Player "+current?.player_id+"’s turn":"Your turn"):undefined;
+  return <>
+    <div className="court-stage" ref={host}/>
+    <div className="court-wash"/>
+    <CourtNotice client={client}/>
+    {ready&&<TrodainHud state={state} casting={casting} request={casting||landing||handoff?null:request} playerId={demo?null:client.playerId}
+      onSubmit={submit} onStart={demo?()=>{
+        audio.current.enable(sound);audio.current.play("enter");setOverview(false);setInspect(null);onStart()
+      }:undefined}
+      turn={demo?undefined:turn} busy={busy} status={status}
+      overview={overview} onOverview={()=>{setInspect(null);scene.current?.map(!overview);setOverview(!overview)}}
+      onReset={()=>{scene.current?.reset();setOverview(false);setInspect(null)}}
+      sound={sound} onSound={()=>{audio.current.enable(!sound);audio.current.play("click");setSound(!sound)}}
+      onZoom={n=>scene.current?.magnify(n)}/>}
+    {sq?.type==="SHOP"?<ShopInfo state={state} square={sq} rent={rent(state,sq)}
+      buying={buying&&inspect===null} draw={(canvas,id)=>scene.current?.illustrate(canvas,id)}
+      dismiss={inspect!==null?()=>setInspect(null):undefined}/>:
+      sq&&inspect!==null&&<button className="court-details" onClick={()=>setInspect(null)}>
+        <strong>{readableType(sq.suit??sq.type)} #{sq.id}</strong><span aria-hidden="true">×</span>
+      </button>}
+    <TrodainDie winding={winding||aiCast} dice={dice} showSettled={showDice}/>
+    {!ready&&<div className="court-loader" role="status">
+      <span>♜</span><strong>Castle Trodain</strong>
+      {fail?<><p>Couldn’t load the courtyard. Check WebGL and reload.</p><button onClick={()=>location.reload()}>Retry</button></>:<i/>}
+    </div>}
+  </>
+}

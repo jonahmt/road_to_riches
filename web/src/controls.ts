@@ -1,4 +1,5 @@
 import type { InputRequest } from "./protocol.ts";
+import { isFinalOffer } from "./shopNegotiation.ts";
 
 export type WasdResponseMap = Record<string, unknown>;
 
@@ -186,6 +187,7 @@ export function getWasdResponseMap(request: InputRequest): WasdResponseMap {
   }
 
   if (request.type === "ACCEPT_OFFER") {
+    if (isFinalOffer(request)) return { d: "accept", a: "reject" };
     return { d: "accept", a: "reject", s: "counter" };
   }
 

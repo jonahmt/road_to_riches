@@ -3,6 +3,10 @@ export interface PaymentPayout {
   amount: number;
 }
 
+export interface CommissionPayout extends PaymentPayout {
+  percent: number;
+}
+
 export interface RentPaymentFacts {
   payerId: number;
   ownerId: number;
@@ -10,6 +14,7 @@ export interface RentPaymentFacts {
   districtId: number | null;
   rentAmount: number;
   dividends: PaymentPayout[];
+  commissions?: CommissionPayout[];
 }
 
 export interface PlayerCashDelta {
@@ -23,7 +28,10 @@ function finiteInteger(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : fallback;
 }
 
-function parsePayouts(value: unknown): PaymentPayout[] {
+function parsePayouts<T extends PaymentPayout>(
+  value: unknown,
+  parse: (payout: PaymentPayout, record: Record<string, unknown>) => T[],
+): T[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -34,7 +42,7 @@ function parsePayouts(value: unknown): PaymentPayout[] {
     const record = entry as Record<string, unknown>;
     const playerId = finiteInteger(record.player_id, -1);
     const amount = finiteInteger(record.amount, 0);
-    return playerId >= 0 && amount > 0 ? [{ playerId, amount }] : [];
+    return playerId >= 0 && amount > 0 ? parse({ playerId, amount }, record) : [];
   });
 }
 
@@ -43,13 +51,19 @@ export function rentPaymentFacts(
   fallbackPlayerId: number,
 ): RentPaymentFacts {
   const districtId = finiteInteger(data.district_id, -1);
+  const commissions = parsePayouts(data.commissions, (payout, { percent }) =>
+    typeof percent === "number" && Number.isFinite(percent) && percent > 0
+      ? [{ ...payout, percent }]
+      : [],
+  );
   return {
     payerId: finiteInteger(data.payer_id, fallbackPlayerId),
     ownerId: finiteInteger(data.owner_id, -1),
     squareId: finiteInteger(data.square_id, -1),
     districtId: districtId >= 0 ? districtId : null,
     rentAmount: Math.max(0, finiteInteger(data.rent_amount, 0)),
-    dividends: parsePayouts(data.dividends),
+    dividends: parsePayouts(data.dividends, (payout) => [payout]),
+    ...(commissions.length ? { commissions } : {}),
   };
 }
 
@@ -65,6 +79,7 @@ export function rentPaymentCashDeltas(payment: RentPaymentFacts): PlayerCashDelt
   add(payment.payerId, -payment.rentAmount);
   add(payment.ownerId, payment.rentAmount);
   payment.dividends.forEach((payout) => add(payout.playerId, payout.amount));
+  payment.commissions?.forEach((payout) => add(payout.playerId, payout.amount));
 
   return [...deltas.entries()]
     .filter(([, amount]) => amount !== 0)

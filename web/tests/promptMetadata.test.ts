@@ -32,5 +32,9 @@ test("script decisions expose their server-authored prompt", () => {
 });
 
 test("generic prompt help identifies the acting player", () => {
-  assert.equal(getPromptHelp(request("CANNON_TARGET")), "Decision for Player 2.");
+  assert.equal(getPromptHelp(request("BUY_SHOP")), "Decision for Player 2.");
+});
+
+test("cannon prompt explains the destination picker", () => {
+  assert.equal(getPromptHelp(request("CANNON_TARGET")), "Choose a player to fly to.");
 });

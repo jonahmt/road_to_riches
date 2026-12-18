@@ -14,8 +14,9 @@ Fortune Street-like presentation later.
   or game-state model.
 * Static UI elements should feel modern, crisp, and readable: white text on dark
   panels, restrained borders, and compact controls.
-* Characters are colored circular tokens for now. The board renderer should leave
-  room for animated sprites or 3D pieces later.
+* The default board at `/` uses colored circular tokens. The
+  [Castle Trodain courtyard](#playable-castle-trodain-courtyard) at `/trodain`
+  uses animated 3D knights.
 
 ## Stack
 
@@ -674,7 +675,7 @@ contained inside the modal instead of enlarging unrelated game UI.
 The [Orchard Market comparison](../artifacts/shop_studies/comparison.png)
 shows five art directions for a Level 1 walk-up stand and a Level 3 shop
 worth roughly $500. The levels and amount are visual references only. The
-live client still uses the existing SVG tiles and authoritative shop values.
+default client uses SVG tiles. Both board views use authoritative shop values.
 
 Each [Blender 4.5 scene](../artifacts/shop_studies/) contains two editable
 mesh collections suffixed `-L1` and `-L3`. Move a collection's parent empty
@@ -755,7 +756,8 @@ model units of the facade, including the stars and revolving doors.
 The [85% lineup](../artifacts/star_shops/board/shorter-lineup.png) shows
 how the middle pair compares with Levels 1–5. The lowest plaza is
 2.77 units tall, slightly below the 2.87-unit Level 5 emporium.
-The full board retains the original pair for comparison.
+The Blender board retains the original pair for comparison. The playable
+courtyard uses the middle pair.
 
 The Wii reference for owned shops places the price digits in a flat strip
 near the front of the square. With the original ten-unit pitch converted
@@ -788,8 +790,8 @@ The [amounts](../artifacts/star_shops/board/prices.csv) come from
 random seed 205, after 112 turn advances. The 19 owned shops show
 `current_rent`. The gray stand shows its purchase price of 210. For this
 study, levels advance at rents of 50, 100, 300, 1,000, 3,000 and 5,000,
-using base rent for the unowned shop. The layout and level mapping apply
-only to the Blender mockup. The live client and game rules are unchanged.
+using base rent for the unowned shop. The courtyard uses the same rent
+thresholds to select models. This visual mapping has no effect on game rules.
 
 ### Bank and suit model study
 
@@ -806,8 +808,8 @@ In the Blender `Rotation` scene, each suit turns around its own vertical
 axis while its tile and name stay fixed. The [game speed](../artifacts/star_shops/landmarks/Game-speed.gif)
 is one turn every eight seconds. Blender uses linear keys at frames 1
 and 161 at 20 fps, with playback ending on frame 160. Each suit GLB
-contains an eight-second rotation clip around local Y. Play it on repeat
-at normal speed when the 3D board is integrated. The original
+contains an eight-second rotation clip around local Y. The courtyard
+rotates the model pivot at the same speed. The original
 [GIF](../artifacts/star_shops/landmarks/Rotation.gif) and
 [MP4](../artifacts/star_shops/landmarks/Rotation.mp4) show the earlier
 four-second preview at twice game speed.
@@ -819,20 +821,102 @@ piece has a ground-centered origin and faces negative Y. Its center sits
 sits on the front edge so the model leaves it visible. Compare the
 [58° board](../artifacts/star_shops/landmarks/Trodain-58.png) with the
 [82° overview](../artifacts/star_shops/landmarks/Trodain-82.png). The
-shop transforms and prices match the previous study. The live client
-continues to use its existing tile artwork.
+shop transforms and prices match the previous study.
 
 The [five individual GLBs](../artifacts/star_shops/landmarks/glb/) each
 contain one mesh and one material, excluding the labeled board tile.
 Keep both the vertex colors and the embedded wash texture when importing.
 The bank uses 3,056 triangles. The suits range from 640 to 2,422.
 
+### Playable Castle Trodain courtyard
+
+Run `venv/bin/python scripts/play_trodain.py` from the repository root and
+open [Castle Trodain](http://127.0.0.1:5187/trodain). The first view is a
+read-only preview from a seeded match. **Play match** connects to the local
+WebSocket server at `ws://127.0.0.1:8877` for a new game with one human and
+three AI players. The server controls turns, rolls, legal moves and prices.
+Ctrl+C stops both services and the AI processes.
+
+React reuses the game client and App widgets for decisions and events.
+Three.js draws the [castle, gardens and pieces](../artifacts/trodain/) from
+Blender meshes. The shader anchors paper grain to each model so the wash
+moves with it. Shops use owner colors and the 85% versions of Levels 6 and 7.
+The bank, arcade, knights and upright suits are 3D. Boon, Take a Break and
+Venture use flat painted icons. Each suit turns once every eight seconds
+unless reduced motion is enabled. The five palace flags and both fountains
+animate their mesh vertices under the same preference. The four-unit grid
+floats 12.8 units above the courtyard (3.2 tile widths) and shifts 2.5 units toward the viewer
+along +Z. Each tile is a solid, beveled slab with a slightly raised rim.
+Shops and price strips share one horizontal face. A tile spans 3.986 units
+on a four-unit pitch. The rim is 0.33 units wide, with a 0.368-unit outer
+corner radius and a 0.038-unit inner radius. Its eight contour rings share
+one geometry per tile. Overview shifts the knights off the price strips.
+
+#### Screens and review
+
+The [screen registry](../web/src/trodain/screens.ts) assigns each of the 22
+input types to a renderer. The upper-left menu handles turn actions, shop
+purchases, investments and stocks. A locator at lower left and the player
+tray at lower right leave the center clear for movement. The overview
+temporarily hides both in a live game. Narrow windows stack the roster
+along the bottom. The venture grid, card reveal, promotions, payment,
+market changes and final standings use the center of the screen.
+
+The shared transaction controls handle auctions, offers, counteroffers,
+trades and liquidation. They receive selections from the same 3D board.
+Rent receipts include commissions and dividends supplied by the server.
+Nonblocking notices translate known log messages such as Boon, shop
+closures and sales. Results stay on screen after the server closes.
+**Back to courtyard** returns to the preview.
+
+The development [screen gallery](http://127.0.0.1:5187/trodain-review.html)
+runs the same client components in a single embedded preview. Select an
+example or use the arrows. Alt+G returns focus to the selector. Submitting
+advances to another example without connecting to a match. The fixtures
+include choices found on other boards, including cannon destinations
+and vacant plots. The Arcade intro and three reel outcomes are previews.
+The current server gives no prize on the Arcade tile. The gallery stays
+out of the production build.
+
+#### Camera reference and framing
+
+The US Wii build ST7E01 has 22 planar camera records starting at file offset
+`0x44F5E8` in `main.dol`. Its vertical field of view is 35°. The
+[camera presets](../web/src/trodain/camera.ts) scale distances and image-up
+offsets by 0.4 to match the tile pitch. Elevation is measured from horizontal.
+
+| Row | Reference use | Elevation | Distance | Image-up offset |
+| --- | --- | ---: | ---: | ---: |
+| 1, 12, 15 | Avatar, stocks or cards, auction | 58° | 32.8 | −0.16 |
+| 3 | Tile cursor | 55° | 48 | 2.4 |
+| 4 | Map | 75° | 40 | −0.4 |
+| 5 | Dice | 36° | 26.8 | 4.2 |
+| 7 | Victory | 25° | 26 | 3.76 |
+| 11 | Store purchase preset | 40° | 29.6 | 1.2 |
+
+In the 60 fps Dolphin recording from slot 05, the bank view drops for the
+die (frames 1313 and 1666). It returns to avatar follow on release. The
+Lens Shop stays framed the same way through the stop prompt, ordinary buy
+prompt and purchase (8583, 9196 and 9447). The web client reserves the 40°
+shot for a forced buyout. An adjacent hop took about eight frames (5412–5420).
+The die docked about 34 frames after release and route indicators returned
+around frame 52. These are timing estimates from one turn.
+
+Live turns use 35° perspective and pull back on narrow screens. The opening
+showcase (48°), selection survey (75°) and **Board overview** (82°) use a
+custom 3° vertical field of view to fit the board around the controls.
+The 82° view keeps prices clear of tall shops. Drag to pan, use the wheel or
+zoom buttons to adjust the view, and use **Reset camera** to restore automatic
+framing. During travel, use WASD to move. The arrows show the allowed keys,
+including two-key diagonals and the reverse direction for undo. Clicking a
+tile only inspects it. Enter or Space rolls the die or confirms a stop.
+The server still decides every legal destination.
+
 ## Non-Goals for This Pass
 
 * No online hosting or auth.
 * No lobby UI.
 * No final art assets.
-* No animation system yet.
 * No gameplay-rule changes.
 
 ## Follow-Up Design Work

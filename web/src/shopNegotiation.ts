@@ -1,3 +1,5 @@
+import type { InputRequest } from "./protocol.ts";
+
 interface BuyShopState {
   board: {
     squares: Array<{
@@ -178,6 +180,19 @@ export function normalizePositiveOfferPrice(value: number): number {
     return 0;
   }
   return Math.max(1, Math.floor(value));
+}
+
+// The engine sends the same offer back to the initiator after one counter.
+// At that point any response other than "accept" ends the negotiation.
+export function isFinalOffer(request: InputRequest): boolean {
+  const offer = request.data.offer;
+  if (request.type !== "ACCEPT_OFFER" || !isRecord(offer)) return false;
+  switch (offer.type) {
+    case "buy": return offer.buyer_id === request.player_id;
+    case "sell": return offer.seller_id === request.player_id;
+    case "trade": return offer.proposer_id === request.player_id;
+    default: return false;
+  }
 }
 
 export function negotiationOfferFacts(value: unknown): NegotiationOfferFacts | null {

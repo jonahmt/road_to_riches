@@ -1,0 +1,219 @@
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
+import type { SquareInfo } from "../protocol";
+import { closedShopTurns } from "../shopStatusPresentation";
+import { paintFlatIcon } from "./icons";
+import s1 from "../../../artifacts/star_shops/glb/level-1.glb?url";
+import s2 from "../../../artifacts/star_shops/glb/level-2.glb?url";
+import s3 from "../../../artifacts/star_shops/glb/level-3.glb?url";
+import s4 from "../../../artifacts/star_shops/glb/level-4.glb?url";
+import s5 from "../../../artifacts/star_shops/glb/level-5.glb?url";
+import s6 from "../../../artifacts/star_shops/glb/level-6-short.glb?url";
+import s7 from "../../../artifacts/star_shops/glb/level-7a-short.glb?url";
+import bank from "../../../artifacts/star_shops/landmarks/glb/bank.glb?url";
+import spade from "../../../artifacts/star_shops/landmarks/glb/spade.glb?url";
+import heart from "../../../artifacts/star_shops/landmarks/glb/heart.glb?url";
+import club from "../../../artifacts/star_shops/landmarks/glb/club.glb?url";
+import diamond from "../../../artifacts/star_shops/landmarks/glb/diamond.glb?url";
+
+export const ownerColors = ["#377bdc","#de4044","#f9b625","#26aa67"];
+const tint = ["#acc4e2","#e1a19c","#f2d782","#93cbb0"];
+const urls = {
+  s1,s2,s3,s4,s5,s6,s7,bank,spade,heart,club,diamond,
+  castle:"/trodain/castle.glb", courtyard:"/trodain/courtyard.glb",
+  arcade:"/trodain/arcade.glb", pawn:"/trodain/pawn.glb"
+};
+const sizes = [.82,.76,.694,.683,.682,.645,.715];
+export const rankOf = (rent:number) => 1+[50,100,300,1000,3000,5000].filter(n=>rent>=n).length;
+
+// Grain stays locked to the model when a token spins or the camera pans.
+function inkWash(material:T.MeshStandardMaterial) {
+  material.roughness=.97;
+  material.metalness=0;
+  material.onBeforeCompile=(shader)=>{
+    shader.vertexShader="varying vec3 paper;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n paper=position;");
+    shader.fragmentShader=`
+      varying vec3 paper;
+      float speck(vec2 p) {
+        vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+        v+=dot(v,v.yzx+33.33); return fract((v.x+v.y)*v.z);
+      }
+      float wash(vec2 p) {
+        vec2 u=fract(p); u=u*u*(3.-2.*u); vec2 q=floor(p);
+        return mix(mix(speck(q),speck(q+vec2(1,0)),u.x),mix(speck(q+vec2(0,1)),speck(q+1.),u.x),u.y);
+      }
+    `+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec2 uvp=paper.xy+paper.z*vec2(.63,.89);
+      diffuseColor.rgb*=.82+.20*wash(uvp*2.1)+.11*wash(uvp*11.)+.055*wash(uvp*47.);
+    `);
+  };
+}
+
+export async function loadModels() {
+  const loader=new GLTFLoader();
+  const result=new Map<string,T.Group>();
+  await Promise.all(Object.entries(urls).map(async ([name,url])=>{
+    const {scene}=await loader.loadAsync(url);
+    scene.traverse(o=>{
+      if(!(o instanceof T.Mesh)) return;
+      o.castShadow=true;
+      o.receiveShadow=true;
+      inkWash(o.material);
+    });
+    result.set(name,scene);
+  }));
+  return result;
+}
+
+export type Assets=Awaited<ReturnType<typeof loadModels>>;
+
+export function instantiate(assets:Assets,name:string,color?:string) {
+  const root=assets.get(name)!.clone();
+  if(color) root.traverse(o=>{
+    if(o instanceof T.Mesh && o.material.name==="Owner"){
+      o.material=o.material.clone();
+      o.material.color.set(color);
+      inkWash(o.material);
+      o.material.userData.perPiece=true;
+    }
+  });
+  return root;
+}
+
+export function clearPiece(piece:T.Object3D) {
+  piece.traverse(o=>{
+    if(o instanceof T.Mesh && o.material.userData.perPiece) o.material.dispose();
+  });
+  piece.removeFromParent();
+}
+
+// Temporary effects change the till, but never the architecture.
+export function adjustedRent(sq:SquareInfo, rent:number) {
+  let multiplier=1;
+  for(const {type,modifier} of sq.statuses) {
+    if(type==="discount")multiplier-=modifier/100;
+    if(type==="price_hike")multiplier+=modifier/100;
+  }
+  return Math.trunc(rent*multiplier);
+}
+
+export function tileArt(sq:SquareInfo,amount:number) {
+  const shop=sq.type==="SHOP", owner=sq.property_owner;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const c=canvas.getContext('2d')!;
+  c.fillStyle="#142036";
+  c.fillRect(0,0,512,512);
+  if(shop){
+    c.fillStyle=owner===null?"#c7c9cd":tint[owner];
+    c.fillRect(0,0,512,359);
+  } else {
+    paintFlatIcon(c,sq.type);
+  }
+  const label=shop ? (closedShopTurns(sq.statuses)!==null?"CLOSED":amount.toLocaleString("en-US")) :
+    (sq.suit??sq.type.replaceAll("_"," "));
+  c.fillStyle=SUIT_COLORS[label]??"#fff9e9";
+  c.font=shop?"1000 125px Arial Black, sans-serif":"1000 76px Arial Black, sans-serif";
+  c.textAlign="center";c.textBaseline=shop?"alphabetic":"middle";
+  c.strokeStyle=c.fillStyle;c.lineWidth=shop?4:2;
+  // Reserve room for the comma below the digits, independent of the font's line height.
+  const y=shop?474:455;
+  c.strokeText(label,256,y,469);
+  c.fillText(label,256,y,469);
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=8;
+  return map;
+}
+
+// World units. The castle and paving sit at zero. Nothing in the scenery
+// needs to line up with the route or move as property ownership changes.
+export const BOARD_HEIGHT = 12.8;
+export const BOARD_OFFSET_Z = 2.5;
+
+export function makeTile() {
+  const group=new T.Group();
+  const border=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
+  // A broad enamel lip with rounded outside corners and a nearly square inset.
+  // Half-width, height, corner radius, linear shading multiplier.
+  const profile = [
+    [1.956, -.420, .331, .21],
+    [1.993, -.378, .368, .31],
+    [1.993,  .084, .368, .38],
+    [1.976,  .132, .351, .87],
+    [1.941,  .160, .316, 1.18],
+    [1.725,  .160, .100, 1.09],
+    [1.681,  .145, .056, .81],
+    [1.663, .1085, .038, .44],
+  ];
+  const coords: number[] = [], shades: number[] = [], index: number[] = [];
+  const segments = 4;
+  const ringSize = 4 * (segments + 1);
+  for (const [w, y, radius, shade] of profile) {
+    const start = coords.length / 3;
+    const inset = w - radius;
+    for (let corner = 0; corner < 4; corner++) {
+      const x = corner < 2 ? inset : -inset;
+      const z = corner === 0 || corner === 3 ? inset : -inset;
+      for (let j = 0; j <= segments; j++) {
+        const angle = (1 - corner - j / segments) * Math.PI / 2;
+        coords.push(x + radius * Math.cos(angle), y, z + radius * Math.sin(angle));
+        shades.push(shade, shade, shade);
+      }
+    }
+    if (start === 0) continue;
+    for (let i = 0; i < ringSize; i++) {
+      const a = start + i, b = start + (i + 1) % ringSize;
+      index.push(a - ringSize, b - ringSize, b, b, a, a - ringSize);
+    }
+  }
+  for (let i = 1; i < ringSize - 1; i++) index.push(0, i + 1, i);
+  const rim=new T.BufferGeometry();
+  rim.setAttribute("position",new T.Float32BufferAttribute(coords,3));
+  rim.setAttribute("color",new T.Float32BufferAttribute(shades,3));
+  rim.setIndex(index);
+  const edges=rim.toNonIndexed();
+  rim.dispose();
+  edges.computeVertexNormals();
+  const base=new T.Mesh(edges,border);
+  base.castShadow=true;
+  const surface=new T.Mesh(new T.PlaneGeometry(3.33,3.33),new T.MeshStandardMaterial({roughness:1}));
+  surface.position.y=.1085;
+  surface.rotation.x=-Math.PI/2;
+  surface.receiveShadow=true;
+  surface.castShadow=true;
+  group.add(base,surface);
+  return {group,border,surface,piece:null as T.Group|null,key:"",birth:0,edge:"",spin:false};
+}
+export type Tile=ReturnType<typeof makeTile>;
+
+export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,animate:boolean) {
+  const shop=sq.type==="SHOP",owner=sq.property_owner,rank=rankOf(rent);
+  const amount=owner===null?sq.shop_current_value??0:adjustedRent(sq,rent);
+  const key=[sq.type,owner,rank,amount,closedShopTurns(sq.statuses),sq.suit,sq.property_district].join("/");
+  if(tile.key===key) return;
+  tile.birth=animate&&tile.key?performance.now():0;
+  tile.key=key;
+  tile.group.position.set(sq.position[0]-16,BOARD_HEIGHT,sq.position[1]-16+BOARD_OFFSET_Z);
+  tile.edge=shop?DISTRICT_BORDER_COLORS[sq.property_district??0]:"#fff2d2";
+  tile.border.color.set(tile.edge);
+  tile.surface.material.map?.dispose();
+  tile.surface.material.map=tileArt(sq,amount);
+  tile.surface.material.needsUpdate=true;
+  if(tile.piece) clearPiece(tile.piece);
+  tile.spin=sq.type==="SUIT";
+  const name=shop?"s"+rank:(sq.suit??sq.type).toLowerCase();
+  if(!assets.has(name)){tile.piece=null;return;}
+  const piece=instantiate(assets,name,owner===null?"#999b9e":ownerColors[owner]);
+  if(shop)piece.scale.setScalar(sizes[rank-1]);
+  const b=new T.Box3().setFromObject(piece);
+  piece.position.set(-(b.min.x+b.max.x)/2,.109-b.min.y,(shop?-.556:-.385)-(b.min.z+b.max.z)/2);
+  const pivot=new T.Group();
+  pivot.position.z=shop?-.556:-.385;
+  piece.position.z-=pivot.position.z;
+  pivot.add(piece);
+  tile.piece=pivot;
+  tile.group.add(pivot);
+}
