@@ -43,7 +43,9 @@ from frame zero to the end, then return to zero. The room reflections and
 instrument tails wrap back to the first beat. Only the preview fades out.
 
 The brass, saxophone and bass use local GarageBand instruments through the
-same sampler as the courtyard score. The piano and drum kit are synthesized.
+same sampler as the courtyard score. The trumpet and trombone blend the
+recorded attack with tuned harmonics that follow the instrument's tone over
+time. The piano and drum kit are synthesized.
 To render all three files from the repository root with Python 3.11 and NumPy
 1.26 on the production Mac, run the following commands.
 

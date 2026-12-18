@@ -17,9 +17,9 @@ dry = np.zeros((2, N))
 send = np.zeros(N)
 level = dict(
     bass=1.31,
-    trombone=0.90,
+    trombone=0.84,
     sax=0.59,
-    trumpet=0.49,
+    trumpet=0.61,
     keys=0.45,
     kick=1.34,
     snare=0.49,
@@ -33,16 +33,28 @@ for i, (inst, t, d, p, v, pan) in enumerate(tune.events):
         y = samplebank.play(inst, p, d * beat, v, seed)
     elif inst in ("trumpet", "sax", "trombone"):
         y = horns.play(inst, p, d * beat, v, seed)
+        if inst == "sax" and 4 < t < 8:
+            y *= 0.84
+        else:
+            # Soften upper partials in the section while leaving the solo reed clear.
+            if inst == "sax":
+                y *= 0.52
+            hz = np.fft.rfftfreq(len(y), 1 / SR)
+            y = np.fft.irfft(
+                np.fft.rfft(y)
+                * np.interp(
+                    hz, [0, 60, 130, 970, 1900, 3200, 4900, 7400], [0, 0, 1, 1, 0.83, 0.58, 0.33, 0]
+                ),
+                len(y),
+            )
     elif inst == "keys":
         y = keys.play(p, d * beat, v, seed)
     else:
         y = kit.play(inst, v, seed)
     if inst in ("sax", "trombone", "trumpet") and d > 1:
         y *= np.interp(
-            np.arange(len(y)) / len(y), [0, 0.12, 0.43, 0.8, 1], [1.04, 1, 0.77, 0.54, 0.29]
+            np.arange(len(y)) / len(y), [0, 0.12, 0.43, 0.8, 1], [1.1, 1.07, 0.72, 0.42, 0.25]
         )
-    if inst == "sax" and 4 < t < 8:
-        y *= 0.84
     y *= level[inst]
     idx = (round(t * beat * SR) + np.arange(len(y))) % N
     dry[0, idx] += y * np.cos((pan + 1) * np.pi / 4)

@@ -10,7 +10,7 @@ def note(inst, at, duration, pitch, v, pan: float = 0):
 def section(at, d, notes, v):
     for ins, delay, midi, vel, pan in zip(
         ("trombone", "sax", "trumpet"),
-        (0, 0.008, 0.018),
+        (0, 0.005, 0.009),
         notes,
         (v, v - 3, v - 13),
         (-0.17, 0.11, 0.20),
@@ -20,11 +20,11 @@ def section(at, d, notes, v):
 
 # B flat sixth, then D minor to a secondary dominant.
 section(0.625, 0.225, (53, 62, 67), 85)
-section(1.01, 0.19, (51, 60, 65), 66)
+section(1.01, 0.19, (55, 60, 65), 66)
 section(1.625, 1.44, (50, 58, 65), 82)
-section(8.625, 0.225, (53, 60, 69), 86)
+section(8.625, 0.225, (53, 62, 69), 86)
 section(9.01, 0.19, (50, 57, 65), 67)
-section(9.625, 1.46, (47, 59, 65), 81)
+section(9.625, 1.46, (50, 59, 65), 81)
 # The brass leave space for a short solo and a piano turnaround.
 for t, d, p, v in [
     (5.21, 0.10, 62, 44),
