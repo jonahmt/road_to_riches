@@ -4,7 +4,8 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Group } from "three";
+import { Group, PerspectiveCamera, Vector3 } from "three";
+import { GAME_FOV, OPENING_ANGLE, heightAt, openingFrame } from "../src/trodain/camera.ts";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer, type ViteDevServer } from "vite";
 import type { GameState, InputRequest } from "../src/protocol.ts";
@@ -115,7 +116,7 @@ function readGlb(file: string) {
 }
 
 test("runtime model URLs resolve to complete GLBs with shorter towers and 8-second suit turns", async (t) => {
-  const { loadModels } = await vite.ssrLoadModule("/src/trodain/models.ts");
+  const { loadModels, characters } = await vite.ssrLoadModule("/src/trodain/models.ts");
   // Capture Vite's actual asset selection without a browser, network or GPU.
   t.mock.method(GLTFLoader.prototype, "loadAsync", async (url: string) => {
     const scene = new Group();
@@ -124,11 +125,12 @@ test("runtime model URLs resolve to complete GLBs with shorter towers and 8-seco
   });
   const models: Map<string, Group> = await loadModels();
   const suits = ["heart", "diamond", "club", "spade"];
-  const names = ["bank", ...suits, "castle", "courtyard", "pawn", "arcade"];
+  assert.deepEqual(characters,["dragon","king","princess","knight"]);
+  const names = ["bank", ...suits, "castle", "courtyard", ...characters, "arcade"];
   assert.deepEqual(new Set(models.keys()), new Set([...names, "s1", "s2", "s3", "s4", "s5", "s6", "s7"]));
   for (const [key, model] of models) {
     const glb = readGlb(model.name);
-    if (/^s\d$/.test(key) || key === "pawn") {
+    if (/^s\d$/.test(key) || characters.includes(key)) {
       assert.ok(glb.materials.some((m: { name: string }) => m.name === "Owner"));
     }
     if (key === "s6" || key === "s7") {
@@ -237,4 +239,62 @@ test("camera composition, motion timing and easing are stable across refresh rat
   assert.equal(Math.round(STEP_MS),133);
   assert.equal(Math.round(WINDUP_MS),267);
   assert.equal(Math.round(ROUTE_MS),867);
+});
+
+test("opening perspective fits every tile and preserves foreground depth", () => {
+  for(const [w,h] of [[1920,1080],[1280,720],[1024,768],[780,580],[781,398],[768,1024],[650,375],[390,844],[320,568]]){
+    const frame=openingFrame(w,h);
+    const radius=frame.span/heightAt(1,GAME_FOV);
+    const camera=new PerspectiveCamera(GAME_FOV,w/h,.5,2400);
+    camera.position.set(0,frame.y+radius*Math.sin(OPENING_ANGLE),frame.z+radius*Math.cos(OPENING_ANGLE));
+    camera.lookAt(0,frame.y,frame.z);
+    camera.updateMatrixWorld();
+    for(const sq of showcase.board.squares){
+      for(const x of [-2,2])for(const z of [-2,2])for(const y of [-.42,6]){
+        const p=new Vector3(sq.position[0]-16+x,y,sq.position[1]-16+z).project(camera);
+        assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1 && Math.abs(p.z)<1,`${w}×${h} tile ${sq.id} clipped`);
+      }
+    }
+    const front=new Vector3(2,0,16).project(camera);
+    const back=new Vector3(2,0,-16).project(camera);
+    const compact=w<780||w/h<=1.3;
+    assert.ok(front.x>back.x*(compact?1.12:1.2),"near tiles should appear distinctly larger than far tiles");
+  }
+});
+
+test("rotating miniatures fit the bank forecourt at every occupancy", async ()=>{
+  const {bankSlot,characters,bankRow,BANK_MAP_SIZE}=await vite.ssrLoadModule("/src/trodain/models.ts");
+  const {Portrait}=await vite.ssrLoadModule("/src/trodain/Portrait.tsx");
+  const portraits=new Set<string>();
+  for(const [index,name] of characters.entries()){
+    const file=root+"public/trodain/"+name+".glb";
+    const model=readGlb(file), bytes=readFileSync(file);
+    const start=28+bytes.readUInt32LE(12);
+    let triangles=0;
+    for(const part of model.meshes[0].primitives){
+      triangles+=model.accessors[part.indices].count/3;
+      const pos=model.accessors[part.attributes.POSITION];
+      const view=model.bufferViews[pos.bufferView];
+      for(let i=0;i<pos.count;i++){
+        const base=start+(view.byteOffset??0)+(pos.byteOffset??0)+i*(view.byteStride??12);
+        assert.ok(Math.hypot(bytes.readFloatLE(base),bytes.readFloatLE(base+8))<=.667, name+" idle turn radius");
+      }
+    }
+    assert.ok(triangles>0&&triangles<4000);
+    portraits.add(renderToStaticMarkup(createElement(Portrait,{index})));
+  }
+  assert.equal(portraits.size,4);
+  // Top of a 76 px label at row 455 on the 512 px tile.
+  const label=(455-38-256)*3.33/512;
+  assert.ok(bankRow(BANK_MAP_SIZE)+.667*BANK_MAP_SIZE<label);
+  for(let count=1;count<=4;count++){
+    let previous=-1.665;
+    for(let i=0;i<count;i++){
+      const {x,z,size}=bankSlot(i,count);
+      const radius=.667*size;
+      assert.ok(x-radius>previous && x+radius<1.665);
+      assert.ok(z-radius>.33 && z+radius<1.665);
+      previous=x+radius;
+    }
+  }
 });

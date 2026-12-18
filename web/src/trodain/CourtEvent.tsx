@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatGold as gold, readableType } from "../format";
 import { SUIT_COLORS } from "../boardColors";
 import { rentPaymentFacts } from "../paymentPresentation";
@@ -71,6 +71,67 @@ function Party({id,me}:{id:number;me:number|null}){
   </span>;
 }
 
+// Sweep across the shops during the camera pan. Use a fixed arrangement so a
+// state sync cannot reposition notes that are already in flight.
+function MarketSweep(){
+  const id=useId();
+  const notes=[[-205,54,-22],[-100,-7,15],[-18,84,-12],[94,29,21],[196,54,-20]];
+  const sparks=[[-246,34],[-189,8],[-152,75],[-128,-25],[-56,16],[3,70],
+    [48,-35],[82,56],[137,8],[171,81],[224,9],[252,37]];
+  return <svg className="ce-market-sweep" aria-hidden="true" viewBox="-400 -240 800 480">
+    <defs>
+      <radialGradient id={id+"-light"}>
+        <stop stopColor="#fffbd2"/><stop offset=".37" stopColor="#ffcf43" stopOpacity=".8"/>
+        <stop offset="1" stopColor="#faaa13" stopOpacity="0"/>
+      </radialGradient>
+      <g id={id+"-spark"}>
+        <circle r="36" fill={"url(#"+id+"-light)"}/>
+        <path d="M0-30Q3-3 20 0Q3 3 0 30Q-3 3-20 0Q-3-3 0-30Z" fill="#fffdeb" stroke="#ffdf66"/>
+      </g>
+      <g id={id+"-bond"} stroke="#16263d" strokeLinejoin="round">
+        <path d="M-29-14Q-13-21 3-16T29-16V15Q14 21-2 16T-29 17Z" strokeWidth="2" fill="#ffe7a4"/>
+        <path d="M-25-11Q-11-16 2-12T25-11V12Q15 16-2 12T-25 12Z" fill="none" stroke="#a06426"/>
+        <path d="M-21-7H4M-19-3H1M-20 3H-8M-20 6H-4" strokeWidth="1.7" strokeLinecap="round"/>
+        <path d="M8 5 5 17 12 13 16 18 18 5Z" fill="#bc4329"/>
+        <circle cx="13" r="8" fill="#25576a" stroke="#c78f39" strokeWidth="2"/>
+        <path d="M8-3 11-1 13-5 15-1 18-3 16 3H10Z" fill="#fff0ab" stroke="none"/>
+      </g>
+    </defs>
+    {notes.map(([x,y,angle],i)=><g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}>
+      <use className="ce-share-note" href={"#"+id+"-bond"} style={{animationDelay:35+22*i+"ms"}}/>
+    </g>)}
+    {sparks.map(([x,y],i)=><g key={i} transform={`translate(${x} ${y}) scale(${i%2 ? .68 : 1})`}>
+      <use className="ce-glint" href={"#"+id+"-spark"} style={{animationDelay:16*i+"ms"}}/>
+    </g>)}
+  </svg>;
+}
+
+// Two repeats of the same painted arrow make the vertical motion continuous.
+function MarketArrow(){
+  const id=useId();
+  return <div className="ce-market-trail" aria-hidden="true">
+    <svg viewBox="0 0 800 1200" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id={id+"-wash"} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".82"/>
+          <stop offset=".48" stopColor="currentColor" stopOpacity=".48"/>
+          <stop offset="1" stopColor="currentColor" stopOpacity="0"/>
+        </linearGradient>
+        <g id={id+"-mark"} strokeLinejoin="round" strokeLinecap="round">
+          <path d="M400 14 786 303 668 302 670 600H130L132 302 14 303Z" fill={"url(#"+id+"-wash)"}/>
+          <path d="M134 534 132 302 14 303 400 14 786 303 668 302 670 534"
+            stroke="currentColor" strokeWidth="14" strokeOpacity=".55" fill="none"/>
+          <path d="M85 271 399 35 713 272 400 69Z" fill="#fffbdc" opacity=".38"/>
+          <path d="M157 481 153 284 78 285M643 490 647 283 718 287M190 223 397 79 494 151"
+            fill="none" stroke="#fff6c8" strokeWidth="4" opacity=".39"/>
+          <path d="m171 345 17-17-18 36 43-34-42 55 54-42-54 62v-60Z" fill="currentColor" opacity=".6"/>
+        </g>
+      </defs>
+      <use href={"#"+id+"-mark"}/><use href={"#"+id+"-mark"} y="600"/>
+    </svg>
+  </div>;
+}
+
 export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onContinue}:Props){
   const dialog=useRef<HTMLDivElement>(null);
   const [showSalary,setSalary]=useState(false);
@@ -79,6 +140,8 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
   // Only the player at the bank can turn the page before a remote roll resumes.
   const salary=promotion&&(showSalary||playerId!==me);
   const venture=type==="venture_card_revealed";
+  const market=type==="stock_price_changed"?stockPriceChangeFacts(data,playerId):null;
+  const direction=market ? market.delta>0?"rise":market.delta<0?"fall":"flat" : undefined;
   const mine=!p.requiresAcknowledgment||playerId===me;
   const enabled=mine&&!p.acknowledgmentPending;
   const advance=()=>{
@@ -124,23 +187,30 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
       {!!pay.dividends.length&&<div className="ce-payouts"><b>Stock dividends</b>
         {pay.dividends.map(d=><span key={d.playerId}>{d.playerId===me?"You":"Player "+d.playerId} <b>{signed(d.amount)}</b></span>)}</div>}
     </>;
-  }else if(type==="stock_price_changed"){
-    const market=stockPriceChangeFacts(data,playerId);
-    const up=market.delta>0;
+  }else if(market){
+    const result=direction==="rise"?"Profit":direction==="fall"?"Loss":"Change";
     body=<>
-      <span className="ce-kicker">Stock exchange</span>
-      <h2 id="ce-title">{districtLabel(market.districtId)} stock price {up?"rises":"falls"}!</h2>
-      <div className="ce-prices" aria-label={market.oldPrice+" to "+market.newPrice}>
-        {gold(market.oldPrice)}<small>G</small><span className="ce-arrow">→</span>
-        <strong>{gold(market.newPrice)}<small>G</small></strong>
-      </div>
-      <div className="ce-holdings">
-        <div><span/><b>Shares</b><b>{up?"Profit":"Loss"}</b></div>
+      <header className="ce-quote">
+        <h2 id="ce-title">{districtLabel(market.districtId)} stock price {direction==="rise"?"rises!":direction==="fall"?"falls!":"holds"}</h2>
+        <div className="ce-prices" aria-label={market.oldPrice+" to "+market.newPrice}>
+          {direction!=="flat"&&<>
+            <b>{gold(market.oldPrice)}<small>G</small></b>
+            <svg viewBox="0 0 68 46" aria-hidden="true" fill="#ad8650" stroke="#18243c" strokeWidth="3" strokeLinejoin="round">
+              <path d="M2 15H37L29 3H42L65 23 42 43H29L37 31H2Z"/>
+              <path d="M7 20H45L38 9 55 23" fill="none" stroke="#ffefb7"/>
+            </svg>
+          </>}
+          <strong>{gold(market.newPrice)}<small>G</small></strong>
+        </div>
+      </header>
+      <div className="ce-holdings" role="group" aria-label={"Shares and "+result}>
         {state.players.map(player=>{
           const id=player.player_id,holding=market.holdings.find(row=>row.playerId===id);
-          return <div key={id} style={banner(id)} aria-label={id===me?"You":"Player "+id}>
-            <span><Knight index={id}/>{id===me?"You":"P"+id}</span>
-            <b>{gold(holding?.quantity??0)}</b><strong>{signed(holding?.valueChange??0)}</strong>
+          const shares=gold(holding?.quantity??0), change=holding?.valueChange??0;
+          const label=(id===me?"You":"Player "+id)+", "+shares+" shares, "+signed(change)+"G";
+          return <div key={id} role="img" style={banner(id)} title={label} aria-label={label}>
+            <span><Knight index={id}/></span>
+            <b>{shares}</b><strong data-gain={Math.sign(change)}>{signed(change)}<small>G</small></strong>
           </div>;
         })}
       </div>
@@ -148,13 +218,14 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
   }else if(venture)body=<VentureReveal data={data}/>;
   else body=<><span className="ce-kicker">Game Event</span><h2 id="ce-title">{readableType(type)}</h2>
     {typeof data.description==="string"&&<p>{data.description}</p>}</>;
-  return <div className={"ce-overlay"+(promotion?" ce-promotion":"")+(venture?" ce-venture":"")}
-    role="dialog" aria-modal="true" ref={dialog} tabIndex={-1} aria-labelledby={venture?"venture-card-title":"ce-title"}>
+  return <div className={"ce-overlay"+(promotion?" ce-promotion":"")+(venture?" ce-venture":"")+(market?" ce-market":"")}
+    role="dialog" aria-modal="true" data-direction={direction} ref={dialog} tabIndex={-1} aria-labelledby={venture?"venture-card-title":"ce-title"}>
+    {market&&direction!=="flat"&&<><MarketSweep/><MarketArrow/></>}
     <section className="ce-dialog" key={salary?"salary":type} style={banner(playerId)}>
       {body}
       <button className="ce-continue" type="button" onClick={advance} disabled={!enabled} autoFocus={enabled}>
-        {enabled?<><kbd>Space</kbd> {promotion&&!salary?"View salary":"Continue"}</>:
-          p.acknowledgmentPending?"Continuing…":"Waiting for Player "+playerId+"…"}
+        {enabled&&<kbd>Space</kbd>} <span>{enabled?(promotion&&!salary?"View salary":"Continue"):
+          p.acknowledgmentPending?"Continuing…":"Waiting for Player "+playerId+"…"}</span>
       </button>
     </section>
   </div>;

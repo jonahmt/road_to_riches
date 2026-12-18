@@ -22,61 +22,78 @@ function load(code: string): Promise<typeof import("../src/trodain/Growth.tsx")>
   return import("data:text/javascript;base64," + Buffer.from(code + "\n//# sourceURL=growth.mjs").toString("base64"));
 }
 const source = bundle.output[0].code;
-const { Growth, purchaseStops } = await load(source);
+const { Growth, purchaseTour } = await load(source);
 
 const first: PresentationState = {
   type: "shop_purchase", requestId: "first", playerId: 0,
   requiresAcknowledgment: true, acknowledgmentPending: false,
-  data: { buyer_id: 0, district_id: 4, square_id: 10, shops: [
-    { square_id: 10, old_price: 38, new_price: 38 },
+  data: { buyer_id: 0, district_id: 4, owned_count: 1, district_total: 4, stop_ms: 850, square_id: 10, shops: [
+    { square_id: 10, old_price: 38, new_price: 38, old_max_capital: 105, new_max_capital: 105 },
   ] },
 };
 const expansion: PresentationState = {
   ...first, requestId: "expansion",
-  data: { buyer_id: 2, district_id: 0, square_id: 16, shops: [
-    { square_id: 16, old_price: 40, new_price: 200 },
-    { square_id: 1, old_price: 61, new_price: 123 },
-    { square_id: 17, old_price: 172, new_price: 345 },
+  data: { buyer_id: 0, district_id: 0, owned_count: 4, district_total: 4, intro_ms: 1650, stop_ms: 2550, square_id: 16, shops: [
+    { square_id: 1, old_price: 61, new_price: 123, old_max_capital: 570, new_max_capital: 1710 },
+    { square_id: 2, old_price: 0, new_price: 0, old_max_capital: 1410, new_max_capital: 4230 },
+    { square_id: 17, old_price: 172, new_price: 345, old_max_capital: 1080, new_max_capital: 3240 },
+    { square_id: 16, old_price: 40, new_price: 200, old_max_capital: 100, new_max_capital: 1800 },
   ] },
 };
+const aiExpansion = { ...expansion, playerId: 2, data: { ...expansion.data, buyer_id: 2 } };
 function render(presentation: PresentationState, index = 0, playerId = 0) {
   return renderToStaticMarkup(createElement(Growth, { presentation, index, playerId, onAdvance() {} }));
 }
 
-test("purchase stops preserve the server order and reject incomplete or unrelated events", () => {
-  assert.deepEqual(purchaseStops(expansion), expansion.data.shops);
+test("district banner then prior holdings, ending at the purchase with no extra stop", () => {
+  const intro = purchaseTour(expansion, 0);
+  assert.ok(intro.active && intro.intro && !intro.stop && !intro.last);
+  assert.equal(intro.step, -1);
+  assert.deepEqual(intro.stops, expansion.data.shops);
+  assert.deepEqual([1,2,3,4].map(i => purchaseTour(expansion, i).stop?.square_id), [1,2,17,16]);
+  assert.equal(purchaseTour(expansion, 1).step, 0);
+  assert.ok(purchaseTour(expansion, 4).last);
+  assert.equal(render(expansion, 5), "");
+  const legacy = { ...expansion, data: { ...expansion.data, shops: [intro.stops[3], ...intro.stops.slice(0, 3)] } };
+  assert.deepEqual(purchaseTour(legacy, 0).stops, intro.stops);
   for (const other of [null, undefined, { ...first, type: "rent_payment" }, { ...first, data: {} },
     { ...first, data: { shops: [null, {}, { square_id: 1, old_price: 0, new_price: NaN }] } }]) {
-    assert.deepEqual(purchaseStops(other), []);
+    assert.equal(purchaseTour(other, 0).active, false);
   }
-  assert.equal(render(expansion, 3), "");
 });
 
-test("single purchase states the buyer, shop, district and rent without an extra confirmation", () => {
+test("a single shop has no extra step or confirmation", () => {
+  const single = purchaseTour(first, 0);
+  assert.ok(single.active && !single.intro && single.last && single.stop?.square_id === 10);
   const html = render(first);
-  assert.match(html, /court-growth.*District E · Shop #10 · 1 of 1.*Rent <strong>38<\/strong>.*You bought Shop #10/);
-  assert.doesNotMatch(html, /<button|→/);
-  assert.match(render({ ...first, data: { ...first.data, buyer_id: 2 } }), /Player 2 bought Shop #10/);
+  assert.match(html, /You bought your.*first.*shop in District E/);
+  assert.doesNotMatch(html, /<button|#10/);
 });
 
-test("each rent increase shows one shop and one action for the human viewer of an AI purchase", () => {
-  const firstStop = render(expansion);
-  assert.match(firstStop, /District A · Shop #16 · 1 of 3.*40<\/span> → <strong>200/);
-  assert.match(firstStop, /Player 2 bought Shop #16, raising rents here/);
-  assert.match(firstStop, /aria-keyshortcuts="Space Enter" aria-label="Next shop"/);
-  assert.doesNotMatch(firstStop, /disabled/);
-  assert.match(render(expansion, 1), /Shop #1 · 2 of 3.*61<\/span> → <strong>123.*Next shop/);
-  assert.match(render(expansion, 2), /Shop #17 · 3 of 3.*172<\/span> → <strong>345.*Continue/);
-  assert.match(render(expansion, 0, 2), /<button[^>]+disabled/);
+test("the centered ordinal banner contains no shop IDs or stat overlays", () => {
+  const human = render(expansion);
+  assert.match(human, /data-stage="intro".*You bought your.*growth-count.*fourth.*District A/);
+  assert.match(human, /aria-keyshortcuts="Space Enter" aria-label="Continue"/);
+  assert.doesNotMatch(human, /#16|Rent|Max capital/);
   assert.match(render({ ...expansion, acknowledgmentPending: true }), /<button[^>]+disabled/);
+  const ai = render(aiExpansion);
+  assert.match(ai, /Player 2 bought their.*fourth.*District A/);
+  assert.doesNotMatch(ai, /<button|Space|Continue/);
 });
 
-test("only a single purchase auto-advances at 850ms, and cleanup cancels the timer", async t => {
-  // Capture the effect that server rendering normally omits and exercise it with a fake clock.
+test("human confirmations follow the glow, while AI tours end without a human ACK", async t => {
+  // Run the component effects and state transitions against a fake clock without a DOM.
   const hooks = "data:text/javascript," + encodeURIComponent(`
     export const useEffectEvent = fn => fn;
     export let effect;
     export const useEffect = fn => { effect = fn; };
+    let cursor = 0;
+    const values = [];
+    export function reset() { cursor = 0; }
+    export function useState(value) {
+      const id = cursor++;
+      return [values[id] ?? value, v => values[id] = v];
+    }
   `);
   const mounted = await load(source.replace(import.meta.resolve("react"), hooks));
   const effects = await import(hooks);
@@ -84,8 +101,13 @@ test("only a single purchase auto-advances at 850ms, and cleanup cancels the tim
   Object.defineProperty(globalThis, "window", { configurable: true, value: globalThis });
   t.after(() => { Reflect.deleteProperty(globalThis, "window"); });
   let calls = 0;
-  function start(presentation: PresentationState, playerId = 0) {
-    mounted.Growth({ presentation, playerId, index: 0, onAdvance: () => calls++ });
+  function draw(presentation: PresentationState, index = 0) {
+    effects.reset();
+    const view = mounted.Growth({ presentation, playerId: 0, index, onAdvance: () => calls++ });
+    return renderToStaticMarkup(view);
+  }
+  function start(presentation: PresentationState, index = 0) {
+    draw(presentation, index);
     return effects.effect();
   }
   start(first);
@@ -97,7 +119,48 @@ test("only a single purchase auto-advances at 850ms, and cleanup cancels the tim
   cleanup();
   start(expansion);
   start({ ...first, acknowledgmentPending: true });
-  start(first, 1);
   t.mock.timers.tick(10_000);
   assert.equal(calls, 1);
+
+  start(expansion, 1);
+  t.mock.timers.tick(499);
+  assert.doesNotMatch(draw(expansion, 1), /Rent|<button/);
+  t.mock.timers.tick(1);
+  const stats = draw(expansion, 1);
+  assert.match(stats, /Rent rises by <b>62G.*to <strong>123G/);
+  assert.match(stats, /Max capital rises by <b>1,140G.*to <strong>1,710G/);
+  assert.doesNotMatch(stats, /Shop #|<button/);
+  t.mock.timers.tick(849);
+  assert.doesNotMatch(draw(expansion, 1), /<button/);
+  t.mock.timers.tick(1);
+  assert.match(draw(expansion, 1), /aria-label="Continue"/);
+  start(expansion, 2);
+  assert.doesNotMatch(draw(expansion, 2), /<button/);
+  t.mock.timers.tick(500);
+  assert.match(draw(expansion, 2), /Rent stays at <strong>0G.*Max capital rises by/);
+  t.mock.timers.tick(5000);
+  assert.equal(calls, 1);
+
+  const capped = { ...expansion, requestId: "capped", data: { ...expansion.data,
+    shops: purchaseTour(expansion, 0).stops.map(shop => ({ ...shop, old_max_capital: 0 })) } };
+  start(capped, 1);
+  t.mock.timers.tick(500);
+  assert.match(draw(capped, 1), /Max capital is now <strong>1,710G<\/strong>\./);
+  assert.doesNotMatch(draw(capped, 1), /Max capital rises by/);
+
+  for (let index = 0; index < 4; index++) {
+    start(aiExpansion, index);
+    t.mock.timers.tick(index === 0 ? 1649 : 2549);
+    assert.doesNotMatch(draw(aiExpansion, index), /<button/);
+    assert.equal(calls, index + 1);
+    t.mock.timers.tick(1);
+    assert.equal(calls, index + 2);
+  }
+  start(aiExpansion, 4);
+  start({ ...first, playerId: 2, data: { ...first.data, buyer_id: 2 } });
+  t.mock.timers.tick(10_000);
+  assert.equal(calls, 5);
+  start({ ...aiExpansion, requiresAcknowledgment: false }, 4);
+  t.mock.timers.tick(2550);
+  assert.equal(calls, 6, "the offline AI gallery advances on its own");
 });

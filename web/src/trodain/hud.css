@@ -575,3 +575,72 @@
 
 /* In the overhead price view the full route replaces the locator. */
 .th-hud[data-view=match][data-overview=true] :is(.th-map, .th-roster) { visibility: hidden; }
+
+/* Keep the buyer's ledger in place as the camera visits each shop. */
+.th-buyer {
+  position: absolute;
+  bottom: 12vh;
+  right: var(--margin);
+  width: clamp(166px, min(20vw, 37vh), 370px);
+  padding: .21em .66em .35em;
+  background: var(--panel);
+  border: 2px solid #152238;
+  border-radius: 4px 14px 5px 9px;
+  box-shadow: inset 0 0 0 2px var(--banner), inset 0 0 0 3px #ffe4a590,
+    0 2px #84572d, 0 4px #121d30, 0 6px 12px #08132680;
+  color: #ffefc2;
+  font: 700 clamp(13px, min(1.46vw, 2.58vh), 27px)/1.18 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.th-buyer header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.06em;
+  margin: -.12em -.55em .24em;
+  padding: .18em .5em .18em 3em;
+  background: var(--grain), linear-gradient(115deg,#ffecaa45,#1b22356b),var(--banner);
+  border-radius: 2px 10px 0 0;
+  border-bottom: 1.5px solid #ecce8e;
+  font: 700 1.08em/1.04 var(--title);
+  text-shadow: 0 1px 2px #142039, 1px 1px #142039;
+}
+.th-hud[data-view] .th-buyer .th-knight {
+  display: block;
+  position: absolute;
+  top: 43%;
+  left: .16em;
+  width: 2.47em;
+}
+.th-hud .th-buyer .th-value {
+  font-size: 1em;
+  margin: 0;
+  padding: .08em 0;
+  color: #fff5d5;
+}
+.th-buyer .th-value + .th-value { border-top: 1px solid #d2b37150; }
+.th-buyer .th-value span { color: #f6e4c6; font-size: .88em; }
+.th-buyer .th-value:nth-last-child(2) b { color: #fff5d5; }
+.th-hud[data-view] .th-buyer .th-delta { left: auto; right: calc(100% + .6em); }
+@media (max-aspect-ratio: 13/10), (width < 780px) {
+  .th-buyer {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: clamp(144px, 42vw, 205px);
+    font-size: clamp(12px, 3.25vw, 16px);
+  }
+  .th-hud[data-view] .th-buyer .th-delta { top: -2.3em; right: .1em; }
+}
+@media (height < 520px) {
+  .th-buyer { bottom: 12px; font-size: 12px; width: 144px; }
+}
+@media (max-aspect-ratio: 13/10), (width < 780px) {
+  .trodain:has(.th-buyer) :is(.court-notice, .court-details) {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + clamp(114px, 29vw, 145px));
+  }
+}
+@media (height < 360px) and (width < 780px) {
+  .trodain:has(.th-buyer) .court-shop {
+    max-height: calc(100dvh - 206px);
+    overflow-y: auto;
+  }
+}

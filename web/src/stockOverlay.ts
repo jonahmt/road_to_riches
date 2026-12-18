@@ -23,6 +23,9 @@ export function defaultStockQuantity(
   if (maximum <= 0) {
     return 0;
   }
+  if (mode === "buy") {
+    return maximum;
+  }
   if (mode === "liquidate" && price > 0 && cashDeficit > 0) {
     return clampStockQuantity(Math.ceil(cashDeficit / price), maximum);
   }

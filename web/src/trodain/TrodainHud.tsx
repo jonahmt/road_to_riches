@@ -2,7 +2,7 @@ import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, us
 
 import { DISTRICT_BORDER_COLORS, SUIT_COLORS } from "../boardColors";
 import { getPathKeyActions, getWasdResponseMap } from "../controls";
-import { formatGold, netWorth, readableType } from "../format";
+import { formatGold, netWorth, readableType, stockValue } from "../format";
 import { commissionStatusIndicators } from "../playerStatusPresentation";
 import type { GameState, InputRequest, SquareInfo } from "../protocol";
 import { Exchange } from "./Exchange";
@@ -11,11 +11,15 @@ import { STANDARD_SUITS } from "../suitCollectionPresentation";
 
 import { Locator, team, suitMarks } from "./Locator";
 
+import { Portrait as Knight } from "./Portrait";
 import "./hud.css";
+
+export { Knight };
 
 export interface TrodainHudProps {
   state: GameState;
   playerId: number | null;
+  buyerId?: number;
   request: InputRequest | null;
   onSubmit: (value: unknown) => void;
   busy?: boolean;
@@ -115,36 +119,6 @@ function ShieldBacking() {
   </svg>;
 }
 
-export function Knight({ index }: { index: number }) {
-  const crest = [
-    "M28 26C19 5 42-5 64 14L49 12 58 20 41 17 47 22Q36 18 36 26Z",
-    "M27 28Q14 2 43 1L38 7 55 5 50 11 62 11Q40 14 37 26Z",
-    "M29 27L11 8 26 12 31 1 39 12 54 7 39 29Z",
-    "M26 26Q23 4 63 5L53 11 62 14 50 17 54 22Q42 17 35 27Z",
-  ][index % 4];
-  return <svg className="th-knight" aria-hidden="true" viewBox="0 0 66 78" stroke="#111d30" fill="var(--banner)" strokeWidth="2.2" strokeLinejoin="round">
-    <path d="M2 25L32 15 64 25 59 56Q51 69 33 76 12 67 7 56Z" fill="#f6cd7e"/>
-    <path d="M6 28L33 19 60 28 55 55Q49 65 33 72 17 64 11 55Z"/>
-    <path d="M33 19v53Q49 65 55 55L59 29Z" fill="#0d213b" opacity=".24" stroke="none"/>
-    <path d="M15 60L22 52h24l5 8-17 9Z" fill="var(--banner)"/>
-    <path d={crest}/>
-    <path d="M32 24q-3-12 14-14" fill="none" stroke="#fff7d3" opacity=".6"/>
-    <path d="M11 48L13 33Q17 21 34 21 54 21 57 35L56 51 38 60 17 55Z" fill="#8195ac"/>
-    <path d="M14 35Q22 22 40 24L51 31 43 35Z" stroke="none" fill="#becbdd"/>
-    <path d="M18 31L27 26l16 1M34 22l1 13M41 33l-1-10" strokeWidth=".8" fill="none" />
-    <path d="M11 37Q33 42 57 37L56 51Q40 65 13 53Z" fill="#111b2e"/>
-    <path d="M11 34Q35 39 57 34M18 32L34 33" stroke="#f2f2d9" fill="none" strokeWidth="1.8" />
-    <path d="M34 35l7 1-1 5h-6Z" fill="#fabc41" strokeWidth="1"/>
-    <g className="th-eyes" stroke="none" fill="#ffefc2">
-      <ellipse cx="30" cy="47" rx="2.3" ry="4.7"/>
-      <ellipse cx="46" cy="47" rx="2.2" ry="4.7"/>
-    </g>
-    <circle cx="12" cy="43" r="4.4" fill="#f4bf54"/>
-    <circle cx="34" cy="63" r="2.3" fill="#f4bf54" strokeWidth="1"/>
-    <path d="M11 36l-4-4 1 10m10 13 6 4-1 2m23-31 2 3 2-1m2 0-2-4" strokeWidth=".9" fill="none"/>
-  </svg>;
-}
-
 function Paint() {
   return <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
     <defs>
@@ -164,7 +138,7 @@ function Paint() {
   </svg>;
 }
 
-function Balances({ cash, worth }: { cash: number; worth: number }) {
+function Balances({ cash, worth, buyer = false }: { cash: number; worth: number; buyer?: boolean }) {
   const current = useRef({ cash, worth });
   const last = useRef(cash);
   const [shown, display] = useState(current.current);
@@ -212,14 +186,21 @@ function Balances({ cash, worth }: { cash: number; worth: number }) {
       className={`th-delta ${change.amount > 0 ? "th-gain" : "th-loss"}`}>
       {change.amount > 0 ? "+" : "−"}{formatGold(Math.abs(change.amount))}
     </span>}
-    <div className="th-value"><span>Cash</span><b key={cash}>{formatGold(shown.cash)}</b></div>
-    <div className="th-value"><span>Worth</span><b key={worth}>{formatGold(shown.worth)}</b></div>
+    <div className="th-value"><span>{buyer ? "Ready cash" : "Cash"}</span><b key={cash}>{formatGold(shown.cash)}</b></div>
+    <div className="th-value"><span>{buyer ? "Net worth" : "Worth"}</span><b key={worth}>{formatGold(shown.worth)}</b></div>
   </>;
 }
 
 const PlayerRoster = memo(Roster);
 
-function Roster({ state, playerId, colors = team }: Pick<TrodainHudProps, "state" | "playerId" | "colors">) {
+function Roster({ state, playerId, buyerId, colors = team }: Pick<TrodainHudProps, "state" | "playerId" | "buyerId" | "colors">) {
+  const buyer = buyerId == null ? null : state.players.find(p => p.player_id === buyerId);
+  if (buyer) return <section className="th-buyer" aria-label="Buyer summary" key={buyer.player_id}
+    style={{ "--banner": colors[buyer.player_id % colors.length] } as CSSProperties}>
+    <header><Knight index={buyer.player_id}/><strong>{buyer.player_id === playerId ? "You" : "Player " + buyer.player_id}</strong></header>
+    <div className="th-value"><span>Stocks</span><b>{formatGold(stockValue(state, buyer))}</b></div>
+    <Balances buyer cash={buyer.ready_cash} worth={netWorth(state, buyer)}/>
+  </section>;
   return <section aria-label="Players" className="th-roster">
     {state.players.map((p, i) => {
       const active = i === state.current_player_index;
@@ -526,6 +507,8 @@ export function TrodainHud(props: TrodainHudProps) {
   const { request, state, turn, onStart, status, children, busy, casting = false } = props;
   useShortcuts(props);
   const trading = request && ["BUY_STOCK","SELL_STOCK","LIQUIDATION"].includes(request.type);
+  const buyerId = props.buyerId ?? (request?.type === "BUY_SHOP" || request?.type === "FORCED_BUYOUT"
+    ? request.player_id : undefined);
   const mapFits = !request || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);
   return <div className="th-hud" data-view={onStart ? "preview" : "match"} data-casting={casting} data-overview={props.overview}
     data-request={request?.type}>
@@ -539,7 +522,8 @@ export function TrodainHud(props: TrodainHudProps) {
           {turn != null && <><i/>Turn {turn}</>}</div>
       </div>
     </header>
-    <PlayerRoster key={onStart ? "preview" : "match"} state={state} playerId={props.playerId} colors={props.colors}/>
+    <PlayerRoster key={onStart ? "preview" : "match"} state={state} playerId={props.playerId}
+      buyerId={onStart ? undefined : buyerId} colors={props.colors}/>
     <Tools {...props}/>
     {!onStart && mapFits && <Locator {...props}/>}
     {status && <output className="th-status" key={status}>{status}</output>}

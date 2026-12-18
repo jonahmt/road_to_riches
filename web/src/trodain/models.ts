@@ -18,11 +18,13 @@ import club from "../../../artifacts/star_shops/landmarks/glb/club.glb?url";
 import diamond from "../../../artifacts/star_shops/landmarks/glb/diamond.glb?url";
 
 export const ownerColors = ["#377bdc","#de4044","#f9b625","#26aa67"];
+export const characters = ["dragon","king","princess","knight"] as const;
 const tint = ["#acc4e2","#e1a19c","#f2d782","#93cbb0"];
 const urls = {
   s1,s2,s3,s4,s5,s6,s7,bank,spade,heart,club,diamond,
   castle:"/trodain/castle.glb", courtyard:"/trodain/courtyard.glb",
-  arcade:"/trodain/arcade.glb", pawn:"/trodain/pawn.glb"
+  arcade:"/trodain/arcade.glb",
+  ...Object.fromEntries(characters.map(name=>[name,`/trodain/${name}.glb`]))
 };
 const sizes = [.82,.76,.694,.683,.682,.645,.715];
 export const rankOf = (rent:number) => 1+[50,100,300,1000,3000,5000].filter(n=>rent>=n).length;
@@ -138,6 +140,15 @@ function paintTile(canvas:HTMLCanvasElement,sq:SquareInfo,display:string|number)
 export const BOARD_HEIGHT = 12.8;
 export const BOARD_OFFSET_Z = 2.5;
 
+// The bank keeps its front steps clear for a row of up to four visitors.
+// Slot order is stable as the turn passes from one player to another.
+export function bankSlot(index:number,count:number) {
+  const size=Math.min(.67,2.36/count);
+  return {x:(index-(count-1)/2)*1.39*size,z:bankRow(size),size};
+}
+export const bankRow=(size:number)=>.35+.68*size;
+export const BANK_MAP_SIZE=.50;
+
 export function makeTile() {
   const group=new T.Group();
   const border=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
@@ -198,11 +209,11 @@ export function makeTile() {
 export type Tile=ReturnType<typeof makeTile>;
 
 // Only a changed shadow caster needs a shadow pass. Labels can change independently.
-export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,animate:boolean):boolean {
+export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,animate:boolean,displayRent?:number):boolean {
   const shop=sq.type==="SHOP",owner=sq.property_owner,rank=rankOf(rent);
   const name=shop?"s"+rank:(sq.suit??sq.type).toLowerCase();
   const display=!shop ? sq.suit??sq.type : closedShopTurns(sq.statuses)!==null ? "CLOSED" :
-    owner===null ? sq.shop_current_value??0 : adjustedRent(sq,rent);
+    owner===null ? sq.shop_current_value??0 : displayRent??adjustedRent(sq,rent);
   const edge=shop?DISTRICT_BORDER_COLORS[sq.property_district??0]:"#fff2d2";
   if(tile.edge!==edge){
     tile.edge=edge;
@@ -237,11 +248,11 @@ export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,ani
   if(!assets.has(name)){tile.piece=null;return moved||replaced;}
   const piece=instantiate(assets,name,owner===null?"#999b9e":ownerColors[owner]);
   if(shop)piece.scale.setScalar(sizes[rank-1]);
+  if(name==="bank")piece.scale.setScalar(.74);
   const b=new T.Box3().setFromObject(piece);
-  piece.position.set(-(b.min.x+b.max.x)/2,.109-b.min.y,(shop?-.556:-.385)-(b.min.z+b.max.z)/2);
+  piece.position.set(-(b.min.x+b.max.x)/2,.109-b.min.y,-(b.min.z+b.max.z)/2);
   const pivot=new T.Group();
-  pivot.position.z=shop?-.556:-.385;
-  piece.position.z-=pivot.position.z;
+  pivot.position.z=shop?-.556:name==="bank"?-.60:-.385;
   pivot.add(piece);
   tile.piece=pivot;
   tile.group.add(pivot);

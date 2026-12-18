@@ -815,7 +815,7 @@ class GameServer:
         assert session.player_input is not None
         assert self._loop is not None
 
-        # Only the dedicated courtyard launcher has a human viewer for AI purchases.
+        # Purchase tours are enabled only by the dedicated courtyard launcher.
         courtyard = (
             session is self._default_session
             and session.num_humans == 1
@@ -825,7 +825,7 @@ class GameServer:
             session.config,
             session.player_input,
             saved_state=session.saved_state,
-            shop_purchase_viewer=0 if courtyard else None,
+            shop_purchase_presentations=courtyard,
         )
         logger.info(
             "Game started: %s, %d players (%d human, %d AI)",

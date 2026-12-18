@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test, type TestContext } from "node:test";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { GameState, SquareInfo } from "../src/protocol.ts";
 
@@ -131,4 +131,23 @@ test("bank and four suits use byte-identical parchment and share one texture per
   }
   assert.notEqual(await sharedTexture(), await sharedTexture());
   assert.equal(signatures.size, 1, "divergent landmark images or samplers must not be shared");
+});
+
+test("bank stays centered inside the inset and leaves its front row free", t => {
+  fixture(t);
+  const glb=readFileSync(new URL("../../artifacts/star_shops/landmarks/glb/bank.glb",import.meta.url));
+  const data=JSON.parse(glb.toString("utf8",20,20+glb.readUInt32LE(12)));
+  const bank=new Group();
+  for(const p of data.meshes[0].primitives) {
+    const {min,max}=data.accessors[p.attributes.POSITION];
+    const box=new Mesh(new BoxGeometry(max[0]-min[0],max[1]-min[1],max[2]-min[2]));
+    box.position.set((min[0]+max[0])/2,(min[1]+max[1])/2,(min[2]+max[2])/2);
+    bank.add(box);
+  }
+  const tile=makeTile();
+  updateTile(tile,new Map([["bank",bank]]),board.squares[0],0,false);
+  const {min,max}=new Box3().setFromObject(tile.piece!);
+  assert.ok(Math.abs(max.x+min.x)<1e-5);
+  assert.ok(max.x<1.665 && min.z> -1.665 && max.z<.33);
+  assert.ok(Math.abs(min.y-.109)<1e-5);
 });

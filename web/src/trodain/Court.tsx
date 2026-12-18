@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CourtNotice } from "./CourtNotice";
-import { Growth, purchaseStops } from "./Growth";
+import { Growth, purchaseTour } from "./Growth";
 import { adjustedRent } from "./models";
 import { TrodainHud } from "./TrodainHud";
 import { TrodainDie } from "./TrodainDie";
-import { WINDUP_MS, ROUTE_MS, STEP_MS } from "./camera";
+import { ROUTE_MS, STEP_MS } from "./camera";
 import { CourtSound } from "./sound";
 import { createCourt, type Frame } from "./scene";
 import { ShopInfo } from "./ShopInfo";
@@ -51,21 +51,24 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   const [inspect,setInspect]=useState<number|null>(null);
   const [turn,setTurn]=useState(1);
   const [rolling,setRolling]=useState(false);
-  const [winding,setWinding]=useState(false);
+  const [armed,setArmed]=useState<GameClientState["pendingRequest"]>(null);
+  const released=useRef(false);
   const [landing,setLanding]=useState(false);
   const [aiCast,setAiCast]=useState(false);
   const [handoff,setHandoff]=useState(false);
   const actor=state?.players[state.current_player_index];
   const cpu=actor?.player_id!==client.playerId;
-  const casting=winding||aiCast||rolling;
   const active=client.presentations[0];
   const [visit,setVisit]=useState({id:"",index:0});
-  const stops=purchaseStops(active);
   const index=visit.id===active?.requestId?visit.index:0;
-  const stop=stops[index];
+  const tour=purchaseTour(active,index);
+  const target=!!active&&tour.active ? tour.stop?.square_id??Number(active.data.square_id) : null;
   const pending=client.pendingRequest;
   const purchased=client.responsePending&&(pending?.type==="BUY_SHOP"||pending?.type==="FORCED_BUYOUT");
   const request=session.liquidationStock ?? (requestVisible&&!purchased?pending:null);
+  const winding=!!armed&&request===armed&&!demo&&!cpu&&!active&&client.status==="connected"&&
+    client.gameOverWinner===undefined&&ready;
+  const casting=!active&&(winding||aiCast||rolling);
   const trading=request && ["BUY_STOCK","SELL_STOCK","LIQUIDATION"].includes(request.type);
   const cpuWindup=useRef(0);
   const busy=client.responsePending||!!active||client.status==="connecting"||casting||landing||handoff||!ready;
@@ -76,14 +79,21 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     audio.current.play("click");
     setInspect(null);
     if(v==="roll"&&request?.type==="PRE_ROLL"){
-      setWinding(true);
+      released.current=false;
+      setArmed(request);
       return;
     }
     onSubmit(v);
   }
+  function release(){
+    if(!winding||released.current||client.responsePending||handoff||rolling||landing)return;
+    released.current=true;
+    onSubmit("roll");
+  }
   const selection=active||trading||request?.type==="INVEST"?null:squareSelection;
   const winner=client.gameOverWinner;
-  const shot=winner!=null?"victory":stop?"growth":trading?"exchange":(winding||aiCast)?"dice":
+  const shot=winner!=null?"victory":tour.active?"growth":focusDistrictId!==null?"market":
+    trading?"exchange":(winding||aiCast)?"dice":
     selection?(selectedSquare&&selection.eligibleSquareIds.has(selectedSquare.id)?"cursor":"survey"):
     request?.type==="FORCED_BUYOUT"?"purchase":"follow";
   const paths=new Map<number,string>();
@@ -96,11 +106,15 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   }
   const frame:Frame={
     shot,winner,
+    growth:active&&tour.active?{
+      id:active.requestId, purchased:Number(active.data.square_id), stops:tour.stops,
+      step:tour.step, revealMs:tour.revealMs, pulseMs:tour.pulseMs,
+    }:undefined,
     state:state!,rent,demo,focusDistrict:focusDistrictId,
     selecting:!!selection, chosen:selection?.chosenSquareIds,
     paths,
     eligible:selection?.eligibleSquareIds??new Set(choices.flatMap(c=>c.squareId===undefined?[]:[c.squareId])),
-    selected:stop?.square_id ?? (selection?selectedSquare?.id??null:inspect),
+    selected:target ?? (selection?selectedSquare?.id??null:inspect),
     step:()=>audio.current.play("step"),
     pick(id,confirm){
       if(busy)return;
@@ -139,15 +153,11 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     setOverview(false);
     setInspect(null);
   },[demo,client.pendingRequest?.type,winner,active?.requestId,session.liquidationStock]);
-  // A single roll command includes the wind-up. Do not consume an input for
-  // the next turn if the prompt was withdrawn during the animation.
+  // A charge belongs to this exact prompt. A resync or change of turn
+  // must not allow the next Space press to answer a different question.
   useEffect(()=>{
-    if(!winding)return;
-    if(demo||request?.type!=="PRE_ROLL"){setWinding(false);return}
-    if(client.responsePending)return;
-    const id=window.setTimeout(()=>onSubmit("roll"),WINDUP_MS);
-    return ()=>clearTimeout(id);
-  },[winding,demo,request,client.responsePending,onSubmit]);
+    if(armed&&!winding)setArmed(null);
+  },[armed,winding]);
   useEffect(()=>{
     if(request?.type!=="CONFIRM_STOP"&&request?.type!=="CHOOSE_PATH"){
       setLanding(false);return;
@@ -159,7 +169,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   useEffect(()=>{
     if(!dice?.animationId){setRolling(false);return}
     clearTimeout(cpuWindup.current);setHandoff(false);setAiCast(false);
-    setWinding(false);setRolling(true);audio.current.play("dice");
+    setArmed(null);setRolling(true);audio.current.play("dice");
     const id=setTimeout(()=>setRolling(false),cpu?STEP_MS*4.25:ROUTE_MS);
     return ()=>clearTimeout(id);
   },[dice?.animationId]);
@@ -179,7 +189,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     setInspect(null);
     setAiCast(false);
     // The server decides CPU actions. This anticipatory pose is visual only.
-    const entering=!demo&&winner===undefined&&(cpu||request?.type==="PRE_ROLL");
+    const entering=!demo&&!active&&winner===undefined&&(cpu||request?.type==="PRE_ROLL");
     setHandoff(entering);
     if(!entering)return;
     const enter=cpuWindup.current=window.setTimeout(()=>{setHandoff(false);if(cpu)setAiCast(true)},cpu?220:420);
@@ -198,15 +208,16 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     <div className="court-stage" ref={host}/>
     <div className="court-wash"/>
     <CourtNotice client={client}/>
-    {ready && active && stop && <Growth key={active.requestId} presentation={active}
+    {ready && active && tour.active && <Growth key={active.requestId} presentation={active}
       index={index} playerId={client.playerId} onAdvance={()=>{
-        if(index+1===stops.length)session.onPurchaseComplete();
+        if(tour.last)session.onPurchaseComplete();
         else {
           audio.current.play("step");
           setVisit({id:active.requestId,index:index+1});
         }
       }}/>}
     {ready&&<TrodainHud state={state} casting={casting} request={casting||landing||handoff?null:request} playerId={demo?null:client.playerId}
+      buyerId={active?.type==="shop_purchase"?Number(active.data.buyer_id??active.playerId):purchased?pending?.player_id:undefined}
       rent={(s,sq)=>adjustedRent(sq,rent(s,sq))} capital={session.capital} onBack={session.backFromSale}
       onSubmit={submit} onStart={demo?()=>{
         audio.current.enable(sound);audio.current.play("enter");setOverview(false);setInspect(null);onStart()
@@ -222,7 +233,8 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
       sq&&inspect!==null&&<button className="court-details" onClick={()=>setInspect(null)}>
         <strong>{readableType(sq.suit??sq.type)} #{sq.id}</strong><span aria-hidden="true">×</span>
       </button>}
-    <TrodainDie winding={winding||aiCast} dice={dice} showSettled={showDice}/>
+    <TrodainDie winding={winding||(!active&&aiCast)} dice={dice} showSettled={!tour.active&&showDice} cpu={cpu}
+      onRelease={winding&&!client.responsePending?release:undefined}/>
     {!ready&&<div className="court-loader" role="status">
       <span>♜</span><strong>Castle Trodain</strong>
       {fail?<><p>Couldn’t load the courtyard. Check WebGL and reload.</p><button onClick={()=>location.reload()}>Retry</button></>:<i/>}

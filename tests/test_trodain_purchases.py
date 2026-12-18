@@ -4,6 +4,7 @@ from unittest.mock import Mock, create_autospec
 
 import pytest
 
+from road_to_riches.ai.basic.client import BasicAIClient
 from road_to_riches.engine.game_loop import GameConfig, GameLoop, PlayerInput
 from road_to_riches.events.game_events import (
     BuyShopEvent,
@@ -23,7 +24,7 @@ def _loop() -> GameLoop:
     return GameLoop(
         GameConfig(board_path=BOARD),
         create_autospec(PlayerInput, instance=True),
-        shop_purchase_viewer=0,
+        shop_purchase_presentations=True,
     )
 
 
@@ -41,8 +42,18 @@ def _purchase(loop: GameLoop) -> dict:
         and entry.event.presentation_type == "shop_purchase"
     ]
     assert len(barriers) == 1
-    assert barriers[0].player_id == 0
+    assert barriers[0].player_id == barriers[0].data["buyer_id"]
     return barriers[0].data
+
+
+def _stop(square_id, before, after, old_capital, new_capital):
+    return {
+        "square_id": square_id,
+        "old_price": before,
+        "new_price": after,
+        "old_max_capital": old_capital,
+        "new_max_capital": new_capital,
+    }
 
 
 def test_first_shop_shows_single_shop_rent_even_without_increase():
@@ -52,7 +63,11 @@ def test_first_shop_shows_single_shop_rent_even_without_increase():
         "buyer_id": 0,
         "square_id": 10,
         "district_id": 4,
-        "shops": [{"square_id": 10, "old_price": 38, "new_price": 38}],
+        "owned_count": 1,
+        "district_total": 4,
+        "intro_ms": 0,
+        "stop_ms": 850,
+        "shops": [_stop(10, 38, 38, 105, 105)],
     }
 
 
@@ -70,10 +85,16 @@ def test_ai_purchase_orders_other_shops_and_accounts_for_statuses():
         "buyer_id": 2,
         "square_id": 16,
         "district_id": 0,
+        "owned_count": 4,
+        "district_total": 4,
+        "intro_ms": 1650,
+        "stop_ms": 2550,
         "shops": [
-            {"square_id": 16, "old_price": 40, "new_price": 200},
-            {"square_id": 1, "old_price": 61, "new_price": 123},
-            {"square_id": 17, "old_price": 172, "new_price": 345},
+            _stop(1, 61, 123, 570, 1710),
+            # The closed shop gains investment capacity despite zero rent.
+            _stop(2, 0, 0, 1410, 4230),
+            _stop(17, 172, 345, 1080, 3240),
+            _stop(16, 40, 200, 100, 1800),
         ],
     }
 
@@ -88,12 +109,44 @@ def test_forced_buyout_preserves_investment_and_omits_sellers_other_shops():
         "buyer_id": 1,
         "square_id": 21,
         "district_id": 1,
+        "owned_count": 2,
+        "district_total": 4,
+        "intro_ms": 1650,
+        "stop_ms": 2550,
         "shops": [
-            {"square_id": 21, "old_price": 54, "new_price": 67},
-            {"square_id": 22, "old_price": 9, "new_price": 11},
+            _stop(22, 9, 11, 45, 90),
+            _stop(21, 54, 67, 0, 90),
         ],
     }
     assert loop.state.players[3].owned_properties == [18]
+
+
+def test_unchanged_shops_count_toward_district_ownership_without_a_stop():
+    loop = _loop()
+    _own(loop, 0, 1, 2)
+    closed = loop.state.board.squares[2]
+    closed.statuses.append(SquareStatus("closed"))
+    closed.shop_current_value = 1880
+    loop._execute_event(BuyShopEvent(player_id=0, square_id=16))
+    data = _purchase(loop)
+    assert data["owned_count"] == 3
+    assert [stop["square_id"] for stop in data["shops"]] == [1, 16]
+
+
+@pytest.mark.parametrize("owned", [(), (1,), (1, 2, 17)])
+def test_ai_buyers_wait_for_every_stop_before_acknowledging(monkeypatch, owned):
+    sleep = Mock()
+    monkeypatch.setattr("road_to_riches.ai.basic.client.time.sleep", sleep)
+    loop = _loop()
+    _own(loop, 2, *owned)
+    loop._execute_event(BuyShopEvent(player_id=2, square_id=16))
+    data = _purchase(loop)
+    ai = BasicAIClient(player_id=2)
+    assert ai.presentation_ack_message("purchase", 0, purchase=data) is None
+    sleep.assert_not_called()
+    ack = ai.presentation_ack_message("purchase", 2, purchase=data)
+    sleep.assert_called_once_with((1650 + 2550 * (len(owned) + 1)) / 1000 if owned else 0.85)
+    assert ack is not None and ack["request_id"] == "purchase"
 
 
 @pytest.mark.parametrize("accepted", [True, False])
@@ -108,7 +161,8 @@ def test_declined_or_unaffordable_purchase_does_not_pause(monkeypatch, accepted)
 
 
 @pytest.mark.parametrize("enabled", [True, False])
-def test_server_sends_post_purchase_state_then_one_human_owned_request(monkeypatch, enabled):
+@pytest.mark.parametrize("buyer", [0, 3])
+def test_server_only_accepts_the_buyers_ack(monkeypatch, enabled, buyer):
     monkeypatch.setenv(FLAG, "1" if enabled else "0")
     server = GameServer(GameConfig(board_path=BOARD), num_humans=1, num_ai=3)
     server._loop = Mock()
@@ -124,14 +178,19 @@ def test_server_sends_post_purchase_state_then_one_human_owned_request(monkeypat
     def capture(msg):
         messages.append(msg)
         if msg["msg"] == "presentation_request":
-            assert msg["player_id"] == 0
-            connection.receive_presentation_ack(msg["request_id"], ai, 3)
+            assert msg["player_id"] == buyer
+            other = 3 - buyer
+            connection.receive_presentation_ack(
+                msg["request_id"], connection._player_ws[other], other
+            )
             assert not connection._presentation_ack_ready.is_set()
-            connection.receive_presentation_ack(msg["request_id"], human, 0)
+            connection.receive_presentation_ack(
+                msg["request_id"], connection._player_ws[buyer], buyer
+            )
             assert connection._presentation_ack_ready.is_set()
 
     def run_one_purchase(loop):
-        loop._execute_event(BuyShopEvent(player_id=3, square_id=10))
+        loop._execute_event(BuyShopEvent(player_id=buyer, square_id=10))
 
     monkeypatch.setattr(connection, "_broadcast", capture)
     monkeypatch.setattr(GameLoop, "run", run_one_purchase)
@@ -141,9 +200,9 @@ def test_server_sends_post_purchase_state_then_one_human_owned_request(monkeypat
     if enabled:
         state, request, resolution = messages[:3]
         assert state["msg"] == "state_sync"
-        assert state["state"]["board"]["squares"][10]["property_owner"] == 3
+        assert state["state"]["board"]["squares"][10]["property_owner"] == buyer
         assert request["type"] == "shop_purchase"
-        assert request["data"]["buyer_id"] == 3
+        assert request["data"]["buyer_id"] == buyer
         assert resolution["msg"] == "presentation_resolved"
         assert resolution["request_id"] == request["request_id"]
 

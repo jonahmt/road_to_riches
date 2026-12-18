@@ -92,6 +92,28 @@ test("preview, roll wind-up, and live menu expose the appropriate actions", () =
     { state: empty, overview: true })), ["Roll dice", "Return to play", "Manage shops"]);
 });
 
+test("buying and forced buyouts replace the roster with the buyer’s live balances", () => {
+  for (const prompt of [buy, buyout]) {
+    const html = render(prompt);
+    assert.match(html, /class="th-buyer" aria-label="Buyer summary"/);
+    assert.doesNotMatch(html, /class="th-roster"/);
+    assert.equal((html.match(/class="th-knight"/g) ?? []).length, 1);
+    assert.match(html, /<strong>You<\/strong>.*Stocks<\/span><b>11,532<\/b>.*Ready cash<\/span><b>120<\/b>.*Net worth<\/span><b>24,051<\/b>/);
+  }
+});
+
+test("a purchase flyover follows the buyer, including a nonlocal buyer and an empty portfolio", () => {
+  const remote = render(null, { buyerId: 2, busy: true });
+  assert.match(remote, /<strong>Player 2<\/strong>.*Stocks<\/span><b>6,990<\/b>.*Ready cash<\/span><b>496<\/b>.*Net worth<\/span><b>9,816<\/b>/);
+  assert.deepEqual(actions(remote), []);
+  const fresh = { ...state, players: state.players.map(p => ({ ...p, ready_cash: 270, owned_stock: {}, owned_properties: [] })) };
+  const empty = render(null, { state: fresh, buyerId: 0, busy: true });
+  assert.match(empty, /Stocks<\/span><b>0<\/b>.*Ready cash<\/span><b>270<\/b>.*Net worth<\/span><b>270<\/b>/);
+  assert.match(render(turn), /class="th-roster"/);
+  assert.match(render(null, { onStart: noop, buyerId: 0 }), /class="th-roster"/);
+  assert.match(render(null, { buyerId: -1 }), /class="th-roster"/);
+});
+
 test("move prompts expose all choices to assistive technology without pointer actions", () => {
   const html = render(fork);
   assert.deepEqual(buttons(html), []);
@@ -145,8 +167,11 @@ test("share purchase selects first affordable district and enforces cash and 99-
   assert.match(html, /Invest in which district/);
   assert.equal(buttons(html)[0].disabled, true);
   assert.match(html, /data-max="2" aria-pressed="true"/);
+  assert.deepEqual(exchangeMarket(state, stock).rows.map(row => row.initial), [0, 2, 0, 0, 0]);
   assert.doesNotMatch(html, /aria-label="Shares"/);
   assert.match(render(make("BUY_STOCK", { ...stock.data, cash: 4000 })), /data-max="99"/);
+  const funded = make("BUY_STOCK", { ...stock.data, cash: 175 });
+  assert.deepEqual(exchangeMarket(state, funded).rows.map(row => row.initial), [5, 10, 0, 0, 0]);
   const unaffordable = render(make("BUY_STOCK", { ...stock.data, cash: 16 }));
   assert.deepEqual(actions(unaffordable), ["EscSkip"]);
   assert.match(unaffordable, /No affordable shares/);

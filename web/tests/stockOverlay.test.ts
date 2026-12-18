@@ -15,6 +15,12 @@ test("buy quantity respects cash and the per-opportunity cap", () => {
   assert.equal(maxBuyQuantity(30, 0), 0);
 });
 
+test("a purchase opens at the largest affordable quantity, including the 99-share cap", () => {
+  for (const [cash, price, shares] of [[1345, 4, 99], [30, 13, 2], [13, 13, 1], [12, 13, 0]]) {
+    assert.equal(defaultStockQuantity("buy", maxBuyQuantity(cash, price), price), shares);
+  }
+});
+
 test("liquidation defaults to the minimum shares needed to cover the deficit", () => {
   assert.equal(defaultStockQuantity("liquidate", 20, 10, 21), 3);
   assert.equal(defaultStockQuantity("liquidate", 2, 10, 50), 2);

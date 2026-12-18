@@ -55,11 +55,12 @@ def current_rent(board: BoardState, square: SquareInfo, *, num_owned: int | None
     return int(rent)
 
 
-def max_capital(board: BoardState, square: SquareInfo) -> int:
+def max_capital(board: BoardState, square: SquareInfo, *, num_owned: int | None = None) -> int:
     """Calculate max remaining investment capacity for a shop.
 
     Formula: LUT * base_value - current_value
     Result is clamped to >= 0.
+    Supply num_owned to compare ownership levels without mutating the board.
     """
     if square.property_owner is None:
         return 0
@@ -70,7 +71,8 @@ def max_capital(board: BoardState, square: SquareInfo) -> int:
 
     district_id = square.property_district
     num_total = count_district_shops(board, district_id)
-    num_owned = count_owned_in_district(board, district_id, square.property_owner)
+    if num_owned is None:
+        num_owned = count_owned_in_district(board, district_id, square.property_owner)
 
     lut = max_cap_multiplier(num_owned, num_total)
     cap = lut * square.shop_base_value - square.shop_current_value

@@ -8,14 +8,14 @@
   background:linear-gradient(#0d19244d,#0e193218 45%,transparent);
 }
 .ce-overlay.ce-promotion { padding-top:clamp(56px,12vh,150px); }
-.ce-dialog {
+.ce-dialog,.ce-quote {
   position:relative; width:min(35em,68vw); padding:1.15em 1.8em 1.25em;
   text-align:center; border:2px solid #172137; border-radius: 6px 17px 6px 15px;
   background: var(--grain), radial-gradient(ellipse at 52% 40%,#fff5d6,#f9e9c2 60%,#e5ba80);
   box-shadow: inset 0 0 0 3px #ffe1a0,inset 0 0 0 4px #805326,
     inset 0 0 0 7px #ffefcc,inset 0 0 0 8px #9d642f88,0 4px #7e4926,0 6px #172137,0 10px 20px #14203575;
-  animation:ce-arrive .21s ease-out;
 }
+.ce-dialog {animation:ce-arrive .21s ease-out;}
 .ce-dialog::before,.ce-dialog::after {
   content:""; position:absolute; top:1em; width:.51em; height:.51em;
   transform:rotate(45deg); background:var(--banner); border:1px solid #18243c;
@@ -63,14 +63,6 @@
 .ce-amount small,.ce-prices small { font-size:.63em; }
 .ce-payouts { margin-top:.5em; align-items:center; gap:.5em; flex-wrap:wrap; font-size:.9em; }
 .ce-payouts span b { color:#15533b; }
-.ce-prices { font:bold 2em/1.15 Georgia,serif; gap:.13em; }
-.ce-prices .ce-arrow { font-size:1.15em; margin-inline:.3em; }
-.ce-holdings { display:flex; gap:2px; margin-top:.6em; font-size:.92em; }
-.ce-holdings>div { flex:1; display:grid; grid-template-rows:2.8em 1.65em 1.65em; align-items:center; }
-.ce-holdings>div+div { background:#15253e; color:#fff5d5; box-shadow:inset 0 0 0 2px var(--banner); }
-.ce-holdings span { height:100%; display:flex; align-items:center; justify-content:center; gap:.25em; background:var(--banner,transparent); text-shadow:0 1px 2px #192136; }
-.ce-holdings>div:first-child span {background:transparent;}
-.ce-holdings strong {color:#ffdf8f;}
 .ce-venture { align-items:safe center; padding-block:2vh; background:#101f3959; }
 .ce-venture .ce-dialog { width:fit-content; padding:0; box-shadow:none; border:0; background:none; }
 .ce-venture .ce-dialog::before,.ce-venture .ce-dialog::after {display:none;}
@@ -81,7 +73,135 @@
   .ce-dialog h2 {font-size:1.4em}
   .ce-promotion h2 {font-size:1.9em}
   .ce-payment {gap:.3em}
-  .ce-dialog .ce-holdings {font-size:clamp(10px,2.8vw,14px)}
-  .trodain:has(.ce-overlay) .th-map {visibility:hidden;}
+  .trodain:has(.ce-overlay:not(.ce-market)) .th-map {visibility:hidden;}
 }
 @media(prefers-reduced-motion:reduce){.ce-dialog{animation:none}}
+
+/* A broad painted arrow moves over the lit court behind the price and four seats. */
+.ce-market {
+  z-index:auto;
+  --quote-height:clamp(92px,min(19vh,27vw),250px);
+  --market-color:#ffdd78;
+  --market-ink:#ffdd78;
+  padding-top:7vh;
+  background:transparent;
+}
+/* Leave the painted arrows below the HUD, but keep pointer input modal. */
+.ce-market::before {content:"";position:absolute;inset:0;z-index:21}
+.ce-market[data-direction=rise] {--market-color:#29d479;--market-ink:#6cf19e}
+.ce-market[data-direction=fall] {--market-color:#ff4839;--market-ink:#ff726e}
+.ce-market-trail {
+  position:absolute; inset:0 16%; overflow:hidden; z-index:2;
+  pointer-events:none; color:var(--market-color);
+}
+.ce-market[data-direction=fall] .ce-market-trail {transform:rotate(180deg)}
+.ce-market-trail svg {
+  display:block; width:100%; height:200%;
+  transform:translateY(-25%);
+}
+.ce-market-sweep {display:none}
+@media(prefers-reduced-motion:no-preference) {
+  .ce-market-sweep {
+    display:block; position:absolute; inset:0; width:100%; height:100%;
+    z-index:3; pointer-events:none;
+  }
+  .ce-market-sweep use {opacity:0; transform-box:fill-box; transform-origin:center}
+  .ce-share-note {animation:ce-note-fly 305ms ease-out}
+  .ce-glint {animation:ce-spark 174ms ease-out}
+  @keyframes ce-note-fly {
+    0% {opacity:0; transform:translateY(38px) rotate(14deg) scale(.55)}
+    26% {opacity:1}
+    58% {opacity:1; transform:translateY(-12px) rotate(-8deg) scale(1)}
+    100% {opacity:0; transform:translateY(-52px) rotate(12deg) scale(.78)}
+  }
+  @keyframes ce-spark {
+    from {opacity:0;transform:scale(.14) rotate(-12deg)}
+    35% {opacity:1;transform:scale(1)}
+    to {opacity:0;transform:scale(.4) rotate(16deg)}
+  }
+  /* The pan settles at 340 ms. No timers or extra confirmation stages. */
+  .ce-market:not([data-direction=flat]) .ce-dialog {animation:ce-quote-in 155ms 185ms ease-out backwards}
+  .ce-market:not([data-direction=flat]) .ce-holdings {animation:ce-quote-in 155ms 265ms ease-out backwards}
+  .ce-market-trail {animation:ce-arrow-in 170ms 170ms ease-out backwards}
+  @keyframes ce-quote-in {from {opacity:0;transform:translateY(.4em)}}
+  @keyframes ce-arrow-in {from {opacity:0}}
+  .ce-market-trail svg {animation:ce-market-scroll 2.3s linear -1.15s infinite}
+  @keyframes ce-market-scroll {
+    from {transform:translateY(0)}
+    to {transform:translateY(-50%)}
+  }
+}
+.ce-market .ce-dialog {
+  z-index:22; width:min(56vw,112vh); padding:0;
+  border:0; background:none; box-shadow:none;
+}
+.ce-market .ce-quote {
+  width:100%; height:var(--quote-height);
+  display:grid; grid-template-rows:39% 61%;
+  align-items:center; justify-items:center;
+  padding:.47em .55em .73em;
+}
+.ce-market .ce-dialog h2 {
+  margin:0; font-size:clamp(17px,min(2.68vw,4.2vh),52px);
+}
+.ce-prices {
+  gap:.25em;
+  font:900 calc(var(--quote-height) * .41)/1 Georgia,serif;
+  color:#ffda69;
+  text-shadow:0 .055em #7a4519,0 .102em #142036;
+}
+.ce-prices svg {width:1em; height:.75em}
+.ce-prices b,.ce-prices strong { -webkit-text-stroke:.09em #17253c; paint-order:stroke fill; }
+.ce-prices strong { color:var(--market-ink); }
+.ce-prices small {margin-left:.07em}
+.ce-holdings {
+  width:100%; margin-top:4vh;
+  height:clamp(85px,min(19vh,26vw),244px);
+  display:flex; gap:2px;
+  font:750 clamp(13px,min(2.37vw,3.94vh),55px)/1 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.ce-holdings>div {
+  flex:1; min-width:0; display:grid; grid-template-rows:36% 32% 32%; align-items:center;
+  border:2px solid var(--banner); border-radius:.18em;
+  color:#fff3cc;
+  background:var(--grain),linear-gradient(144deg,#223751fa,#101a31fa 80%);
+  box-shadow:0 0 0 2px #141c32,inset 0 0 0 1px #ffedad70,0 4px 6px #0c142b80;
+}
+.ce-holdings span {
+  display:grid; height:100%; place-items:center; position:relative;
+  background:var(--grain),linear-gradient(#fff8c841,#27143030),var(--banner);
+  border-bottom:1px solid #f6d89d;
+}
+.ce-holdings span .th-knight {
+  display:block; position:absolute; width:100%; height:114%; inset:auto 0 1%;
+  transform:none; filter:drop-shadow(0 1px 0 #16233a);
+}
+.ce-holdings strong {font-size:.9em}
+.ce-holdings strong[data-gain="1"] {color:#69ef94}
+.ce-holdings strong[data-gain="-1"] {color:#ff8380}
+.ce-holdings small {font-size:.7em;margin-left:.05em}
+.ce-market .ce-continue {
+  position:absolute; top:calc(var(--quote-height) - .82em); right:.9em;
+  transform:translateY(-100%); margin:0; padding:.18em .3em; min-height:0;
+  gap:.24em; border-radius:.36em; font-size:clamp(12px,1.8vh,22px);
+}
+.ce-market .ce-continue span {
+  position:absolute; width:1px; height:1px;
+  clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+}
+.ce-market .ce-continue:enabled::after {
+  content:""; border:.38em solid transparent; border-right:0; border-left:.5em solid #192845;
+}
+.ce-market .ce-continue:disabled::after {content:"…"; line-height:1}
+@media(max-aspect-ratio:13/10),(max-width:780px) {
+  .ce-market .ce-dialog {width:min(100%,40em)}
+  .ce-market-trail {inset-inline:7%}
+  .ce-market .ce-dialog h2 {font-size:clamp(17px,4.6vw,29px)}
+  .ce-market .ce-holdings {font-size:clamp(13px,4vw,24px)}
+  .ce-market .ce-continue {right:.74em; min-height:30px}
+}
+@media(max-width:430px) {
+  .ce-market .ce-prices {font-size:9vw}
+  .ce-market .ce-continue kbd {padding:.18em}
+}

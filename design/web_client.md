@@ -16,7 +16,7 @@ Fortune Street-like presentation later.
   panels, restrained borders, and compact controls.
 * The default board at `/` uses colored circular tokens. The
   [Castle Trodain courtyard](#playable-castle-trodain-courtyard) at `/trodain`
-  uses animated 3D knights.
+  uses four animated 3D characters.
 
 ## Stack
 
@@ -844,7 +844,7 @@ React reuses the game client and App widgets for decisions and events.
 Three.js draws the [castle, gardens and pieces](../artifacts/trodain/) from
 Blender meshes. The shader anchors paper grain to each model so the wash
 moves with it. Shops use owner colors and the 85% versions of Levels 6 and 7.
-The bank, arcade, knights and upright suits are 3D. Boon, Take a Break and
+The bank, arcade, characters and upright suits are 3D. Boon, Take a Break and
 Venture use flat painted icons. Each suit turns once every eight seconds
 unless reduced motion is enabled. The five palace flags and both fountains
 animate their mesh vertices under the same preference. The four-unit grid
@@ -853,12 +853,22 @@ along +Z. Each tile is a solid, beveled slab with a slightly raised rim.
 Shops and price strips share one horizontal face. A tile spans 3.986 units
 on a four-unit pitch. The rim is 0.33 units wide, with a 0.368-unit outer
 corner radius and a 0.038-unit inner radius. Its eight contour rings share
-one geometry per tile. Overview shifts the knights off the price strips.
+one geometry per tile. Overview shifts the characters off the price strips.
 The Arcade faces the front of the board. Price changes reuse the shop mesh
 and repaint the existing tile texture. The renderer follows the display
 refresh rate, interpolates shop offsets using elapsed time, limits updates
 to the moving ranges of the fountain and flag meshes, and reuses the
 shadow map between changes.
+
+The [four miniatures](../artifacts/trodain/characters.png) are a blue dragon,
+red king, yellow princess and green knight in seat order. The
+[portraits](../web/src/trodain/Portrait.tsx) match their silhouettes. The
+[Blender generator](../artifacts/trodain/characters.py) builds an
+[editable master](../artifacts/trodain/characters.blend) and four GLBs with
+2,400 to 3,616 triangles each. One material carries the painted colors and
+the other takes the player's color. The bank stays horizontally centered at
+74% scale, 0.6 units behind tile center. Up to four characters share a row
+in front of the steps without moving the building when turns change.
 
 #### Screens and review
 
@@ -881,14 +891,40 @@ WASD moves through menus and board choices. Space confirms and Escape
 backs out where allowed. Clicks remain available. Stock buying, selling
 and forced sales share a two-stage exchange. The first view groups a
 district map, prices, all four holdings, funds and shop details. W/S
-selects a district. Space opens the quantity and cash projection. A/D
-adjusts shares, W sets the maximum and S sets the minimum. Space submits.
+selects a district. Space opens the quantity and cash projection. Each
+purchase starts at the largest affordable quantity, up to 99 shares.
+A voluntary sale starts at one share. A forced sale starts at the number
+needed to cover the deficit, limited to the shares held in that district.
+A/D adjusts shares, W sets the maximum and S sets the minimum. Space submits.
 
+The [stock drop at 41:39](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=2499s)
+in the Castle Trodain footage pairs a blue arrow with red figures. The
+[rise at 44:09](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=2649s) pairs
+an orange arrow with green figures. In this courtyard, both the arrow
+and the figures use green for a rise and red for a fall.
+
+As the camera centers on the district, gold glints and illustrated share
+certificates sweep across the lit board. The prices appear above the four
+portraits, which show each player's shares and signed gain or loss from the
+server. The cards settle by 420 ms, within the existing AI presentation.
+The player can continue immediately. Reduced motion skips the sweep and
+displays the cards with a stationary arrow. An unchanged price has neither
+the sweep nor an arrow.
+Following the [stock move at 44:06–44:09](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=2646s),
+the camera fits all shops in the affected district below the market
+header. The HUD remains visible. When the presentation closes, the
+camera resumes tracking the player.
+
+The purchase prompt and each subsequent shop visit replace the four-player
+roster with the buyer’s portrait, stock value, ready cash and net worth in
+the lower right. The panel follows the buyer named in the presentation.
 For a first shop the purchase display advances automatically after 850 ms.
-For district growth the camera visits the purchased shop and each affected
-holding, showing the rent change and waiting for Space at each stop. This
-applies to both human and AI purchases. A 77° view keeps the price strip
-clear of the foreground buildings and moves the knights back.
+For district growth a centered banner announces the buyer’s second, third
+or fourth shop in the district. The camera visits the affected holdings
+before returning to the purchase. The two lines at the top show the rent
+and max capital changes. Press Space on the banner and after each glow.
+AI tours advance automatically after a 1.65-second banner and 2.55 seconds
+per shop.
 
 The shared transaction controls handle auctions, offers, counteroffers,
 trades and liquidation. They receive selections from the same 3D board.
@@ -898,13 +934,44 @@ closures and sales. Results stay on screen after the server closes.
 **Back to courtyard** returns to the preview.
 
 The development [screen gallery](http://127.0.0.1:5187/trodain-review.html)
-runs 44 examples through the same client components in a single embedded preview. Select an
+runs 46 examples through the same client components in a single embedded preview. Select an
 example or use the arrows. Alt+G returns focus to the selector. Submitting
 advances to another example without connecting to a match. The fixtures
 include choices found on other boards, including cannon destinations
 and vacant plots. The Arcade intro and three reel outcomes are previews.
 The current server gives no prize on the Arcade tile. The gallery stays
 out of the production build.
+
+#### Shop price reveals
+
+The [reference purchase sequence at 11:27–11:39](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=687s)
+informs the courtyard camera and timing. The view starts on the purchase
+with the previous rents visible. It visits the buyer’s existing shops
+first, returning to the new shop last. Each 500 ms move centers a tile
+at 58° from horizontal. The view rises to 77° if a tall shop immediately
+south would hide the price. At arrival, the new rent and building level
+appear together with an 850 ms gold flash and rising stars. Reduced motion
+uses a stationary highlight and direct cuts between shops.
+
+The tour changes only the rendering. The live state already contains the
+purchase. The tile labels use the server’s quoted amounts, including
+temporary modifiers. Earlier building levels come from the prior district
+ownership count. When the presentation ends the tiles render directly
+from the current board again.
+
+#### Courtyard die
+
+On a human turn, pressing Space on **Roll dice** lifts the die above the
+active character. It glows and spins faster until the player presses Space
+again to release it. Enter and the corresponding on-screen buttons work as well.
+Only the release sends the roll command. Holding a key cannot trigger the
+second press. A change of prompt or turn cancels the charge.
+
+The server determines the result. The client carries the hovering die's
+orientation into the throw, changes its spin at impact, and settles on the
+reported face after three diminishing bounces. The die then docks as a
+remaining-step counter. AI turns and event rolls proceed automatically.
+Reduced motion keeps the die still and preserves the two inputs.
 
 #### Camera reference and framing
 
@@ -930,9 +997,10 @@ shot for a forced buyout. An adjacent hop took about eight frames (5412–5420).
 The die docked about 34 frames after release and route indicators returned
 around frame 52. These are timing estimates from one turn.
 
-Live turns use 35° perspective and pull back on narrow screens. The opening
-showcase (48°), selection survey (75°) and **Board overview** (82°) use a
-custom 3° vertical field of view to fit the board around the controls.
+Live turns and the opening showcase use a 35° vertical field of view. The
+showcase looks down at 48° and fits the near edge of the board, the palace
+and the outer bends of the route around the controls. The selection survey
+(75°) and **Board overview** (82°) use a custom 3° vertical field of view.
 The 82° view keeps prices clear of tall shops. Drag to pan, use the wheel or
 zoom buttons to adjust the view, and use **Reset camera** to restore automatic
 framing. During travel, use WASD to move. The arrows show the allowed keys,

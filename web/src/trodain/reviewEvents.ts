@@ -1,4 +1,19 @@
 import type { PresentationState } from "../presentationQueue";
+import type { GameState } from "../protocol";
+
+export function arrangeReviewPurchase(state: GameState, presentation: PresentationState) {
+  if (presentation.type !== "shop_purchase") return;
+  state.current_player_index = presentation.playerId;
+  state.players[presentation.playerId].position = Number(presentation.data.square_id);
+  if (presentation.requestId === "shop_purchase-district") {
+    // Cap the three earlier investments at their three-shop limits. The
+    // purchased shop starts at base value so every stop shows room to invest.
+    for (const id of [4, 5, 7, 8]) {
+      const shop = state.board.squares[id];
+      shop.shop_current_value = shop.shop_base_value! * (id === 7 ? 1 : 4);
+    }
+  }
+}
 
 // Independent gallery snapshots, using the square IDs and holdings in showcase.json.
 function event(type: string, data: PresentationState["data"], variant?: string): PresentationState {
@@ -41,17 +56,31 @@ export const reviewEvents: PresentationState[] = [
   }),
   event("shop_purchase", {
     buyer_id: 0, square_id: 7, district_id: 3,
+    owned_count: 4, district_total: 4, intro_ms: 1650, stop_ms: 2550,
     shops: [
-      { square_id: 7, old_price: 339, new_price: 1698 },
-      { square_id: 4, old_price: 2280, new_price: 4560 },
-      { square_id: 5, old_price: 5320, new_price: 10640 },
-      { square_id: 8, old_price: 2061, new_price: 4123 },
+      { square_id: 4, old_price: 840, new_price: 1680, old_max_capital: 0, new_max_capital: 1680 },
+      { square_id: 5, old_price: 1960, new_price: 3920, old_max_capital: 0, new_max_capital: 3420 },
+      { square_id: 8, old_price: 1137, new_price: 2275, old_max_capital: 0, new_max_capital: 2040 },
+      { square_id: 7, old_price: 21, new_price: 105, old_max_capital: 70, new_max_capital: 1260 },
     ],
   }, "district"),
   event("shop_purchase", {
     buyer_id: 0, square_id: 13, district_id: 4,
-    shops: [{ square_id: 13, old_price: 25, new_price: 25 }],
+    owned_count: 1, district_total: 4, intro_ms: 0, stop_ms: 850,
+    shops: [{ square_id: 13, old_price: 25, new_price: 25, old_max_capital: 80, new_max_capital: 80 }],
   }, "single"),
+  {
+    ...event("shop_purchase", {
+      player_id: 3, buyer_id: 3, square_id: 14, district_id: 4,
+      owned_count: 2, district_total: 4, intro_ms: 1650, stop_ms: 2550,
+      shops: [
+        { square_id: 11, old_price: 52, new_price: 65, old_max_capital: 150, new_max_capital: 300 },
+        { square_id: 14, old_price: 82, new_price: 102, old_max_capital: 210, new_max_capital: 420 },
+      ],
+    }, "ai"),
+    playerId: 3,
+    requiresAcknowledgment: false,
+  },
   event("rent_payment", {
     payer_id: 0, owner_id: 3, square_id: 11, district_id: 4, rent_amount: 65,
     dividends: [], commissions: [],

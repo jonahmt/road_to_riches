@@ -1,0 +1,46 @@
+/* Project this layer from the shop's world position, with one tile as the unit. */
+.court-stage .shop-flash {
+  aspect-ratio: 1;
+  z-index: 1;
+  pointer-events: none;
+}
+.shop-flash::before, .shop-flash::after {
+  content: "";
+  position: absolute;
+  inset: -103% -7% -5% -103%;
+  background: radial-gradient(ellipse, #fffce8 6%, #fff597db 22%, #ffbd2655 44%, transparent 69%);
+  animation: shop-light var(--duration) ease-out both;
+}
+.shop-flash::after {
+  background: repeating-conic-gradient(from 5deg, #fffde4 0deg, transparent 6deg 23deg);
+  mask-image: radial-gradient(ellipse, #000 8%, transparent 71%);
+}
+.shop-flash b {
+  position: absolute;
+  width: var(--width);
+  aspect-ratio: 1;
+  left: 0; top: 0;
+  animation: shop-star calc(var(--duration) - var(--delay)) var(--delay) ease-out both;
+  filter: drop-shadow(0 0 2px #ffc122) drop-shadow(0 0 4px #ffec59);
+}
+.shop-flash b::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0%,63% 34%,100% 38%,72% 61%,82% 100%,50% 77%,18% 100%,28% 61%,0% 38%,37% 34%);
+  background: linear-gradient(#fffef0 25%,#ffdf64 65%,#ff9805);
+}
+@keyframes shop-light {
+  from { opacity: .95; transform: scale(.60); }
+  44% { opacity: .52; }
+  to { opacity: 0; transform: scale(1.24); }
+}
+@keyframes shop-star {
+  from { opacity: 0; left: 0; top: 0; transform: translate(-50%,-50%) scale(.45) rotate(-60deg); }
+  18% { opacity: 1; }
+  62% { opacity: .96; }
+  to { opacity: 0; left: var(--x); top: var(--y); transform: translate(-50%,-50%) scale(.69) rotate(78deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-flash { display: none; }
+}

@@ -22,7 +22,8 @@ const bundle = await build({
       if (id.endsWith("/src/App.tsx")) return code + `
         export { reviewPrompts } from "./trodain/reviewPrompts";
         export { Promotion } from "./trodain/CourtEvent";
-        export { reviewEvents } from "./trodain/reviewEvents";`;
+        export { remainingShopCapital };
+        export { arrangeReviewPurchase, reviewEvents } from "./trodain/reviewEvents";`;
       if (id.endsWith("/src/trodain/Court.tsx")) {
         return code.replace(/(\[ready,\s*setReady\]\s*=\s*useState\()false\)/, "$1true)");
       }
@@ -38,7 +39,7 @@ assert.ok("output" in bundle && bundle.output[0].type === "chunk");
 type Gallery = typeof import("../src/App.tsx") & typeof import("../src/trodain/reviewPrompts.ts") &
   typeof import("../src/trodain/CourtEvent.tsx") &
   typeof import("../src/trodain/reviewEvents.ts");
-const { default: App, currentShopRent, Promotion, LegacyPresentation, reviewPrompts, reviewEvents }: Gallery = await import(
+const { default: App, currentShopRent, remainingShopCapital, Promotion, LegacyPresentation, reviewPrompts, reviewEvents, arrangeReviewPurchase }: Gallery = await import(
   "data:text/javascript;base64," + Buffer.from(bundle.output[0].code + "\n//# sourceURL=review.mjs").toString("base64")
 );
 const showcase = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
@@ -105,8 +106,9 @@ for (const prompt of reviewPrompts) {
 const eventDetails: Record<string, string[]> = {
   venture_card_revealed: ["Lucky Roll"],
   promotion_completed: ["Level 4 to Level 5", "Promotion", "View salary"],
-  "shop_purchase-district": ["District D · Shop #7 · 1 of 4", "Next shop"],
-  "shop_purchase-single": ["District E · Shop #13 · 1 of 1", "You bought Shop #13"],
+  "shop_purchase-district": ["fourth", "District D", 'aria-label="Continue"'],
+  "shop_purchase-single": ["first", "District E"],
+  "shop_purchase-ai": ["second", "District E", "Player 3 bought their"],
   "rent_payment-shop": ["Square #11"],
   "rent_payment-payouts": ["Square #25", "Commissions", "Stock dividends"],
   "stock_price_changed-rise": ["District D stock price rises!"],
@@ -126,7 +128,10 @@ test("the gallery retains all event variants with distinct request IDs", () => {
 
 for (const presentation of reviewEvents) {
   test("App review • " + presentation.requestId, async () => {
-    const html = await review({ presentations: [presentation] });
+    const gameState = structuredClone(showcase);
+    gameState.current_player_index = 0;
+    arrangeReviewPurchase(gameState, presentation);
+    const html = await review({ gameState, presentations: [presentation] });
     if (presentation.type === "suit_collected") {
       assert.ok(!html.includes('class="suit-collection-effect'));
       assert.ok(!html.includes('role="dialog"'));
@@ -135,16 +140,26 @@ for (const presentation of reviewEvents) {
       assert.ok(html.includes('class="court-growth"'));
       assert.ok(!html.includes('role="dialog"'));
       const { buyer_id, square_id, district_id, shops } = presentation.data;
-      const before = structuredClone(showcase);
+      const before = structuredClone(gameState);
+      assert.equal(gameState.current_player_index, buyer_id);
+      assert.equal(gameState.players[Number(buyer_id)].position, square_id);
+      if (buyer_id !== 0) {
+        assert.equal(presentation.requiresAcknowledgment, false);
+        assert.ok(!html.includes('aria-label="Continue"'));
+      }
       // Player 1 has no other shops in D or E before these transactions.
       before.board.squares[Number(square_id)].property_owner = 1;
       assert.ok(Array.isArray(shops));
+      assert.equal(shops.at(-1).square_id, square_id);
       for (const stop of shops) {
-        const shop = showcase.board.squares[stop.square_id];
+        const shop = gameState.board.squares[stop.square_id];
         assert.equal(shop.property_owner, buyer_id);
         assert.equal(shop.property_district, district_id);
-        assert.equal(stop.new_price, currentShopRent(showcase, shop));
+        assert.equal(stop.new_price, currentShopRent(gameState, shop));
         assert.equal(stop.old_price, currentShopRent(before, before.board.squares[stop.square_id]));
+        assert.equal(stop.new_max_capital, remainingShopCapital(gameState, shop));
+        assert.equal(stop.old_max_capital, remainingShopCapital(before, before.board.squares[stop.square_id]));
+        if (shops.length > 1) assert.ok(stop.new_max_capital > stop.old_max_capital);
       }
     } else {
       assert.equal(html.match(/role="dialog"/g)?.length, 1);

@@ -142,13 +142,31 @@ test("both market directions preserve the district, share counts and signed impa
     const event = example("stock_price_changed-" + direction);
     const html = exercise(event);
     assert.ok(html.includes("District D stock price " + direction + "s!"));
+    assert.ok(html.includes(`data-direction="${direction}"`));
+    assert.match(html, /class="ce-market-sweep" aria-hidden="true".*class="ce-market-trail".*class="ce-quote".*class="ce-holdings"/);
+    assert.equal((html.match(/class="ce-share-note"/g) ?? []).length, 5);
+    assert.equal((html.match(/class="ce-glint"/g) ?? []).length, 12);
+    assert.equal((html.match(/class="th-knight"/g) ?? []).length, 4);
     assert.ok(html.includes(direction === "rise" ? "Profit" : "Loss"));
     assert.ok(html.includes(event.data.old_price + " to 124"));
     const holdings = event.data.holdings as { quantity: number; value_change: number }[];
     for (const { quantity, value_change } of holdings) {
-      assert.ok(html.includes(`<b>${quantity}</b><strong>${value_change > 0 ? "+" : ""}${value_change}</strong>`));
+      const change = (value_change > 0 ? "+" : "") + value_change;
+      assert.ok(html.includes(`<b>${quantity}</b><strong data-gain="${Math.sign(value_change)}">${change}<small>G</small></strong>`));
     }
   }
+});
+
+test("stock changes keep unaffected players neutral and an unchanged price has no arrow", () => {
+  const base = example("stock_price_changed-fall");
+  const event = {...base, data: {...base.data, old_price:9, new_price:7,
+    holdings:[{player_id:1, quantity:59, value_change:-118}]}};
+  const drop = exercise(event);
+  assert.match(drop, /Player 1, 59 shares, -118G/);
+  assert.equal((drop.match(/data-gain="0"/g) ?? []).length, 3);
+  const flat = exercise({...event, data:{...event.data, new_price:9, holdings:[]}});
+  assert.match(flat, /data-direction="flat".*District D stock price holds/);
+  assert.doesNotMatch(flat, /ce-market-sweep|ce-market-trail|stock price falls|stock price rises/);
 });
 
 test("the illustrated card retains the server name, number and description, with a generic fallback", () => {

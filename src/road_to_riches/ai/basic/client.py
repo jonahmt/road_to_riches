@@ -121,11 +121,21 @@ class BasicAIClient:
         request_id: str,
         owner_player_id: int,
         game_id: str | None = None,
+        *,
+        purchase: dict | None = None,
     ) -> dict | None:
         """Automatically acknowledge this AI's presentation after readable pacing."""
         if owner_player_id != self.player_id:
             return None
-        time.sleep(self.presentation_delay)
+        delay = self.presentation_delay
+        if purchase:
+            # The viewer steps through a single barrier, one stop at a time.
+            shops = purchase.get("shops")
+            stop_ms = purchase.get("stop_ms")
+            if isinstance(shops, list) and shops and isinstance(stop_ms, int) and stop_ms > 0:
+                intro_ms = purchase.get("intro_ms", 0)
+                delay = (intro_ms + len(shops) * stop_ms) / 1000
+        time.sleep(delay)
         return msg_presentation_ack(request_id, self.player_id, game_id=game_id)
 
 
@@ -572,6 +582,7 @@ async def run(
                     msg["request_id"],
                     msg["player_id"],
                     game_id=msg.get("game_id") or game_id,
+                    purchase=msg.get("data") if msg["type"] == "shop_purchase" else None,
                 )
                 if acknowledgment is not None:
                     await ws.send(encode(acknowledgment))

@@ -136,14 +136,23 @@ not open the barrier. AI payers release it using the configured presentation
 delay, while human payers explicitly continue it.
 
 The Trodain launcher enables `RTR_TRODAIN_SHOP_PRESENTATIONS=1` for the
-default single-human session. A shop purchase or forced buyout then creates
-one `shop_purchase` barrier for seat 0, even on an AI turn, before the
-stock price updates. The payload identifies the buyer separately. It lists
-the purchased shop at its standalone and new rent, then the buyer's other
-shops in that district whose rent increased, in square ID order. Both
-amounts use the same rent formula and status modifiers as the board.
-The client acknowledges once after the timed purchase display or the final
-tour stop. Other sessions retain their existing event order and pacing.
+default single-human session. A shop purchase or forced buyout creates one
+`shop_purchase` barrier owned by the buyer before stock price presentations.
+The server reports `owned_count` and `district_total` independently of the
+number of tour stops. It lists the buyer's existing shops in square ID order
+if rent or remaining investment capacity increased, then the purchased shop.
+Each stop provides `old_price`, `new_price`, `old_max_capital`
+and `new_max_capital`. The purchased shop uses standalone ownership as its
+baseline. Other shops use the previous district count. Calculations retain
+investments and apply rent modifiers, including closures.
+
+For a human buyer the client acknowledges a single stop after 850 ms. A tour
+waits for confirmation on the district banner and each stop, sending only one
+acknowledgment at the end. For an AI buyer the client automatically advances
+after `intro_ms` (1,650 ms) then every `stop_ms` (2,550 ms). A single shop
+has no intro and uses 850 ms. The buying AI acknowledges after
+`intro_ms + len(shops) * stop_ms`. The human viewer sends no acknowledgment.
+Other sessions retain their existing event order and pacing.
 
 The event pipeline snapshots current stock prices immediately around every
 event execution and records only authoritative before/after changes on that

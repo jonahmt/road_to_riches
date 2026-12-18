@@ -6,7 +6,7 @@ import type { GameClientState } from "../useGameClient";
 import type { GameState } from "../protocol";
 import { readableType } from "../format";
 import { reviewCash, reviewPrompts } from "./reviewPrompts";
-import { reviewEvents } from "./reviewEvents";
+import { arrangeReviewPurchase, reviewEvents } from "./reviewEvents";
 import showcase from "./showcase.json";
 
 const examples = new Map<string, Partial<GameClientState>>();
@@ -14,7 +14,7 @@ for (const pendingRequest of reviewPrompts) {
   examples.set(pendingRequest.type, {
     pendingRequest,
     dice: pendingRequest.type === "CHOOSE_PATH"
-      ? { value: 5, remaining: 3, purpose: "movement", animationId: 0 } : null,
+      ? { value: 5, remaining: 3, purpose: "movement", animationId: 3 } : null,
   });
 }
 for (const event of reviewEvents) examples.set(event.requestId, { presentations: [event] });
@@ -23,8 +23,14 @@ examples.set("victory", { gameOverWinner: 0 });
 examples.set("defeat", { gameOverWinner: 1 });
 examples.set("no_winner", { gameOverWinner: null });
 examples.set("waiting", { status: "connecting", gameState: null, playerId: null });
-examples.set("movement_die", { dice: { value: 5, remaining: 3, purpose: "movement", animationId: 2 } });
 examples.set("connection_error", { status: "disconnected", gameState: null, playerId: null, error: "Connection lost. Rejoin the match to continue." });
+examples.set("first_roll", {
+  pendingRequest: {
+    type: "PRE_ROLL", player_id: 0,
+    data: { cash: showcase.board.starting_cash, level: 1, has_stock: false, has_shops: false },
+  },
+});
+examples.set("movement_die", { dice: { value: 5, remaining: 5, purpose: "movement", animationId: 2 } });
 const ids = [...examples.keys()];
 
 function clientFor(id: string) {
@@ -33,7 +39,9 @@ function clientFor(id: string) {
   const player = gameState.players[0];
   const snapshot = examples.get(id)!;
   const square = snapshot.pendingRequest?.data.square_id ?? snapshot.presentations?.[0]?.data.square_id;
-  if (typeof square === "number") player.position = square;
+  if (snapshot.presentations?.[0]?.type === "shop_purchase") {
+    arrangeReviewPurchase(gameState, snapshot.presentations[0]);
+  } else if (typeof square === "number") player.position = square;
   if (snapshot.pendingRequest) player.ready_cash = reviewCash;
   if (id === "BUY_STOCK") player.position = 0;
   if (id === "INVEST") player.position = 22;
@@ -47,6 +55,32 @@ function clientFor(id: string) {
   if (event?.type === "suit_collected") player.suits[String(event.data.suit)] = 1;
   if (id === "LIQUIDATION") player.ready_cash = -175;
   if (id === "defeat") player.bankrupt = true;
+  if (id === "first_roll" || id === "movement_die") {
+    const {board, players, stock} = gameState;
+    const bank = board.squares.find(square => square.type === "BANK")!;
+    for (const p of players) {
+      p.position = bank.id;
+      p.from_square = null;
+      p.ready_cash = board.starting_cash;
+      p.level = 1;
+      p.suits = {};
+      p.owned_properties = [];
+      p.owned_stock = {};
+      p.statuses = [];
+      p.bankrupt = false;
+    }
+    for (const sq of board.squares) {
+      sq.statuses = [];
+      sq.property_owner = null;
+      sq.shop_current_value = sq.shop_base_value;
+    }
+    for (const share of stock.stocks) {
+      const shops = board.squares.filter(sq => sq.property_district === share.district_id);
+      share.value_component = Math.round(.04 * shops.reduce((sum, sq) => sum + sq.shop_base_value!, 0) / shops.length);
+      share.fluctuation_component = 0;
+      share.pending_fluctuation = 0;
+    }
+  }
   return { status: "connected" as const, playerId: 0, gameState, ...snapshot };
 }
 

@@ -1,13 +1,16 @@
 import * as T from "three";
-import { SHOTS, GAME_FOV, STEP_MS, blend, frameDelta, shopSlide, heightAt, type Shot } from "./camera";
+import { SHOTS, GAME_FOV, STEP_MS, OPENING_ANGLE, openingFrame, districtFrame, blend, frameDelta, shopSlide, heightAt, type Shot } from "./camera";
 import { addAmbience } from "./ambience";
+import { obscuresRent, transferredDistrict, visitPrices, visitProgress, type PurchaseVisit } from "./shopReveal";
+import "./shopReveal.css";
 import type { GameState, SquareInfo } from "../protocol";
 import {
-  BOARD_HEIGHT, BOARD_OFFSET_Z, type Assets, type Tile, loadModels, instantiate, makeTile, updateTile, clearPiece, ownerColors,
+  BOARD_HEIGHT, BOARD_OFFSET_Z, type Assets, type Tile, loadModels, instantiate, makeTile, updateTile, clearPiece, ownerColors, characters, bankSlot, bankRow, BANK_MAP_SIZE,
 } from "./models";
 
 export interface Frame {
   shot: Shot;
+  growth?: PurchaseVisit;
   winner: number | null | undefined;
   state: GameState;
   rent: (state:GameState,square:SquareInfo)=>number;
@@ -22,7 +25,7 @@ export interface Frame {
   step: ()=>void;
 }
 
-type Knight = {
+type Pawn = {
   group:T.Group; figure:T.Group; ring:T.Mesh<T.RingGeometry,T.MeshBasicMaterial>;
   size:number; crowded:boolean; from:T.Vector3; to:T.Vector3; began:number; square:number;
 };
@@ -56,13 +59,28 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   const fill=new T.DirectionalLight(0xc3d8ff,.5);
   fill.position.set(15,7,-18);scene.add(fill);
   host.append(canvas);
-  const tiles=new Map<number,Tile>(),pawns=new Map<number,Knight>();
+  const tiles=new Map<number,Tile>(),pawns=new Map<number,Pawn>();
   const occupied=new Set<number>();
   const accents=new Set<number>();
   let needsPaint=true, lastHover:number|null=null;
   let portraitRequest:{target:HTMLCanvasElement;id:number}|null=null;
   let lastShadow=0,wasMoving=false;
-  let growthStart=0;
+  let growthStart=0, revealed=-1, holdUntil=0, heldDistrict:number|null=null;
+  let angleForGrowth:number=SHOTS.growth.elevation;
+  const departure=new T.Vector3();
+  const flash=anchor("shop-flash");
+  flash.setAttribute("aria-hidden","true");
+  flash.hidden=true;
+  for(let i=0;i<16;i++) {
+    const star=document.createElement("b");
+    const theta=i*Math.PI/8;
+    const distance=65+23*Math.sin(i*4);
+    star.style.setProperty("--x",Math.cos(theta)*distance+"%");
+    star.style.setProperty("--y",Math.sin(theta)*distance*.72-32+"%");
+    star.style.setProperty("--delay",i*7%15/100+"s");
+    star.style.setProperty("--width",(5+i*5%9)+"%");
+    flash.append(star);
+  }
   const pointer=anchor("court-pointer");
   pointer.hidden=true;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -71,10 +89,13 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   const keys=new Map<number,HTMLElement>();
   let hover:number|null=null,overview=false,zoom=1,manual=false,focus=!initial.demo;
   let w=1,h=1,vertical=0,angle=0,fov=0;
+  let opening=openingFrame(w,h);
+  let district:ReturnType<typeof districtFrame>=null;
   const center=new T.Vector3(),pan=new T.Vector3(),goal=new T.Vector3();
   const controls=new AbortController();
   const resize=new ResizeObserver(()=>{
     w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);
+    opening=openingFrame(w,h);
     renderer.setSize(w,h,false);
   });
   resize.observe(host);
@@ -90,9 +111,9 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     const transform="translate("+Math.round((point.x+1)*w/2)+"px,"+Math.round((1-point.y)*h/2)+"px)";
     if(el.style.transform!==transform)el.style.transform=transform;
   }
-  function newKnight(id:number) {
+  function newPawn(id:number) {
     const group=new T.Group();
-    const figure=instantiate(assets!,"pawn",ownerColors[id]);
+    const figure=instantiate(assets!,characters[id],ownerColors[id]);
     const ring=new T.Mesh(new T.RingGeometry(.48,.61,32),new T.MeshBasicMaterial({color:0xffdf77}));
     ring.rotation.x=-Math.PI/2;ring.position.y=.012;
     group.add(figure,ring);
@@ -100,18 +121,52 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     return {group,figure,ring,size:1,crowded:false,from:new T.Vector3(),to:new T.Vector3(),began:0,square:-1};
   }
 
+  function paintShops(animate:boolean) {
+    if(!assets)return;
+    const {state,growth}=frame;
+    const prices=growth&&visitPrices(state,growth,revealed,frame.rent);
+    for(const sq of state.board.squares) {
+      let tile=tiles.get(sq.id);
+      if(!tile) {
+        tile=makeTile();
+        tiles.set(sq.id,tile);
+        scene.add(tile.group);
+      } else if(heldDistrict!==null&&sq.property_district===heldDistrict)continue;
+      const staged=prices?.get(sq.id);
+      const rent=staged?.rankRent??frame.rent(state,sq);
+      if(updateTile(tile,assets,sq,rent,animate&&!staged,staged?.price))renderer.shadowMap.needsUpdate=true;
+    }
+    angleForGrowth=SHOTS.growth.elevation;
+    const focus=growth&&frame.selected!==null&&tiles.get(frame.selected);
+    if(focus)for(const tile of tiles.values()) {
+      const pos=tile.group.position, target=focus.group.position;
+      if(obscuresRent(target,pos,tile.model))angleForGrowth=77;
+    }
+  }
+
   function update(next:Frame) {
     const prev=frame;
-    if(prev.shot!==next.shot||prev.selected!==next.selected) {
-      growthStart=next.shot==="growth"?performance.now():0;
-      if(prev.shot==="growth"&&prev.selected!==null) {
-        const old=tiles.get(prev.selected);
-        if(old?.piece&&!old.birth)old.piece.scale.y=1;
-      }
-    }
     frame=next;
     if(!assets) return;
     const {state}=frame;
+    if(!tiles.size||state!==prev.state||prev.focusDistrict!==next.focusDistrict) {
+      district=next.focusDistrict===null?null:districtFrame(state.board.squares.filter(sq=>
+        sq.type==="SHOP"&&sq.property_district===next.focusDistrict));
+    }
+    const visitChanged=next.growth?.id!==prev.growth?.id||next.growth?.step!==prev.growth?.step||!tiles.size;
+    if(visitChanged) {
+      flash.hidden=true;
+      heldDistrict=null;
+      growthStart=performance.now();
+      departure.copy(center);
+      if(next.growth){
+        manual=overview=false;zoom=1;drag=null;hover=null;
+        revealed=next.growth.step-(next.growth.revealMs>0?1:0);
+      }
+    }else if(!next.growth&&state!==prev.state&&!next.demo&&!prev.demo) {
+      const district=transferredDistrict(prev.state,state);
+      if(district!==null){heldDistrict=district;holdUntil=performance.now()+140}
+    }
     const active=state.players[state.current_player_index];
     if(next.selecting&&!prev.selecting){manual=false;zoom=1}
     if(next.shot==="dice"&&prev.shot!=="dice"&&!overview){manual=false;zoom=1}
@@ -137,20 +192,12 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       key.setAttribute("aria-hidden","true");
       keys.set(id,key);
     }
-    if(frame.state===prev.state && tiles.size) return;
-    for(const sq of state.board.squares) {
-      let tile=tiles.get(sq.id);
-      if(!tile) {
-        tile=makeTile();
-        tiles.set(sq.id,tile);
-        scene.add(tile.group);
-      }
-      if(updateTile(tile,assets,sq,frame.rent(state,sq),next.demo===prev.demo))renderer.shadowMap.needsUpdate=true;
-    }
+    if(visitChanged||frame.state!==prev.state)paintShops(next.demo===prev.demo);
+    if(frame.state===prev.state && pawns.size) return;
     occupied.clear();
     for(const player of state.players) {
       const id=player.player_id;
-      const pawn=pawns.get(id)??newKnight(id);
+      const pawn=pawns.get(id)??newPawn(id);
       pawns.set(id,pawn);
       if(pawn.group.visible===player.bankrupt)renderer.shadowMap.needsUpdate=true;
       pawn.group.visible=!player.bankrupt;
@@ -164,7 +211,11 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       const crowded=companions.length>1;
       const dest=square.group.position.clone();
       dest.y+=.17;
-      if(crowded){
+      const slot=square.model==="bank"&&!player.bankrupt?bankSlot(companions.indexOf(player),companions.length):null;
+      if(slot){
+        dest.x+=slot.x;
+        dest.z+=slot.z;
+      } else if(crowded){
         if(isActive) dest.z+=.96;
         else {
           dest.x+=index%2===0?-1.34:1.34;
@@ -183,7 +234,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
         if(hop) frame.step();
       }
       pawn.square=player.position;
-      pawn.size=crowded?.76:isActive?1.1:.87;
+      pawn.size=slot?.size??(crowded?.76:isActive?1.1:.87);
       pawn.crowded=crowded;
       pawn.ring.material.color.set(isActive?"#ffe187":ownerColors[id]);
       pawn.ring.visible=isActive||!crowded;
@@ -203,11 +254,12 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   let tap:{id:number;time:number}|null=null;
   let drag:{x:number;y:number;start:T.Vector3;id:number}|null=null;
   canvas.addEventListener("pointerdown",e=>{
-    if(e.button!==0)return;
+    if(e.button!==0||frame.growth)return;
     drag={x:e.clientX,y:e.clientY,start:center.clone(),id:e.pointerId};
     canvas.setPointerCapture(e.pointerId);
   },controls);
   canvas.addEventListener("pointermove",e=>{
+    if(frame.growth)return;
     if(drag) {
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(dx*dx+dy*dy<20)return;
@@ -229,7 +281,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   },controls);
   canvas.addEventListener("pointercancel",()=>{drag=null},controls);
   canvas.addEventListener("pointerleave",()=>{hover=null},controls);
-  function magnify(factor:number) {zoom=clamp(zoom*factor,.72,3.1)}
+  function magnify(factor:number) {if(!frame.growth)zoom=clamp(zoom*factor,.72,3.1)}
   canvas.addEventListener("wheel",e=>{
     e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-100,100)*.002));
   },{passive:false,signal:controls.signal});
@@ -243,6 +295,18 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     last=now;
     if(!reduced.matches)animateCourt?.(t);
     const cursor=frame.shot==="cursor"||frame.shot==="growth";
+    const visit=frame.growth;
+    const elapsed=now-growthStart;
+    const pulseTime=visit?elapsed-visit.revealMs:-1;
+    if(heldDistrict!==null&&now>=holdUntil){
+      heldDistrict=null;paintShops(true);
+    }
+    if(visit&&revealed<visit.step&&pulseTime>=0) {
+      revealed=visit.step;
+      paintShops(false);
+    }
+    const shining=visit&&pulseTime>=0&&pulseTime<visit.pulseMs&&!reduced.matches;
+    const intensity=shining?(1-pulseTime/visit.pulseMs)**2:0;
     const shiftBlend=reduced.matches?1:shopSlide(dt);
     if(hover!==lastHover)needsPaint=true;
     if(needsPaint)accents.clear();
@@ -260,10 +324,6 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
           const v=clamp((now-tile.birth)/460,0,1);
           tile.piece.scale.y=reduced.matches?1:1-Math.cos(v*5.4)*(1-v)**3;
           if(v===1)tile.birth=0;else moving=true;
-        }else if(growthStart&&frame.selected===id){
-          const v=clamp((now-growthStart-170)/420,0,1);
-          tile.piece.scale.y=reduced.matches?1:1+.08*Math.sin(Math.PI*v);
-          if(v===1)growthStart=0;else moving=true;
         }
       }
       if(needsPaint) {
@@ -276,9 +336,14 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
         tile.border.emissive.set(frame.chosen?.has(id)?0x2dff78:highlight?0xffb431:0);
         if(accent && frame.selected!==id)accents.add(id);
         else tile.border.emissiveIntensity=frame.selected===id?1:.26;
+        tile.surface.material.emissive.set(0);
+      }
+      if(visit&&frame.selected===id) {
+        tile.border.emissiveIntensity=.82+intensity*3;
+        tile.surface.material.emissive.setRGB(.57*intensity,.28*intensity,.015*intensity);
       }
       if(tile.piece) {
-        const small=!mapView&&!tile.spin&&occupied.has(id);
+        const small=!mapView&&!tile.spin&&tile.model!=="bank"&&occupied.has(id);
         const shift=small?-.21:0;
         tile.piece.position.x+= (shift-tile.piece.position.x)*shiftBlend;
       }
@@ -292,22 +357,27 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       pawn.group.position.lerpVectors(pawn.from,pawn.to,f*f*(3-2*f));
       pawn.group.position.y+=Math.sin(Math.PI*f)*1.48;
       const active=pawn===current&&follow&&!cursor;
-      const size=active?1.78:clearPrices?pawn.size*.72:pawn.size;
-      const magnitude=T.MathUtils.lerp(pawn.group.scale.x,size,reduced.matches?1:blend(.63,dt));
+      const atBank=tiles.get(pawn.square)?.model==="bank";
+      const size=atBank?(clearPrices?BANK_MAP_SIZE:pawn.size):active?1.78:clearPrices?pawn.size*.72:pawn.size;
+      // Never let a large arriving figure settle through the bank facade.
+      const magnitude=T.MathUtils.lerp(pawn.group.scale.x,size,reduced.matches||atBank?1:blend(.63,dt));
       pawn.group.scale.setScalar(magnitude);
-      if(active&&pawn.crowded)pawn.group.position.z+=.06;
-      if(clearPrices)pawn.group.position.z-=pawn.crowded ? .74 : .62;
+      if(atBank){
+        pawn.group.position.z+=bankRow(size)-bankRow(pawn.size);
+      }else{
+        if(active&&pawn.crowded)pawn.group.position.z+=.06;
+        if(clearPrices)pawn.group.position.z-=pawn.crowded ? .74 : .62;
+      }
       pawn.figure.rotation.z=Math.sin(f*Math.PI)*.19*Math.sign(pawn.from.x-pawn.to.x);
-      const winding=active&&frame.shot==="dice";
+      const winding=active&&!atBank&&frame.shot==="dice";
       pawn.figure.rotation.x=T.MathUtils.lerp(pawn.figure.rotation.x,winding?-.31:0,reduced.matches?1:blend(.72,dt));
       pawn.figure.rotation.y=reduced.matches?0:Math.sin(t*1.6+id)*.14;
-      pawn.ring.scale.setScalar((active?.84:1)*(1+(reduced.matches?0:.045*Math.sin(t*4))));
+      pawn.ring.scale.setScalar((atBank?.59:active?.84:1)*(1+(reduced.matches?0:.045*Math.sin(t*4))));
       if(f<1)moving=true;
     }
     const portrait=w/h<=1.3||w<780;
-    const targetAngle=(overview?82:focus?shot.elevation:48)*Math.PI/180;
-    // Reserve the UI footprint without rotating the route. The title tableau
-    // and price check use a long lens. Live play uses a 35 degree perspective.
+    const targetAngle=overview?82*Math.PI/180:focus?(visit?angleForGrowth:shot.elevation)*Math.PI/180:OPENING_ANGLE;
+    // Only map and selection surveys use the long lens.
     const top=portrait&&!follow?(frame.demo?Math.min(h*.29,166):frame.selecting?Math.min(h*.35,242):Math.min(h*.32,220)):0;
     const bottom=portrait&&!follow?(frame.demo?86:103):0;
     const left=portrait?0:frame.selecting?Math.min(408,w*.33):
@@ -315,26 +385,31 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     const right=portrait||!mapView?0:!frame.demo?(overview?0:clamp(w*.30,250,550)+w*.072):
       Math.min(360,Math.max(257,w*.232));
     const freeHeight=Math.max(1,h-top-bottom);
-    const targetFov=follow?GAME_FOV:3;
-    const span=follow?Math.max(heightAt(shot.distance,GAME_FOV),17.6*h/w):
-      Math.max((mapView?40:43)*h/freeHeight,(mapView?40:44)*h/(w-right-left));
+    const targetFov=mapView?3:GAME_FOV;
+    const span=district?district.span(w/h):follow?Math.max(heightAt(shot.distance,GAME_FOV),17.6*h/w):
+      mapView?Math.max(40*h/freeHeight,40*h/(w-right-left)):opening.span;
     const scale=span/zoom;
     if(manual)goal.copy(pan);
     else if(follow&&current){
-      const subject=frame.shot==="exchange"?point.set(0,BOARD_HEIGHT,BOARD_OFFSET_Z):
+      const subject=district?point.set(district.x,BOARD_HEIGHT,district.z+BOARD_OFFSET_Z):
+        frame.shot==="exchange"?point.set(0,BOARD_HEIGHT,BOARD_OFFSET_Z):
         cursor&&frame.selected!==null?tiles.get(frame.selected)!.group.position:current.group.position;
-      goal.set(subject.x,BOARD_HEIGHT+.15+shot.lift*Math.cos(targetAngle),
-        subject.z-shot.lift*Math.sin(targetAngle));
+      const lift=district?Math.max(shot.lift,scale*.087):shot.lift;
+      goal.set(subject.x,BOARD_HEIGHT+.15+lift*Math.cos(targetAngle),
+        subject.z-lift*Math.sin(targetAngle));
+    } else if(!mapView) {
+      goal.set(0,BOARD_HEIGHT+opening.y,BOARD_OFFSET_Z+opening.z);
     } else {
       const offset=(bottom-top)*scale/(2*h*Math.sin(targetAngle));
-      goal.set((right-left)*scale/(2*h),mapView?BOARD_HEIGHT:0,(mapView?BOARD_OFFSET_Z:-17.4)+offset);
+      goal.set((right-left)*scale/(2*h),BOARD_HEIGHT,BOARD_OFFSET_Z+offset);
     }
     const instant=!vertical||reduced.matches;
     // Preserve the reference tracking half-life. Short single-press casts
     // have a bounded transition so the lowered composition reaches the die.
     const casting=follow&&frame.shot==="dice";
     const mix=instant?1:blend(manual?.55:casting?.63:follow?shot.retention:.75,dt);
-    center.lerp(goal,mix);
+    if(visit?.revealMs&&!instant)center.lerpVectors(departure,goal,visitProgress(elapsed,visit.revealMs));
+    else center.lerp(goal,mix);
     vertical=T.MathUtils.lerp(vertical,scale,mix);
     angle=T.MathUtils.lerp(angle,targetAngle,mix);
     fov=T.MathUtils.lerp(fov,targetFov,mix);
@@ -355,11 +430,20 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
       const ratio=Math.min(.86,2.52/Math.hypot(dx,dz));
       place(el,origin.x+dx*ratio,pos.y+.88,origin.z+dz*ratio);
     }
-    const singled=cursor&&frame.selected!==null?tiles.get(frame.selected):null;
+    if(shining&&frame.selected!==null){
+      const pos=tiles.get(frame.selected)!.group.position;
+      if(flash.hidden){
+        flash.style.setProperty("--duration",visit.pulseMs+"ms");
+        flash.hidden=false;
+      }
+      flash.style.width=4*h/vertical+"px";
+      place(flash,pos.x,pos.y+.7,pos.z);
+    }else if(!flash.hidden)flash.hidden=true;
+    const singled=frame.shot==="cursor"&&frame.selected!==null?tiles.get(frame.selected):null;
     if(pointer.hidden===Boolean(singled))pointer.hidden=!singled;
     if(singled){
       const pos=singled.group.position;
-      place(pointer,pos.x,pos.y+2.9,pos.z-(frame.shot==="growth"?1.55:.85));
+      place(pointer,pos.x,pos.y+2.9,pos.z-.85);
     }
     // A portrait and the regular pass share one animation callback. WebGL's
     // framebuffer must be copied before the main camera overwrites it.

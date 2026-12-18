@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { Matrix4 } from "three";
 import {
   DICE_ROLL_DURATION_MS,
   EVENT_DICE_FADE_DURATION_MS,
@@ -7,10 +8,9 @@ import {
   displayedDiceValue,
   type DiceState,
 } from "../dicePresentation";
-import { frameMs, STEP_MS, WINDUP_MS } from "./camera";
+import { ROUTE_MS, STEP_MS } from "./camera";
+import { bindReleaseKey, hoverPose, throwPose, type DiePose } from "./dieMotion";
 import "./die.css";
-
-const DOCK_MS = frameMs(34);
 
 const FACES = [
   ["rotateY(0deg)", [4]],
@@ -25,38 +25,53 @@ interface DieProps {
   dice: DiceState | null;
   showSettled: boolean;
   winding?: boolean;
+  cpu?: boolean;
+  onRelease?: () => void;
 }
 
-export function TrodainDie({ dice, showSettled, winding }: DieProps) {
-  // Keep the previous roll mounted during windup so it cannot restart on cancellation.
+type Launch = RefObject<DiePose | null>;
+
+export function TrodainDie({ dice, showSettled, winding, cpu, onRelease }: DieProps) {
+  const launch = useRef<DiePose | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const release = useEffectEvent(() => onRelease?.());
+  const ready = winding && !!onRelease;
+  useLayoutEffect(() => {
+    if (!ready) return;
+    button.current?.focus({ preventScroll: true });
+    return bindReleaseKey(release);
+  }, [ready]);
+  // Keep the old counter mounted while charging. Cancelling cannot replay a roll.
   return <>
-    {winding && <Cube phase="windup" label="Rolling" />}
-    {dice && <Roll key={dice.animationId} dice={dice} showSettled={showSettled} winding={winding} />}
+    {winding && <Cube phase="windup" label="Die ready" launch={launch} />}
+    {winding && onRelease && <button ref={button} className="td-release" type="button"
+      aria-keyshortcuts="Space Enter" onClick={onRelease}>
+      <kbd>Space</kbd> Release
+    </button>}
+    {dice && <Roll key={dice.animationId} dice={dice} showSettled={showSettled}
+      winding={winding} launch={launch} cpu={cpu}/>}
   </>;
 }
 
-function Roll({ dice, showSettled, winding }: DieProps & { dice: DiceState }) {
+function Roll({ dice, showSettled, winding, launch, cpu }: DieProps & { dice: DiceState; launch: Launch }) {
   const event = dice.purpose === "event";
-  const [phase, setPhase] = useState<"rolling" | "leaving" | "done">(
-    dice.animationId ? "rolling" : "done",
-  );
+  const [duration] = useState(event ? DICE_ROLL_DURATION_MS : cpu ? STEP_MS * 4.25 : ROUTE_MS);
+  const [phase, setPhase] = useState<"rolling" | "leaving" | "done">(dice.animationId ? "rolling" : "done");
   useEffect(() => {
     if (!dice.animationId) return;
     if (!event) {
-      // The countdown can update once docked, even if an AI has already moved.
-      const timer = window.setTimeout(() => setPhase("done"), DOCK_MS);
+      const timer = window.setTimeout(() => setPhase("done"), duration);
       return () => window.clearTimeout(timer);
     }
-    // Leave the rolled face available to inspect in the development gallery.
     if (import.meta.env.DEV && window.location.pathname.endsWith("/trodain-review.html")) return;
-    const leave = DICE_ROLL_DURATION_MS + EVENT_DICE_HOLD_DURATION_MS;
+    const leave = duration + EVENT_DICE_HOLD_DURATION_MS;
     const leaveTimer = window.setTimeout(() => setPhase("leaving"), leave);
     const endTimer = window.setTimeout(() => setPhase("done"), leave + EVENT_DICE_FADE_DURATION_MS);
     return () => {
       window.clearTimeout(leaveTimer);
       window.clearTimeout(endTimer);
     };
-  }, [dice.animationId, event]);
+  }, [dice.animationId, event, duration]);
 
   if (winding) return null;
   if (phase === "done") {
@@ -66,21 +81,72 @@ function Roll({ dice, showSettled, winding }: DieProps & { dice: DiceState }) {
   }
   return <Cube
     phase={event ? `event td-${phase}` : "movement"}
-    value={dice.value}
+    value={dice.value} launch={launch} duration={duration} serial={dice.animationId}
     label={`Rolled ${dice.value}${event ? " for event" : ""}`}
   />;
 }
 
-function Cube({ phase, label, value }: { phase: string; label: string; value?: number }) {
+interface CubeProps {
+  phase: string;
+  label: string;
+  value?: number;
+  launch?: Launch;
+  duration?: number;
+  serial?: number;
+}
+
+function Cube({ phase, label, value, launch, duration = 0, serial = 0 }: CubeProps) {
   const numbered = value !== undefined && (value < 1 || value > 6);
+  const stage = useRef<HTMLDivElement>(null);
+  const cube = useRef<HTMLDivElement>(null);
+  const charging = phase === "windup";
+  const moving = phase === "movement";
+  const flight = moving ? duration * .59 : duration;
+  useLayoutEffect(() => {
+    if (!launch) return;
+    const root = stage.current!, die = cube.current!;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const release = launch.current ?? hoverPose(.7);
+    const matrix = new Matrix4();
+    let frame = 0;
+    const start = performance.now();
+    function reset() {
+      cancelAnimationFrame(frame);
+      root.style.removeProperty("transform");
+      die.style.removeProperty("transform");
+    }
+    function draw(now: number) {
+      if (motion.matches) return reset();
+      const elapsed = Math.max(0, now - start);
+      const pose = charging ? hoverPose(elapsed / 1000) : throwPose(release, elapsed / flight, value!, serial);
+      if (charging) launch!.current = pose;
+      const m = matrix.makeRotationFromQuaternion(pose.orientation).elements;
+      // A tilted cube touches down on an edge or corner. Account for that
+      // extra height instead of letting its lower half sink into the floor.
+      const edge = .5 * (Math.abs(m[1]) + Math.abs(m[5]) + Math.abs(m[9]) - 1);
+      root.style.transform = `translate(${pose.lateral}vmin,calc((var(--td-rise) - var(--td-floor)) * ${pose.lift} - ${edge * 100}%))`;
+      die.style.transform = "matrix3d(" + m.join(",") + ")";
+      if (charging || elapsed < flight) frame = requestAnimationFrame(draw);
+    }
+    function preferenceChanged() {
+      reset();
+      draw(performance.now());
+    }
+    motion.addEventListener("change", preferenceChanged);
+    draw(start);
+    return () => {
+      motion.removeEventListener("change", preferenceChanged);
+      reset();
+    };
+  }, [launch, charging, flight, serial, value]);
   return (
     <div
       className={`td-die td-${phase}`}
       style={{
         "--td-result": dieFinalTransform(value ?? 1),
-        "--td-roll": `${phase === "movement" ? frameMs(17) : DICE_ROLL_DURATION_MS}ms`,
-        "--td-windup": `${WINDUP_MS}ms`,
-        "--td-dock-time": `${DOCK_MS}ms`,
+        "--td-roll": `${flight}ms`,
+        "--td-dock-time": `${duration * .19}ms`,
+        "--td-dock-delay": `${duration * .81}ms`,
         "--td-step": `${STEP_MS}ms`,
         "--td-exit": `${EVENT_DICE_FADE_DURATION_MS}ms`,
       } as CSSProperties}
@@ -88,8 +154,8 @@ function Cube({ phase, label, value }: { phase: string; label: string; value?: n
       aria-live="polite"
       aria-label={label}
     >
-      <div className="td-die-stage" aria-hidden="true">
-        <div className="td-cube">
+      <div className="td-die-stage" ref={stage} aria-hidden="true">
+        <div className="td-cube" ref={cube}>
           {FACES.map(([orientation, pips], index) => (
             <div
               key={orientation}
