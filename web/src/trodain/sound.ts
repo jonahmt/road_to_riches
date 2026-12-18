@@ -1,3 +1,6 @@
+import { selectedWorld } from "../atlas/catalog.ts";
+import { theme } from "../atlas/scores.ts";
+
 const phrases = {
   enter: [293.66, 440, 587.33],
   buy: [659.25, 880],
@@ -156,12 +159,21 @@ export class CourtSound {
     };
     if (match.board || match.loading) return;
     match.loading = true;
-    const buffer = await loadTrack(ctx, "/trodain/pennants.flac", match.controller.signal);
+    const world = selectedWorld();
+    let score = world ? await theme(world[0]) : undefined;
+    const signal = match.controller.signal;
+    if (signal.aborted) return;
+    let buffer = score ? await loadTrack(ctx, "/atlas/music/" + score.file, signal) : undefined;
+    if (score && buffer && (buffer.numberOfChannels !== 2 || buffer.duration < score.loopEnd)) buffer = undefined;
+    if (!buffer && !signal.aborted) {
+      score = undefined;
+      buffer = await loadTrack(ctx, "/trodain/pennants.flac", signal);
+    }
     match.loading = false;
     if (this.match !== match || !buffer) return;
     // The stock file can finish decoding first. Save the opening until exit.
     const paused = !!match.exchange;
-    match.board = startLoop(ctx, output, buffer, 14.4, 115.2, paused ? 0 : MUSIC_LEVEL, paused);
+    match.board = startLoop(ctx, output, buffer, score?.loopStart ?? 14.4, score?.loopEnd ?? 115.2, paused ? 0 : MUSIC_LEVEL, paused);
   }
 
   async setExchangeOpen(open: boolean): Promise<void> {

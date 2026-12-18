@@ -1,3 +1,4 @@
+import { courtName } from "../atlas/catalog.ts";
 import { gameClock } from "./gameClock";
 import { memo, type CSSProperties, type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
@@ -518,7 +519,7 @@ export function TrodainHud(props: TrodainHudProps) {
       <Scroll/>
       <Keep/>
       <div>
-        <h1>Castle Trodain</h1>
+        <h1>{courtName}</h1>
         <div className="th-meta"><Icon name="goal"/><span>Target {formatGold(state.board.target_networth)}</span>
           {turn != null && <><i/>Turn {turn}</>}</div>
       </div>

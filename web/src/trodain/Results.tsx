@@ -1,3 +1,4 @@
+import { courtName } from "../atlas/catalog.ts";
 import { type CSSProperties, useEffect, useRef } from "react";
 
 import { formatGold, netWorth, stockValue } from "../format";
@@ -69,7 +70,7 @@ export function Results({ state, winner, onBack }: ResultsProps) {
     >
       <header className="tr-winner">
         <Crown />
-        <p>Castle Trodain</p>
+        <p>{courtName}</p>
         <h2 id="tr-result-title">{winner === null ? "Match complete" : winner === 0 ? "You win!" : `Player ${winner} wins!`}</h2>
       </header>
       <div className="tr-target">Target <b>{formatGold(state.board.target_networth)}</b></div>

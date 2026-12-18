@@ -670,6 +670,10 @@ compact board HUD scale. Labels, fields, controls, helper text, errors, and the
 success state remain legible at the supported 1280×720 viewport, with overflow
 contained inside the modal instead of enlarging unrelated game UI.
 
+## Royal Atlas
+
+The [Royal Atlas](atlas.md) at `/atlas` displays the 24 Blender settings and 48 miniatures, including at 58° on the courtyard tiles. The optional `/trodain?realm=<slug>` selects one environment and score for a regular match. The plain courtyard route remains the default. The client resolves special squares from the current game state. The gallery’s proposed pieces and demonstration layouts never change server rules.
+
 ## Shop model studies
 
 The [Orchard Market comparison](../artifacts/shop_studies/comparison.png)

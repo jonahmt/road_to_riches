@@ -1,3 +1,4 @@
+import { courtName } from "../atlas/catalog.ts";
 import { gameClock } from "./gameClock";
 import { useEffect, useRef, useState } from "react";
 import { CourtNotice } from "./CourtNotice";
@@ -279,7 +280,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     <TrodainDie winding={winding||(!active&&aiCast)} dice={dice} showSettled={showCounter} cpu={cpu}
       onRelease={winding&&!client.responsePending?release:undefined}/>
     {!ready&&<div className="court-loader" role="status">
-      <span>♜</span><strong>Castle Trodain</strong>
+      <span>♜</span><strong>{courtName}</strong>
       {fail?<><p>Couldn’t load the courtyard. Check WebGL and reload.</p><button onClick={()=>location.reload()}>Retry</button></>:<i/>}
     </div>}
   </>

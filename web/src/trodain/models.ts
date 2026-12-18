@@ -1,3 +1,4 @@
+import { isProperty, portalColor, specialLabel, squareModel, type Realm } from "../atlas/catalog.ts";
 import { gameClock } from "./gameClock";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -31,7 +32,12 @@ const sizes = [.82,.76,.694,.683,.682,.645,.715];
 export { rankOf };
 
 // Grain stays locked to the model when a token spins or the camera pans.
-function inkWash(material:T.MeshStandardMaterial) {
+export function inkWash(material:T.MeshStandardMaterial) {
+  // Blender's vertex-color emission exports as flat white. Restore the
+  // painted starlight before lighting, including after the wash.
+  const lit = material.name==="Starlight";
+  if(lit) material.emissive.set(0);
+  material.customProgramCacheKey=()=>lit?"starlight":"ink";
   material.roughness=.97;
   material.metalness=0;
   material.onBeforeCompile=(shader)=>{
@@ -51,16 +57,20 @@ function inkWash(material:T.MeshStandardMaterial) {
       vec2 uvp=paper.xy+paper.z*vec2(.63,.89);
       diffuseColor.rgb*=.82+.20*wash(uvp*2.1)+.11*wash(uvp*11.)+.055*wash(uvp*47.);
     `);
+    if(lit)shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance=diffuseColor.rgb*1.35;");
   };
 }
 
-export async function loadModels() {
+export async function loadModels(background?:Realm | false) {
   const loader=new GLTFLoader();
   const result=new Map<string,T.Group>();
   // The five landmark exports embed the same Parchment PNG and sampler.
   // Share one GPU texture within this court, so teardown still owns its maps.
   let parchment:T.Texture|undefined;
-  await Promise.all(Object.entries(urls).map(async ([name,url])=>{
+  const { castle,courtyard,...figures }=urls;
+  const registry=background===false ? figures : background ?
+    {...figures,realm:"/atlas/realms/"+background+".glb"} : {...figures,castle,courtyard};
+  await Promise.all(Object.entries(registry).map(async ([name,url])=>{
     const {scene}=await loader.loadAsync(url);
     const landmark=["bank","spade","heart","club","diamond"].includes(name);
     scene.traverse(o=>{
@@ -84,12 +94,31 @@ export async function loadModels() {
 
 export type Assets=Awaited<ReturnType<typeof loadModels>>;
 
-export function instantiate(assets:Assets,name:string,color?:string) {
+// New boards may arrive after the courtyard has already mounted. Resolve only
+// the missing models and let the caller decide whether the court is still live.
+export async function loadPiece(slug:string,signal?:AbortSignal) {
+  const response=await fetch("/atlas/pieces/"+slug+".glb",{signal});
+  if(!response.ok)throw new Error("Could not load "+slug);
+  const {scene}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),"");
+  scene.traverse(o=>{
+    if(o instanceof T.Mesh){
+      const glass=o.material.name==="Glass";
+      o.castShadow=!glass;
+      o.receiveShadow=!glass;
+      if(!glass)inkWash(o.material);
+    }
+  });
+  return scene;
+}
+
+export function instantiate(assets:Assets,name:string,color?:string,portal?:string) {
   const root=assets.get(name)!.clone();
-  if(color) root.traverse(o=>{
-    if(o instanceof T.Mesh && o.material.name==="Owner"){
+  if(color || portal) root.traverse(o=>{
+    if(!(o instanceof T.Mesh))return;
+    const hue=o.material.name==="Owner"?color:o.material.name==="Portal"?portal:undefined;
+    if(hue){
       o.material=o.material.clone();
-      o.material.color.set(color);
+      o.material.color.set(hue);
       inkWash(o.material);
       o.material.userData.perPiece=true;
     }
@@ -112,7 +141,7 @@ function paintTile(canvas:HTMLCanvasElement,sq:SquareInfo,display:string|number)
   const c=canvas.getContext('2d')!;
   c.fillStyle="#142036";
   c.fillRect(0,0,512,512);
-  if(shop){
+  if(isProperty(sq.type)){
     c.fillStyle=owner===null?"#c7c9cd":tint[owner];
     c.fillRect(0,0,512,359);
   } else {
@@ -197,7 +226,7 @@ export function makeTile() {
   group.add(base,surface);
   return {
     group,border,surface,piece:null as T.Group|null,birth:0,edge:"",spin:false,
-    model:"",owner:null as number|null,display:null as string|number|null,
+    model:"",portal:undefined as string|undefined,owner:null as number|null,display:null as string|number|null,
   };
 }
 export type Tile=ReturnType<typeof makeTile>;
@@ -205,10 +234,11 @@ export type Tile=ReturnType<typeof makeTile>;
 // Only a changed shadow caster needs a shadow pass. Labels can change independently.
 export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,animate:boolean,displayRent?:number):boolean {
   const shop=sq.type==="SHOP",owner=sq.property_owner,rank=rankOf(rent);
-  const name=shop?"s"+rank:(sq.suit??sq.type).toLowerCase();
-  const display=!shop ? sq.suit??sq.type : closedShopTurns(sq.statuses)!==null ? "CLOSED" :
+  const special=squareModel(sq),portal=portalColor(sq);
+  const name=shop?"s"+rank:special??(sq.suit??sq.type).toLowerCase();
+  const display=!shop ? specialLabel(sq) : closedShopTurns(sq.statuses)!==null ? "CLOSED" :
     owner===null ? sq.shop_current_value??0 : displayRent??adjustedRent(sq,rent);
-  const edge=shop?DISTRICT_BORDER_COLORS[sq.property_district??0]:"#fff2d2";
+  const edge=isProperty(sq.type)?DISTRICT_BORDER_COLORS[sq.property_district??0]:"#fff2d2";
   if(tile.edge!==edge){
     tile.edge=edge;
     tile.border.color.set(edge);
@@ -216,7 +246,7 @@ export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,ani
   const x=sq.position[0]-16,z=sq.position[1]-16+BOARD_OFFSET_Z;
   const moved=!tile.model || tile.group.position.x!==x || tile.group.position.z!==z;
   if(moved) tile.group.position.set(x,BOARD_HEIGHT,z);
-  if(tile.display!==display || tile.owner!==owner){
+  if(tile.display!==display || tile.owner!==owner || tile.model!==name){
     const material=tile.surface.material;
     let map=material.map instanceof T.CanvasTexture ? material.map : null;
     if(!map){
@@ -232,7 +262,8 @@ export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,ani
     map.needsUpdate=true;
     tile.display=display;
   }
-  if(tile.model===name && tile.owner===owner) return moved;
+  if(tile.model===name && tile.owner===owner && tile.portal===portal && (tile.piece || !assets.has(name))) return moved;
+  tile.portal=portal;
   const replaced=tile.piece!==null;
   tile.birth=animate&&replaced?gameClock.now():0;
   tile.owner=owner;
@@ -240,13 +271,13 @@ export function updateTile(tile:Tile,assets:Assets,sq:SquareInfo,rent:number,ani
   if(tile.piece) clearPiece(tile.piece);
   tile.spin=sq.type==="SUIT";
   if(!assets.has(name)){tile.piece=null;return moved||replaced;}
-  const piece=instantiate(assets,name,owner===null?"#999b9e":ownerColors[owner]);
+  const piece=instantiate(assets,name,owner===null?(shop?"#999b9e":undefined):ownerColors[owner],portal);
   if(shop)piece.scale.setScalar(sizes[rank-1]);
   if(name==="bank")piece.scale.setScalar(.74);
   const b=new T.Box3().setFromObject(piece);
   piece.position.set(-(b.min.x+b.max.x)/2,.109-b.min.y,-(b.min.z+b.max.z)/2);
   const pivot=new T.Group();
-  pivot.position.z=shop?-.556:name==="bank"?-.60:-.385;
+  pivot.position.z=shop?-.556:name==="bank"?-.60:special?-.49:-.385;
   pivot.add(piece);
   tile.piece=pivot;
   tile.group.add(pivot);

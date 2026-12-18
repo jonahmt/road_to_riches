@@ -1,0 +1,146 @@
+{
+  "river-town": {
+    "title": "A Letter by Ferry",
+    "file": "river-town.flac",
+    "loopStart": 15.000090702947846,
+    "loopEnd": 90.00054421768708
+  },
+  "great-hall": {
+    "title": "The Willow Crown",
+    "file": "great-hall.flac",
+    "loopStart": 18.22784580498866,
+    "loopEnd": 109.36707482993198
+  },
+  "ski-resort": {
+    "title": "Snow on the Funicular",
+    "file": "ski-resort.flac",
+    "loopStart": 15.82421768707483,
+    "loopEnd": 94.94530612244898
+  },
+  "shrine": {
+    "title": "Lanterns on Still Water",
+    "file": "shrine.flac",
+    "loopStart": 25.9459410430839,
+    "loopEnd": 129.7297052154195
+  },
+  "clockwork": {
+    "title": "The Thirteenth Chime",
+    "file": "clockwork.flac",
+    "loopStart": 15.38467120181406,
+    "loopEnd": 92.30802721088435
+  },
+  "storm-plains": {
+    "title": "Weather Glass",
+    "file": "storm-plains.flac",
+    "loopStart": 24.93514739229025,
+    "loopEnd": 124.67573696145125
+  },
+  "frostfire": {
+    "title": "Embers Under Glass",
+    "file": "frostfire.flac",
+    "loopStart": 27.169886621315193,
+    "loopEnd": 135.84943310657596
+  },
+  "sky-harbor": {
+    "title": "Wind Pennons",
+    "file": "sky-harbor.flac",
+    "loopStart": 20.571428571428573,
+    "loopEnd": 102.85714285714286
+  },
+  "coral": {
+    "title": "Pearl Divers",
+    "file": "coral.flac",
+    "loopStart": 17.560997732426305,
+    "loopEnd": 87.80498866213152
+  },
+  "moon-garden": {
+    "title": "Lantern Spores",
+    "file": "moon-garden.flac",
+    "loopStart": 17.77777777777778,
+    "loopEnd": 88.88888888888889
+  },
+  "sun-dunes": {
+    "title": "Silks at High Noon",
+    "file": "sun-dunes.flac",
+    "loopStart": 22.06893424036281,
+    "loopEnd": 110.34467120181407
+  },
+  "starfall": {
+    "title": "The Long Parallax",
+    "file": "starfall.flac",
+    "loopStart": 18.461496598639457,
+    "loopEnd": 110.76897959183674
+  },
+  "pirate-cove": {
+    "title": "Half a Moon Aboard",
+    "file": "pirate-cove.flac",
+    "loopStart": 14.693877551020408,
+    "loopEnd": 88.16326530612245
+  },
+  "glasshouse": {
+    "title": "Victoria in Bloom",
+    "file": "glasshouse.flac",
+    "loopStart": 23.132517006802722,
+    "loopEnd": 115.6625850340136
+  },
+  "honeyvale": {
+    "title": "Three Bees in Clover",
+    "file": "honeyvale.flac",
+    "loopStart": 11.428571428571429,
+    "loopEnd": 68.57142857142857
+  },
+  "cloud-library": {
+    "title": "An Atlas of Air",
+    "file": "cloud-library.flac",
+    "loopStart": 26.08689342403628,
+    "loopEnd": 130.4344671201814
+  },
+  "autumn-fair": {
+    "title": "The Cider Round",
+    "file": "autumn-fair.flac",
+    "loopStart": 19.816598639455783,
+    "loopEnd": 99.08299319727891
+  },
+  "toy-railway": {
+    "title": "The Eiderdown Express",
+    "file": "toy-railway.flac",
+    "loopStart": 12.631655328798185,
+    "loopEnd": 75.78993197278912
+  },
+  "crystal-forge": {
+    "title": "Seven Sparks",
+    "file": "crystal-forge.flac",
+    "loopStart": 17.684172335600906,
+    "loopEnd": 88.42086167800454
+  },
+  "aurora": {
+    "title": "Winter at the Long Sound",
+    "file": "aurora.flac",
+    "loopStart": 27.69233560090703,
+    "loopEnd": 138.46167800453514
+  },
+  "opera": {
+    "title": "The Fox and the Swan",
+    "file": "opera.flac",
+    "loopStart": 16.363718820861678,
+    "loopEnd": 98.18231292517007
+  },
+  "dragon-bones": {
+    "title": "Echo in the Ribcage",
+    "file": "dragon-bones.flac",
+    "loopStart": 26.91591836734694,
+    "loopEnd": 134.5795918367347
+  },
+  "sugar-isles": {
+    "title": "The Marzipan Regatta",
+    "file": "sugar-isles.flac",
+    "loopStart": 21.57297052154195,
+    "loopEnd": 107.86485260770975
+  },
+  "jungle-temple": {
+    "title": "Ten Steps to Jade",
+    "file": "jungle-temple.flac",
+    "loopStart": 25.531972789115645,
+    "loopEnd": 127.65986394557824
+  }
+}

@@ -1,3 +1,5 @@
+import { selectedWorld, squareModel, courtName } from "../atlas/catalog.ts";
+import { animateRealm } from "../atlas/environment.ts";
 import { gameClock } from "./gameClock";
 import * as T from "three";
 import { SHOTS, GAME_FOV, STEP_MS, OPENING_ANGLE, openingFrame, districtFrame, blend, frameDelta, shopSlide, heightAt, type Shot } from "./camera";
@@ -7,7 +9,7 @@ import { obscuresRent, transferredDistrict, visitPrices, visitProgress, type Pur
 import "./shopReveal.css";
 import type { GameState, SquareInfo } from "../protocol";
 import {
-  BOARD_HEIGHT, BOARD_OFFSET_Z, type Assets, type Tile, loadModels, instantiate, makeTile, updateTile, clearPiece, ownerColors, characters, bankSlot, bankRow, BANK_MAP_SIZE,
+  BOARD_HEIGHT, BOARD_OFFSET_Z, type Assets, type Tile, loadModels, loadPiece, instantiate, makeTile, updateTile, clearPiece, ownerColors, characters, bankSlot, bankRow, BANK_MAP_SIZE,
 } from "./models";
 
 export interface Frame {
@@ -44,7 +46,8 @@ const point=new T.Vector3();
 export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFailure:(msg:string)=>void) {
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   const canvas=renderer.domElement;
-  canvas.setAttribute("aria-label","Castle Trodain 3D board");
+  const world=selectedWorld();
+  canvas.setAttribute("aria-label",courtName+" 3D board");
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.75));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
@@ -58,8 +61,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   light.shadow.normalBias=.028;
   light.shadow.bias=-.00014;
   light.shadow.radius=3;
-  scene.background=new T.Color("#a2c8d4");
-  const mist=new T.Fog("#abc4ce",32,110);
+  scene.background=new T.Color(world?.[2]??"#a2c8d4");
+  const mist=new T.Fog(world?.[2]??"#abc4ce",32,110);
   scene.fog=mist;
   scene.add(new T.HemisphereLight(0xfff9f5,0xb6c7e9,1.89),light);
   const fill=new T.DirectionalLight(0xc3d8ff,.5);
@@ -131,11 +134,29 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     return {group,figure,ring,size:1,crowded:false,from:new T.Vector3(),to:new T.Vector3(),began:0,square:-1};
   }
 
+  const pending=new Set<string>();
+  function requestModel(name:string) {
+    if(pending.has(name))return;
+    pending.add(name);
+    loadPiece(name,controls.signal).then(model=>{
+      if(disposed){
+        model.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}});
+        return;
+      }
+      assets!.set(name,model);
+      paintShops(false);
+    }).catch(error=>{
+      if(!disposed)console.warn("Special square art unavailable",name,error);
+    }).finally(()=>pending.delete(name));
+  }
+
   function paintShops(animate:boolean) {
     if(!assets)return;
     const {state,growth}=frame;
     const prices=growth&&visitPrices(state,growth,revealed,frame.rent);
     for(const sq of state.board.squares) {
+      const model=squareModel(sq);
+      if(model&&!assets.has(model))requestModel(model);
       let tile=tiles.get(sq.id);
       if(!tile) {
         tile=makeTile();
@@ -497,7 +518,7 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
   function release(resources:Assets) {
     const geometry=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
     function collect(o:T.Object3D) {
-      if(o instanceof T.Mesh) {
+      if(o instanceof T.Mesh||o instanceof T.Points) {
         geometry.add(o.geometry);materials.add(o.material);
         if(o.material.map)textures.add(o.material.map);
       }
@@ -506,14 +527,21 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     scene.traverse(collect);
     for(const set of [geometry,materials,textures])set.forEach(item=>item.dispose());
   }
-  loadModels().then(models=>{
+  loadModels(world?.[0]).then(models=>{
     if(disposed){release(models);return;}
     assets=models;
     // Draw the opaque board first so the GPU can reject obscured scenery.
-    models.get("courtyard")!.renderOrder=3;
-    models.get("castle")!.renderOrder=2;
-    scene.add(models.get("courtyard")!,models.get("castle")!);
-    animateCourt=addAmbience(scene,models);
+    if(world){
+      const landscape=models.get("realm")!;
+      landscape.renderOrder=3;
+      scene.add(landscape);
+      animateCourt=animateRealm(landscape,world[0]);
+    }else{
+      models.get("courtyard")!.renderOrder=3;
+      models.get("castle")!.renderOrder=2;
+      scene.add(models.get("courtyard")!,models.get("castle")!);
+      animateCourt=addAmbience(scene,models);
+    }
     focus=!frame.demo;
     update(frame);
     raf=requestAnimationFrame(tick);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { CourtSound } from "../src/trodain/sound.ts";
 
@@ -67,9 +68,9 @@ function setup(t: TestContext) {
     if (previous) Object.defineProperty(globalThis, "AudioContext", previous);
     else Reflect.deleteProperty(globalThis, "AudioContext");
   });
-  t.mock.method(globalThis, "fetch", (url: string, options: { signal: AbortSignal }) => {
+  t.mock.method(globalThis, "fetch", (url: string, options?: { signal: AbortSignal }) => {
     urls.push(url);
-    requests.push(options.signal);
+    if (options?.signal) requests.push(options.signal);
     return device.response(url);
   });
   const sound = new CourtSound();
@@ -115,6 +116,55 @@ test("one stereo source plays the opening once and loops only the 56-bar theme",
   assert.equal(sources[2].output, effects);
   sound.dispose();
   assert.equal(device.closed, 1);
+});
+
+test("a selected realm plays its own intro once and falls back if its master is missing", async t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  const location = { search: "?realm=aurora" };
+  Object.defineProperty(globalThis, "location", { configurable: true, value: location });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "location", previous);
+    else Reflect.deleteProperty(globalThis, "location");
+  });
+  const manifest = readFileSync(new URL("../public/atlas/music/scores.json", import.meta.url), "utf8");
+  const { aurora } = JSON.parse(manifest);
+  const { sound, device, track, sources, urls } = setup(t);
+  const response = device.response;
+  device.response = async url => {
+    if (url === "/atlas/music/scores.json") return new Response(manifest);
+    if (url === "/atlas/music/shrine.flac") return new Response(null, { status: 404 });
+    return response(url);
+  };
+  track.duration = aurora.loopEnd + .1;
+  sound.enable(true);
+  await Promise.all([sound.startMusic(), sound.startMusic()]);
+  assert.deepEqual(urls, ["/atlas/music/scores.json", "/atlas/music/aurora.flac"]);
+  assert.equal(sources.length, 1);
+  const board = sources[0];
+  assert.equal(board.buffer, track);
+  assert.equal(board.offset, 0);
+  assert.equal(board.loop, true);
+  assert.equal(board.loopStart, aurora.loopStart);
+  assert.equal(board.loopEnd, aurora.loopEnd);
+  assert.ok(board.loopEnd < track.duration);
+  await sound.setExchangeOpen(true);
+  assert.equal(board.playbackRate.value, 0);
+  await sound.setExchangeOpen(false);
+  await sound.startMusic();
+  assert.equal(board.playbackRate.value, 1);
+  assert.deepEqual(board.started, [0]);
+  assert.equal(board.stops, 0);
+  assert.equal(sources.length, 2);
+
+  sound.stopMusic();
+  location.search = "?realm=shrine";
+  await sound.startMusic();
+  assert.deepEqual(urls.slice(-2), ["/atlas/music/shrine.flac", "/trodain/pennants.flac"]);
+  assert.equal(sources.length, 3);
+  const fallback = sources[2];
+  assert.deepEqual(fallback.started, [0]);
+  assert.equal(fallback.loopStart, 14.4);
+  assert.equal(fallback.loopEnd, 115.2);
 });
 
 test("muting during loading preserves playback and leaving cancels an unfinished fetch", async t => {
