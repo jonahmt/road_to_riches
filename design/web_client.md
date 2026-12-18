@@ -854,6 +854,16 @@ silently. It fades into the victory cue and stops on exit. Only the
 [listening preview](../artifacts/trodain/music/Pennants.m4a) fades
 out at the end of the recording.
 
+During local play the stock exchange uses the player's extracted
+`13_BGM_STOCK` recording for purchases, sales and sales during liquidation.
+The local Vite server serves it from the ignored `web/.runtime/stock.wav`.
+It stays out of Git and the production build. The stereo 32 kHz WAV
+contains 291,092 original frames followed by 3,200 frames copied from
+the loop start for resampling. Playback begins at zero and repeats
+frames 14,336 through 291,091. The courtyard music resumes when the
+exchange closes. If the recording is unavailable, the courtyard music
+continues throughout the trade.
+
 React reuses the game client and App widgets for decisions and events.
 Three.js draws the [castle, gardens and pieces](../artifacts/trodain/) from
 Blender meshes. The shader anchors paper grain to each model so the wash

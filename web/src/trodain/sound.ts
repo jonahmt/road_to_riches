@@ -47,13 +47,80 @@ function synthesize(ctx: AudioContext, cue: Cue) {
   return sound;
 }
 
+const MUSIC_LEVEL = .24;
+const SWITCH_SECONDS = .03;
+const STOCK_START = 14336 / 32000;
+const STOCK_END = 291092 / 32000;
+
+type Track = { source: AudioBufferSourceNode; gain: GainNode };
+type MatchMusic = {
+  controller: AbortController;
+  loading: boolean;
+  open: boolean;
+  board?: Track;
+  exchange?: Track;
+  stockClip?: Promise<AudioBuffer | undefined>;
+};
+
+async function loadTrack(ctx: AudioContext, url: string, signal: AbortSignal) {
+  try {
+    const response = await fetch(url, { signal });
+    if (!response.ok || signal.aborted) return;
+    const bytes = await response.arrayBuffer();
+    if (!signal.aborted) return await ctx.decodeAudioData(bytes);
+  } catch {
+    // Optional audio may be missing or unsupported. Keep the current mix.
+  }
+}
+
+function startLoop(ctx: AudioContext, output: GainNode, buffer: AudioBuffer,
+  start: number, end: number, level: number, paused = false): Track | undefined {
+  try {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = start;
+    source.loopEnd = end;
+    if (paused) source.playbackRate.value = 0;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    source.connect(gain);
+    gain.connect(output);
+    source.start(0);
+    return { source, gain };
+  } catch {
+    // A failed source must not silence the existing track.
+    return undefined;
+  }
+}
+
+function fade(track: Track, level: number, now: number, seconds = SWITCH_SECONDS) {
+  const gain = track.gain.gain;
+  const current = gain.value;
+  gain.cancelScheduledValues(now);
+  gain.setValueAtTime(current, now);
+  gain.linearRampToValueAtTime(level, now + seconds);
+}
+
+function endTrack(track: Track | undefined, now: number, seconds: number) {
+  if (!track) return;
+  const { source, gain } = track;
+  const disconnect = () => { source.disconnect(); gain.disconnect(); };
+  if (seconds > 0) {
+    fade(track, 0, now, seconds);
+    source.onended = disconnect;
+    source.stop(now + seconds);
+  } else {
+    source.stop();
+    disconnect();
+  }
+}
+
 export class CourtSound {
   private ctx?: AudioContext;
   private output?: GainNode;
   private enabled = false;
-  private loading?: AbortController;
-  private music?: AudioBufferSourceNode;
-  private musicGain?: GainNode;
+  private match?: MatchMusic;
   private clips = new Map<Cue, AudioBuffer>();
 
   enable(value: boolean): void {
@@ -83,58 +150,60 @@ export class CourtSound {
   async startMusic(): Promise<void> {
     const ctx = this.ctx;
     const output = this.output;
-    if (!ctx || !output || this.loading || this.music) return;
-    const request = this.loading = new AbortController();
-    try {
-      const response = await fetch("/trodain/pennants.flac", { signal: request.signal });
-      if (!response.ok || request.signal.aborted) return;
-      const bytes = await response.arrayBuffer();
-      if (request.signal.aborted) return;
-      const buffer = await ctx.decodeAudioData(bytes);
-      // Decoding cannot be cancelled. An earlier match may finish loading
-      // after the player has returned to the courtyard or started a rematch.
-      if (request.signal.aborted) return;
-      const gain = this.musicGain = ctx.createGain();
-      gain.gain.value = .24;
-      gain.connect(output);
-      const source = this.music = ctx.createBufferSource();
-      source.buffer = buffer;
-      // Play the opening and pickup once, then repeat the 56-bar phrase.
-      source.loop = true;
-      source.loopStart = 14.4;
-      source.loopEnd = 115.2;
-      source.connect(gain);
-      source.start(0);
-    } catch {
-      // A cancelled request or unavailable FLAC decoder leaves cues intact.
-      if (!request.signal.aborted) this.stopMusic();
-    } finally {
-      if (this.loading === request) this.loading = undefined;
+    if (!ctx || !output) return;
+    const match: MatchMusic = this.match ??= {
+      controller: new AbortController(), loading: false, open: false,
+    };
+    if (match.board || match.loading) return;
+    match.loading = true;
+    const buffer = await loadTrack(ctx, "/trodain/pennants.flac", match.controller.signal);
+    match.loading = false;
+    if (this.match !== match || !buffer) return;
+    // The stock file can finish decoding first. Save the opening until exit.
+    const paused = !!match.exchange;
+    match.board = startLoop(ctx, output, buffer, 14.4, 115.2, paused ? 0 : MUSIC_LEVEL, paused);
+  }
+
+  async setExchangeOpen(open: boolean): Promise<void> {
+    // The local recording is not packaged with the production client.
+    if (import.meta.env?.PROD) return;
+    const { ctx, output, match } = this;
+    if (!ctx || !output || !match) return;
+    match.open = open;
+    if (open) {
+      // Keep a single in-flight or decoded clip per match. A close while it
+      // loads still warms the cache but must never cause a delayed switch.
+      match.stockClip ??= loadTrack(ctx, "/.runtime/stock.wav", match.controller.signal);
+      const clip = await match.stockClip;
+      if (this.match !== match || !match.open || match.exchange || !clip ||
+          clip.numberOfChannels !== 2 || clip.duration < STOCK_END) return;
+      match.exchange = startLoop(ctx, output, clip, STOCK_START, STOCK_END, 0);
+      if (!match.exchange) return;
+      fade(match.exchange, MUSIC_LEVEL, ctx.currentTime);
+    } else {
+      if (!match.exchange) return;
+      endTrack(match.exchange, ctx.currentTime, SWITCH_SECONDS);
+      match.exchange = undefined;
+    }
+    if (match.board) {
+      // Freeze Pennants after fading out. Cancel a pending freeze on quick
+      // exits and resume the same source before fading it back in.
+      const now = ctx.currentTime;
+      const rate = match.board.source.playbackRate;
+      rate.cancelScheduledValues(now);
+      rate.setValueAtTime(open ? 0 : 1, now + (open ? SWITCH_SECONDS : 0));
+      fade(match.board, open ? 0 : MUSIC_LEVEL, now);
     }
   }
 
   stopMusic(fadeSeconds = 0): void {
-    this.loading?.abort();
-    this.loading = undefined;
-    const source = this.music;
-    const gain = this.musicGain;
-    this.music = undefined;
-    this.musicGain = undefined;
-    const disconnect = () => {
-      source?.disconnect();
-      gain?.disconnect();
-    };
-    if (source && gain && this.ctx && fadeSeconds > 0) {
-      // Ease into the victory cue without cutting off a held note mid-wave.
-      const now = this.ctx.currentTime;
-      gain.gain.setValueAtTime(gain.gain.value, now);
-      gain.gain.linearRampToValueAtTime(0, now + fadeSeconds);
-      source.onended = disconnect;
-      source.stop(now + fadeSeconds);
-    } else {
-      try { source?.stop(); } catch { /* Playback never started. */ }
-      disconnect();
-    }
+    const match = this.match;
+    if (!match) return;
+    this.match = undefined;
+    match.controller.abort();
+    const now = this.ctx?.currentTime ?? 0;
+    endTrack(match.exchange, now, fadeSeconds);
+    endTrack(match.board, now, fadeSeconds);
   }
 
   play(name: Cue): void {

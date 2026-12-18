@@ -503,10 +503,14 @@ function Decision(props: DecisionProps) {
   return <h2>{readableType(type)}</h2>;
 }
 
+export function isExchangeRequest(request: InputRequest | null) {
+  return request?.type === "BUY_STOCK" || request?.type === "SELL_STOCK" || request?.type === "LIQUIDATION";
+}
+
 export function TrodainHud(props: TrodainHudProps) {
   const { request, state, turn, onStart, status, children, busy, casting = false } = props;
   useShortcuts(props);
-  const trading = request && ["BUY_STOCK","SELL_STOCK","LIQUIDATION"].includes(request.type);
+  const trading = isExchangeRequest(request);
   const buyerId = props.buyerId ?? (request?.type === "BUY_SHOP" || request?.type === "FORCED_BUYOUT"
     ? request.player_id : undefined);
   const mapFits = !request || ["PRE_ROLL", "CHOOSE_PATH", "CONFIRM_STOP", "BUY_SHOP", "FORCED_BUYOUT"].includes(request.type);

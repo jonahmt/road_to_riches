@@ -6,34 +6,48 @@ import { CourtSound } from "../src/trodain/sound.ts";
 function setup(t: TestContext) {
   const sources: Source[] = [];
   const requests: AbortSignal[] = [];
+  const urls: string[] = [];
+  const track = { numberOfChannels: 2, duration: 115.3 };
+  const exchange = { numberOfChannels: 2, duration: 9.196625 };
   const gain = () => ({
     gain: {
       value: 1, fadeEnd: 0,
+      scheduled: [] as [number, number][],
+      cancelScheduledValues(at: number) {
+        this.scheduled = this.scheduled.filter(([time]) => time < at);
+      },
       setTargetAtTime(value: number) { this.value = value; },
-      setValueAtTime(value: number) { this.value = value; },
+      setValueAtTime(value: number, at: number) {
+        this.scheduled.push([at, value]);
+        this.value = value;
+      },
       linearRampToValueAtTime(value: number, end: number) { this.value = value; this.fadeEnd = end; },
     },
-    connect() {}, disconnect() {},
+    output: undefined as unknown,
+    connect(node: unknown) { this.output = node; },
+    disconnect() { this.output = undefined; },
   });
   class Source {
+    buffer?: typeof track;
+    playbackRate = gain().gain;
     loop = false;
     loopStart = 0;
     loopEnd = 0;
     started: number[] = [];
+    offset = 0;
     stops = 0;
     stopTime = 0;
     onended?: () => void;
     output?: ReturnType<typeof gain>;
     connect(node: ReturnType<typeof gain>) { this.output = node; }
     disconnect() { this.output = undefined; }
-    start(at = 0) { this.started.push(at); }
+    start(at = 0, offset = 0) { this.started.push(at); this.offset = offset; }
     stop(at = 0) { this.stops++; this.stopTime = at; }
   }
-  const track = { numberOfChannels: 2, duration: 115.3 };
   const device = {
     opened: 0, resumed: 0, closed: 0,
-    response: async () => new Response(new Uint8Array([1, 2, 3])),
-    decode: async () => track,
+    response: async (url: string) => new Response(new Uint8Array([url === "/.runtime/stock.wav" ? 2 : 1])),
+    decode: async (bytes: ArrayBuffer) => new Uint8Array(bytes)[0] === 2 ? exchange : track,
   };
   class Context {
     state = "suspended";
@@ -45,7 +59,7 @@ function setup(t: TestContext) {
     createGain = gain;
     createBuffer(_: number, n: number) { return { getChannelData: () => new Float32Array(n) }; }
     createBufferSource() { const node = new Source(); sources.push(node); return node; }
-    decodeAudioData() { return device.decode(); }
+    decodeAudioData(bytes: ArrayBuffer) { return device.decode(bytes); }
   }
   const previous = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
   Object.defineProperty(globalThis, "AudioContext", { configurable: true, value: Context });
@@ -54,22 +68,23 @@ function setup(t: TestContext) {
     else Reflect.deleteProperty(globalThis, "AudioContext");
   });
   t.mock.method(globalThis, "fetch", (url: string, options: { signal: AbortSignal }) => {
-    assert.equal(url, "/trodain/pennants.flac");
+    urls.push(url);
     requests.push(options.signal);
-    return device.response();
+    return device.response(url);
   });
   const sound = new CourtSound();
   t.after(() => sound.dispose());
-  return { sound, sources, requests, device, track };
+  return { sound, sources, requests, device, track, exchange, urls };
 }
 
 test("one stereo source plays the opening once and loops only the 56-bar theme", async t => {
-  const { sound, sources, requests, device } = setup(t);
+  const { sound, sources, requests, device, urls } = setup(t);
   assert.equal(device.opened, 0);
   sound.enable(true);
   assert.equal(device.resumed, 1);
   assert.equal(requests.length, 0, "preview sound controls must not fetch music");
   await Promise.all([sound.startMusic(), sound.startMusic()]);
+  assert.deepEqual(urls, ["/trodain/pennants.flac"]);
   const music = sources[0];
   assert.deepEqual(music.started, [0]);
   assert.equal(music.loop, true);
@@ -154,4 +169,138 @@ test("an unavailable asset or unsupported decoder leaves gameplay cues available
   sound.play("step");
   assert.equal(sources.length, 1);
   assert.equal(sources[0].loop, false);
+});
+
+test("the exchange freezes Pennants, loops only the WAV body and restarts from cache", async t => {
+  const { sound, sources, exchange, urls } = setup(t);
+  sound.enable(true);
+  await sound.startMusic();
+  const board = sources[0];
+  await Promise.all([sound.setExchangeOpen(true), sound.setExchangeOpen(true)]);
+  assert.deepEqual(urls, ["/trodain/pennants.flac", "/.runtime/stock.wav"]);
+  assert.equal(sources.length, 2);
+  const stock = sources[1];
+  assert.equal(stock.buffer, exchange);
+  assert.deepEqual(stock.started, [0]);
+  assert.equal(stock.offset, 0);
+  assert.equal(stock.loop, true);
+  assert.equal(stock.loopStart, 14336 / 32000);
+  assert.equal(stock.loopEnd, 291092 / 32000);
+  assert.ok(stock.loopEnd < exchange.duration, "exclude the postroll");
+  assert.equal(board.output?.gain.value, 0);
+  assert.equal(board.playbackRate.value, 0);
+  assert.ok(board.output!.gain.fadeEnd > 0);
+  assert.deepEqual(board.playbackRate.scheduled, [[board.output!.gain.fadeEnd, 0]]);
+  assert.equal(board.stops, 0);
+  sound.play("click");
+  const master = sources[2].output!;
+  assert.equal(stock.output?.output, master);
+  assert.equal(board.output?.output, master);
+  sound.enable(false);
+  assert.equal(master.gain.value, 0);
+  await sound.setExchangeOpen(false);
+  assert.equal(stock.stops, 1);
+  assert.equal(board.playbackRate.value, 1);
+  assert.deepEqual(board.playbackRate.scheduled, [[0, 1]], "cancel the pending freeze on quick exit");
+  assert.equal(board.output?.gain.value, .24);
+  assert.deepEqual(board.started, [0]);
+  assert.equal(master.gain.value, 0);
+  await sound.setExchangeOpen(true);
+  assert.equal(urls.length, 2);
+  const reopened = sources[3];
+  assert.equal(reopened.buffer, exchange);
+  assert.deepEqual(reopened.started, [0]);
+  assert.equal(reopened.offset, 0);
+  assert.equal(reopened.output?.output, master);
+  assert.equal(board.playbackRate.value, 0);
+  assert.equal(master.gain.value, 0);
+  sound.enable(true);
+  assert.equal(master.gain.value, 1);
+  assert.equal(reopened.stops, 0);
+  sound.stopMusic(.18);
+  assert.equal(reopened.stops, 1);
+  assert.equal(board.stops, 1);
+});
+
+for (const problem of ["missing", "mono", "truncated"]) {
+  test(`a ${problem} stock track leaves the board music and effects running`, async t => {
+    const { sound, sources, device, urls, exchange } = setup(t);
+    sound.enable(true);
+    await sound.startMusic();
+    if (problem === "missing") device.response = async () => new Response(null, { status: 404 });
+    if (problem === "mono") exchange.numberOfChannels = 1;
+    if (problem === "truncated") exchange.duration = 291091 / 32000;
+    await sound.setExchangeOpen(true);
+    assert.equal(urls[1], "/.runtime/stock.wav");
+    assert.equal(sources.length, 1);
+    assert.equal(sources[0].playbackRate.value, 1);
+    assert.equal(sources[0].output?.gain.value, .24);
+    assert.equal(sources[0].stops, 0);
+    sound.play("stock");
+    assert.equal(sources[1].loop, false);
+  });
+}
+
+test("closing the exchange during decode keeps the board audible and caches the result", async t => {
+  const { sound, sources, device, exchange, urls } = setup(t);
+  sound.enable(true);
+  await sound.startMusic();
+  const decoding = Promise.withResolvers<void>();
+  const delayed = Promise.withResolvers<typeof exchange>();
+  device.decode = () => { decoding.resolve(); return delayed.promise; };
+  const pending = sound.setExchangeOpen(true);
+  await decoding.promise;
+  assert.equal(sources[0].playbackRate.value, 1);
+  assert.equal(sources[0].output?.gain.value, .24);
+  await sound.setExchangeOpen(false);
+  delayed.resolve(exchange);
+  await pending;
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].playbackRate.value, 1);
+  assert.equal(sources[0].output?.gain.value, .24);
+  await sound.setExchangeOpen(true);
+  assert.equal(urls.length, 2);
+  assert.equal(sources[1].buffer, exchange);
+});
+
+test("a late Pennants decode starts frozen until the exchange closes", async t => {
+  const { sound, sources, track, exchange, device } = setup(t);
+  sound.enable(true);
+  const decoding = Promise.withResolvers<void>();
+  const delayed = Promise.withResolvers<typeof track>();
+  device.decode = () => { decoding.resolve(); return delayed.promise; };
+  const pending = sound.startMusic();
+  await decoding.promise;
+  device.decode = async () => exchange;
+  await sound.setExchangeOpen(true);
+  delayed.resolve(track);
+  await pending;
+  assert.equal(sources[0].buffer, exchange);
+  const board = sources[1];
+  assert.equal(board.buffer, track);
+  assert.equal(board.playbackRate.value, 0);
+  assert.equal(board.output?.gain.value, 0);
+  await sound.setExchangeOpen(false);
+  assert.equal(board.playbackRate.value, 1);
+  assert.equal(board.output?.gain.value, .24);
+});
+
+test("leaving a match prevents a late exchange response from stealing the rematch", async t => {
+  const { sound, sources, requests, device, track } = setup(t);
+  sound.enable(true);
+  await sound.startMusic();
+  const blocked = Promise.withResolvers<Response>();
+  const response = device.response;
+  device.response = () => blocked.promise;
+  const pending = sound.setExchangeOpen(true);
+  sound.stopMusic();
+  assert.equal(requests[1].aborted, true);
+  device.response = response;
+  await sound.startMusic();
+  blocked.resolve(await response("/.runtime/stock.wav"));
+  await pending;
+  assert.equal(sources.length, 2);
+  assert.equal(sources[1].buffer, track);
+  assert.equal(sources[1].playbackRate.value, 1);
+  assert.equal(sources[1].output?.gain.value, .24);
 });

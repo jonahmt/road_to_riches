@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CourtNotice } from "./CourtNotice";
 import { Growth, purchaseTour } from "./Growth";
 import { adjustedRent } from "./models";
-import { TrodainHud } from "./TrodainHud";
+import { isExchangeRequest, TrodainHud } from "./TrodainHud";
 import { TrodainDie } from "./TrodainDie";
 import { ROUTE_MS, STEP_MS } from "./camera";
 import { CourtSound } from "./sound";
@@ -69,7 +69,8 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
   const winding=!!armed&&request===armed&&!demo&&!cpu&&!active&&client.status==="connected"&&
     client.gameOverWinner===undefined&&ready;
   const casting=!active&&(winding||aiCast||rolling);
-  const trading=request && ["BUY_STOCK","SELL_STOCK","LIQUIDATION"].includes(request.type);
+  const trading=isExchangeRequest(request);
+  const hudRequest=casting||landing||handoff?null:request;
   const cpuWindup=useRef(0);
   const busy=client.responsePending||!!active||client.status==="connecting"||casting||landing||handoff||!ready;
   const choices=request&&!casting&&!landing&&!client.responsePending?getPathKeyActions(request):[];
@@ -186,6 +187,10 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
     // The server closes after results. Let the victory cue finish there.
     if(client.status==="disconnected"&&winner===undefined)audio.current.dispose();
   },[client.status,winner]);
+  // Gallery fixtures simulate a connection but have no live game ID.
+  const exchangeOpen=ready&&!!state&&!demo&&client.status==="connected"&&!!client.gameId&&
+    winner===undefined&&(!active||active.type==="suit_collected")&&hudRequest!==null&&trading;
+  useEffect(()=>{void audio.current.setExchangeOpen(exchangeOpen)},[exchangeOpen]);
   const previous=useRef<number|null>(null);
   useEffect(()=>{
     const current=state?.current_player_index;
@@ -225,7 +230,7 @@ export default function Court({session,state,dice,showDice,onSelectSquare,square
           setVisit({id:active.requestId,index:index+1});
         }
       }}/>}
-    {ready&&<TrodainHud state={state} casting={casting} request={casting||landing||handoff?null:request} playerId={demo?null:client.playerId}
+    {ready&&<TrodainHud state={state} casting={casting} request={hudRequest} playerId={demo?null:client.playerId}
       buyerId={active?.type==="shop_purchase"?Number(active.data.buyer_id??active.playerId):purchased?pending?.player_id:undefined}
       rent={(s,sq)=>adjustedRent(sq,rent(s,sq))} capital={session.capital} onBack={session.backFromSale}
       onSubmit={submit} onStart={demo?()=>{
