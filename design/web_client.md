@@ -691,6 +691,10 @@ ink and wash direction for small board pieces. Levels 1–5 progress from an ope
 stand to a domed emporium. Bonus levels 6 and 7 are a linked plaza and a
 resort tower. The slim slate sign carries one small five-point star per
 level. The windows and glazed doors use unlit blue-gray glass.
+The stall uses plain canvas. Levels 2–4 have smaller panes, with a short
+awning at Level 2 and arched displays at Levels 3 and 4. The plaza towers
+and the resort lobby extend to the ground. [Both entrances](../artifacts/star_shops/board/trodain-lobbies.png) have static
+revolving doors with curved surrounds, angled glass and brass posts.
 The original Wii progression informed the relative scale. All geometry
 and materials are original to this project.
 
@@ -705,7 +709,7 @@ for another linked copy.
 
 The [GLB exports](../artifacts/star_shops/glb/) each contain one mesh with
 two material slots and a ground-centered origin. The seven selected models
-range from 486 to 1,744 triangles. Set the base color of `Owner` per instance and keep
+range from 374 to 1,636 triangles. Set the base color of `Owner` per instance and keep
 the vertex colors on `Fixed`. The GLBs retain the modeled outlines. The
 procedural paper grain is specific to the Blender materials.
 
@@ -719,7 +723,7 @@ change the live board, or assign new player colors.
 `04-crowns` keeps the [three Art Deco resorts](../artifacts/star_shops/04-crowns.png)
 in blue at the same scale. The selected [7A Sunburst](../artifacts/star_shops/glb/level-7a.glb)
 uses the shop's owner color on its roof, fluted crown and spire, with
-limestone ribs. The side terraces are bare. Two palms frame the open deck.
+limestone ribs. The side terraces are bare. Two palms flank the lobby.
 7B Ocean Liner and 7C Twin Peaks remain comparison models only.
 
 ### Trodain 3D price study
@@ -729,17 +733,29 @@ The [Blender board](../artifacts/star_shops/board/trodain.blend) keeps all
 The [seven-level comparison](../artifacts/star_shops/board/trodain-levels.png)
 uses linked copies of the same meshes at their actual board scales.
 The [portable GLB](../artifacts/star_shops/board/trodain.glb) includes the
-board, shop meshes, owner colors and raised digits. The felt backdrop,
+board, shop meshes, owner colors and flat digits. The felt backdrop,
 procedural wash and studio lighting stay in Blender.
 
-Each storefront runs parallel to its tile edge. Center the horizontal
-bounds of the whole shop mesh on its 3.593 × 2.48 upper deck, including
-awnings and steps. Center each number on a horizontal plate 1.057 units
-deep in the front part of the tile. All cameras share these placements.
+Each square measures 3.974 units on each side. Its perimeter rises 0.052
+units above the playing surface. Each storefront runs parallel to the
+tile edge. Center the horizontal bounds of the whole shop mesh, including
+awnings and steps, on the 3.718 × 2.606 shop area. The 1.112-unit price
+strip sits flush with the shop area at the front. The flat digits sit
+0.0015 units above the strip. All cameras share these placements.
 The seven uniform scale factors are 0.82, 0.76, 0.694, 0.683, 0.682, 0.645
 and 0.715 in level order. Width, depth and height increase with each tier.
-The plaza measures 2.36 units wide by 3.84 high. The resort measures
-2.70 wide by 6.22 high.
+The plaza measures 2.29 units wide by 3.84 high. The resort measures
+2.79 wide by 6.22 high.
+
+The [height study](../artifacts/star_shops/board/shorter-towers.blend)
+compares [three pairs](../artifacts/star_shops/board/three-heights.png)
+from left to right at 100%, 85% and 72.25% of original height.
+The `-short` and `-low` GLBs preserve the footprint and the first 1.75
+model units of the facade, including the stars and revolving doors.
+The [85% lineup](../artifacts/star_shops/board/shorter-lineup.png) shows
+how the middle pair compares with Levels 1–5. The lowest plaza is
+2.77 units tall, slightly below the 2.87-unit Level 5 emporium.
+The full board retains the original pair for comparison.
 
 The Wii reference for owned shops places the price digits in a flat strip
 near the front of the square. With the original ten-unit pitch converted
@@ -780,11 +796,21 @@ only to the Blender mockup. The live client and game rules are unchanged.
 The [five-piece lineup](../artifacts/star_shops/landmarks/Five-pieces.png)
 uses the shop set's ink contours and painted surfaces. The
 [bank](../artifacts/star_shops/landmarks/Portico.png) keeps the four columns,
-triangular pediment and two steps from the bank icon. A clock marks the
-entrance, and a ribbed gold dome identifies the building from above. The
+triangular pediment and two steps from the bank icon. A raised gold dollar
+sign marks the entrance. A ribbed gold dome identifies the bank from above. The
 glass is unlit. The [four suits](../artifacts/star_shops/landmarks/Four-suits.png)
-are solid beveled emblems on brass-trimmed feet. Their faces tilt 48°
-above horizontal. Each piece has its own silhouette and suit color.
+stand upright on round feet. Each has a brass rim and two matching
+beveled faces, 0.996 units apart.
+
+In the Blender `Rotation` scene, each suit turns around its own vertical
+axis while its tile and name stay fixed. The [game speed](../artifacts/star_shops/landmarks/Game-speed.gif)
+is one turn every eight seconds. Blender uses linear keys at frames 1
+and 161 at 20 fps, with playback ending on frame 160. Each suit GLB
+contains an eight-second rotation clip around local Y. Play it on repeat
+at normal speed when the 3D board is integrated. The original
+[GIF](../artifacts/star_shops/landmarks/Rotation.gif) and
+[MP4](../artifacts/star_shops/landmarks/Rotation.mp4) show the earlier
+four-second preview at twice game speed.
 
 The [Blender study](../artifacts/star_shops/landmarks/landmarks.blend)
 contains linked examples on the same flat four-unit Trodain grid. Each
@@ -799,7 +825,7 @@ continues to use its existing tile artwork.
 The [five individual GLBs](../artifacts/star_shops/landmarks/glb/) each
 contain one mesh and one material, excluding the labeled board tile.
 Keep both the vertex colors and the embedded wash texture when importing.
-The bank uses 2,368 triangles. The suits range from 516 to 1,739.
+The bank uses 3,056 triangles. The suits range from 640 to 2,422.
 
 ## Non-Goals for This Pass
 
