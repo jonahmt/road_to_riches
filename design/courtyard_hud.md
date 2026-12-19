@@ -97,7 +97,9 @@ does not measure browser text wrapping, animations or occlusion. The
 The roster reserves the leftmost suit slot for the illustrated Suit Yourself
 card. A second or subsequent wild adds a count inside that slot. Spade,
 heart, diamond and club keep their positions when wild cards change.
-Cash can count through payments. Worth always shows the current total and
+Cash can count through payments. The shared gold formatter displays any
+amount that rounds to zero as `0`, including the last frame of a debt payment.
+Worth always shows the current total and
 only pulses in brightness while that player meets or exceeds the board's
 target. The pulse stops on a drop below target and respects reduced motion.
 

@@ -9,6 +9,13 @@ test("formatGold renders monetary values without a G suffix", () => {
   assert.equal(formatGold(19.6), "20");
 });
 
+test("zero gold never shows a minus sign, including the last frame of a debt payment", () => {
+  for (const value of [0, -0, -0.01, -0.5]) {
+    assert.equal(formatGold(value), "0");
+  }
+  assert.equal(formatGold(-0.51), "-1");
+});
+
 test("formatGold preserves the missing-value placeholder", () => {
   assert.equal(formatGold(null), "-");
   assert.equal(formatGold(undefined), "-");

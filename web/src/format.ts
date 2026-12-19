@@ -4,7 +4,9 @@ export function formatGold(value: number | null | undefined): string {
   if (value === null || value === undefined) {
     return "-";
   }
-  return Math.round(value).toLocaleString();
+  const rounded = Math.round(value);
+  // A balance counting up from a debt can round to JavaScript's -0.
+  return rounded === 0 ? "0" : rounded.toLocaleString();
 }
 
 export function stockValue(state: GameState, player: PlayerState): number {
