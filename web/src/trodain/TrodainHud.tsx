@@ -469,6 +469,10 @@ function Venture({ request, onSubmit, colors = team, busy, previewCell }: Decisi
   </>;
 }
 
+export function defaultBoardChoice(type: InputRequest["type"]) {
+  return type !== "FORCED_BUYOUT";
+}
+
 export function Decision(props: DecisionProps) {
   const { state, request, busy, onSubmit, previewChoice } = props;
   const { data, type } = request;
@@ -482,16 +486,18 @@ export function Decision(props: DecisionProps) {
   </output>;
   if (type === "CONFIRM_STOP" || type === "BUY_SHOP" || type === "FORCED_BUYOUT") {
     const stop = type === "CONFIRM_STOP";
+    const acceptFirst = defaultBoardChoice(type);
     return <>
       <h2 className="iv-question">{stop ? (square?.type === "SHOP" ? "Stop here?" :
         readableType(square?.type ?? "Square") + " #" + Number(data.square_id))
         : type === "BUY_SHOP" ? "Buy this shop?" : "Buy out this shop?"}</h2>
       <div className="th-panel th-choice">
-        <button type="button" className="th-gold" disabled={busy} onClick={() => onSubmit(true)}
+        <button type="button" className={acceptFirst ? "th-gold" : undefined} disabled={busy} onClick={() => onSubmit(true)}
           data-court-focus={previewChoice === true || undefined}>
           {stop ? "Stop here" : "Buy for " + formatGold(Number(data.cost))}
         </button>
         {(!stop || data.can_undo === true) && <button type="button" data-menu-back disabled={busy}
+          className={acceptFirst ? undefined : "th-gold"} data-menu-first={!acceptFirst || undefined}
           data-court-focus={previewChoice === false || undefined}
           onClick={() => onSubmit(false)}>{stop ? "Undo step" : "Pass"}</button>}
       </div>

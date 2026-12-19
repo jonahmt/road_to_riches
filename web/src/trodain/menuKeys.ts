@@ -87,7 +87,7 @@ export function bindMenuKeys(target: Window) {
     const items = menuControls(doc);
     if (!items.length) return mark(null);
     const active = items.find(item => item === doc.activeElement);
-    const preferred = !marked && items.find(item => item.hasAttribute("data-menu-first"));
+    const preferred = (!marked || !items.includes(marked)) && items.find(item => item.hasAttribute("data-menu-first"));
     if (preferred) return focus(preferred);
     if (active?.matches('.th-manage[aria-expanded="true"]') && marked === active) {
       const action = items.find(item => item.closest(".th-shop-actions"));

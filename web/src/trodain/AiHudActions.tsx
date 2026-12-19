@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { GameState, InputRequest } from "../protocol";
 import { gameClock } from "./gameClock";
-import { availableActions, Decision, PreRoll, shopActions } from "./TrodainHud";
+import { availableActions, Decision, defaultBoardChoice, PreRoll, shopActions } from "./TrodainHud";
 import "./aiHudActions.css";
 
 interface Props {
@@ -68,7 +68,8 @@ export function hudFrames({ state, request, response }: Pick<Props, "state" | "r
     return frames;
   }
   const choice = response === true;
-  if (!choice) frames.push({ choice: true, ms: 400 });
+  const initial = defaultBoardChoice(request.type);
+  if (initial !== choice) frames.push({ choice: initial, ms: 400 });
   frames.push({ choice, ms: request.type === "CONFIRM_STOP" ? 510 : 800 });
   frames.push({ choice, confirmed: true, ms: 180 });
   return frames;

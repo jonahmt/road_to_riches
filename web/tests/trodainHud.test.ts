@@ -50,7 +50,7 @@ function buttons(html: string) {
   return [...slot.matchAll(/<button([^>]*)>(.*?)<\/button>/gs)].map(([, attributes, body]) => {
     const label = body.replace(/<[^>]*>/g, "").trim();
     assert.ok(label || /aria-label="[^"]+"/.test(attributes), "every button needs a name");
-    return { label, disabled: /\bdisabled/.test(attributes) };
+    return { label, attributes, disabled: /\bdisabled/.test(attributes) };
   });
 }
 function actions(html: string) {
@@ -92,12 +92,24 @@ test("computer menus show the real selection without taking human focus", () => 
   assert.deepEqual(manage.map(f => f.action), ["roll", "overview", "shops", "buy_shop", "sell_shop", "trade", "trade"]);
   assert.equal(manage.at(-1)?.confirmed, true);
   assert.equal(play(fork, 28), ""); // arrows live in the scene
-  for (const request of [stop, buy, buyout]) {
+  for (const request of [stop, buy]) {
     assert.match(play(request, false), /inert="".*th-board-ask.*data-court-focus="true"/);
     assert.deepEqual(plan(request, false).map(f => f.choice), [true, false, false]);
     assert.deepEqual(plan(request, true).map(f => f.choice), [true, true]);
     assert.equal(plan(request, false).at(-1)?.confirmed, true);
   }
+  assert.deepEqual(plan(buyout, false).map(f => f.choice), [false, false]);
+  assert.deepEqual(plan(buyout, true).map(f => f.choice), [false, true, true]);
+});
+
+test("opponent buyouts open on Pass while unowned shops open on Buy", () => {
+  const [purchase, pass] = buttons(render(buyout));
+  assert.doesNotMatch(purchase.attributes, /th-gold|data-menu-first/);
+  assert.equal(pass.label, "Pass");
+  assert.match(pass.attributes, /th-gold/);
+  assert.match(pass.attributes, /data-menu-first/);
+  assert.match(buttons(render(buy))[0].attributes, /th-gold/);
+  assert.doesNotMatch(buttons(render(buy))[1].attributes, /data-menu-first/);
 });
 
 test("computer venture cursor travels from first free cell to its exact answer", () => {

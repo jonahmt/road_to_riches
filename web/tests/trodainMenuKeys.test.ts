@@ -156,6 +156,21 @@ test("the board picker returns to Continue, not a stale selection underneath the
   assert.equal(next.clicks, 1);
 });
 
+test("a buyout replacing the stop prompt takes Space on Pass until the player moves", t => {
+  const { items: [stop, buy, pass], key, doc, refresh } = fixture(t);
+  stop.hidden = true;
+  pass.attrs.add("data-menu-first");
+  refresh();
+  assert.equal(doc.activeElement, pass);
+  key(" ");
+  assert.equal(pass.clicks, 1);
+  assert.equal(buy.clicks, 0);
+  key("w");
+  refresh();
+  key(" ");
+  assert.equal(buy.clicks, 1);
+});
+
 test("number fields step within bounds, dispatch input, and submit only valid offers", t => {
   const { items: [field, max, send], key, doc } = fixture(t);
   field.tag = "input";
