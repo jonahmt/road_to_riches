@@ -67,6 +67,22 @@ def test_other_sessions_keep_existing_pacing(monkeypatch):
     assert other.player_input is not None and other.player_input.ai_pacing is None
 
 
+@pytest.mark.parametrize("humans,owner,enabled", [(1, 0, True), (1, 1, False), (2, 0, False)])
+def test_playback_opt_in_is_local_and_connection_scoped(monkeypatch, humans, owner, enabled):
+    server, session, adapter = _prepare(monkeypatch, humans=humans)
+    ws = AsyncMock()
+    session.register_player(ws, owner)
+    server._sessions.bind_connection(ws, session.session_id)
+
+    async def messages():
+        yield encode({"msg": "enable_playback", "game_id": session.session_id})
+        assert (adapter._playback_ws is ws) is enabled
+
+    ws.__aiter__.side_effect = messages
+    asyncio.run(server._handle_client(ws))
+    assert adapter._playback_ws is None
+
+
 def test_in_flight_speed_changes_charge_only_remaining_game_time(monkeypatch):
     pacing = AIPacing(0.5, 1.35)
     now = 0.0
@@ -91,6 +107,43 @@ def test_in_flight_speed_changes_charge_only_remaining_game_time(monkeypatch):
     pacing.set_speed(1)
     pacing.wait(0.5)
     assert requested == pytest.approx([0.5, 0.2, 0.2, 0.9, 0.5])
+
+
+def test_local_ai_results_leave_time_for_all_pages(monkeypatch):
+    _, session, adapter = _prepare(monkeypatch)
+    human, bot = object(), object()
+    session.register_player(human, 0)
+    session.register_player(bot, 1)
+    adapter.enable_playback(human)
+    received = []
+
+    def deliver(msg):
+        if msg["msg"] == "presentation_request":
+            received.append(msg)
+            owner = msg["player_id"]
+            adapter.receive_presentation_ack(msg["request_id"], session.player_to_ws[owner], owner)
+
+    wait = Mock()
+    monkeypatch.setattr(adapter, "_send_state", Mock())
+    monkeypatch.setattr(adapter, "_broadcast", deliver)
+    monkeypatch.setattr(adapter.ai_pacing, "wait", wait)
+    adapter.present(Mock(), PresentationRequest("human", "promotion_completed", 0))
+    assert received[0]["data"] == {}
+    wait.assert_not_called()
+
+    for name, duration in (
+        ("promotion_completed", 4.2),
+        ("stock_trade", 2.0),
+        ("stock_price_changed", 2.6),
+        ("rent_payment", 2.2),
+        ("venture_card_revealed", 2.8),
+        ("arcade_intro", 2.0),
+        ("arcade_result", 4.0),
+    ):
+        adapter.present(Mock(), PresentationRequest(name, name, 1))
+        wait.assert_called_once_with(duration)
+        wait.reset_mock()
+    assert received[1]["data"] == {"intro_ms": 1700, "stop_ms": 2500}
 
 
 def test_ai_waits_once_after_prompt_and_ack_including_disconnect(monkeypatch):

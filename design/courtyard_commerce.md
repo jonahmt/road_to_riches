@@ -21,7 +21,7 @@ black bars are outside the playfield.
 | `ACCEPT_OFFER` | A trade uses the two panels and purse display. A single property uses the original local `finance-ui-review/user-references/offer.png` frame at 2:54 of *Fortune Street – Dragon Quest Tour in 28:54.40*. The prompt is at (55, 34), the choice column is 245 wide, the central price strip is about 252 × 48 above the shop summary, and a value multiple sits beside it. The final response omits Counter. |
 | `COUNTER_PRICE` | Keep the original offer in view and place the editable response below the trade panels, or on the left for a single property. The signed adjustment retains its explanation. This editable control is browser-specific. |
 | `CHOOSE_SHOP_AUCTION` | The owned-shop picker follows the same upper-left prompt and bottom controls as trade selection. No matching original auction-picker frame was available. |
-| `AUCTION_BID` | The original local `user-references/auction.png` at 23:37 of *Fortune Street Playthrough Part 5 (Starship Mario)* shows the lot card around (97, 66), and bidders over a three-row balance table near (376, 313). Layout `ui_game_031d` has 74 × 66 bidder panes. The project uses a sealed bid with an amount input, submit and skip. It omits the original countdown and rival bid bubbles. |
+| `AUCTION_BID` | The original local `user-references/auction.png` at 23:37 of *Fortune Street Playthrough Part 5 (Starship Mario)* shows the lot card around (97, 66), and bidders over a three-row balance table near (376, 313). Layout `ui_game_031d` has 74 × 66 bidder panes. The engine requests bids in player order, raising the minimum after each successful bid. The screen shows the current bidder's amount input, submit and skip. It omits the original countdown and rival bid bubbles. |
 | `LIQUIDATION` | [40:59–41:06](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=2459s) shows the shortfall before the stock sale. Use a 318-wide question above a 248-wide two-choice strip, preserving the personal balance. The shop path uses the common board picker and the bank's quoted sale value. |
 | `CANNON_TARGET` | Extracted `ui_game_030` has three 138 × 78 panes centered at x offsets −138, 0, 138, each with a 30 × 30 face and 128 × 19 text area. At 495/480 scale these become roughly 142 × 81 cards with 31 px portraits. Nested vertical offsets center the strip at 43.75% of the viewport height. Each button names its real target and square. |
 | `VACANT_PLOT_TYPE` and `RENOVATE` | The English board messages 3268–3279 supply the build and renovation prompts. The building list follows ui_game_025 at (147,137), width 309 with a centered 19 px heading and 16 px labels starting at x161 on a 21 px pitch. Height follows the number of authorized buildings and the optional renovation Skip. |
@@ -29,6 +29,15 @@ black bars are outside the playfield.
 | `CHOOSE_ANY_SQUARE` | Keep the board cursor, prompt and existing confirmation controls. Use the trade selector's margins and reserve the center for navigation. |
 
 ## Implementation and limitations
+
+During local AI turns, `AiActions.tsx` displays the same commerce widgets as
+human play. The accepted response determines the selected options, property
+sets and amounts. Intermediate cursor steps are reconstructed from the menu
+order and the same WASD neighbors that a human can use. The playback uses
+the game clock, keeps these controls inert and sends no player inputs.
+Liquidation shows the asset choice first and then opens either the board
+picker or the stock exchange. The server can apply the result after playback
+acknowledgment. A timeout or disconnect releases the wait.
 
 `web/src/trodain/Commerce.tsx` presents the cards, balances and portraits.
 `App.tsx` retains the existing workflow and validation. The projected exchange

@@ -89,7 +89,7 @@ function closeSocket(socket: WebSocket | null): Promise<void> {
   });
 }
 
-export function useGameClient(defaultUri: string, keepResults = false) {
+export function useGameClient(defaultUri: string, courtyard = false) {
   const socketRef = useRef<WebSocket | null>(null);
   const connectionIdRef = useRef(0);
   const playerIdRef = useRef<number | null>(null);
@@ -209,6 +209,9 @@ export function useGameClient(defaultUri: string, keepResults = false) {
           return;
         }
         const message = decode(String(event.data));
+        if (courtyard && message.msg === "assign_player" && message.player_id === LOCAL_DEFAULT_PLAYER_ID) {
+          socket.send(encode({ msg: "enable_playback", game_id: message.game_id }));
+        }
         if (message.msg === "input_rejected" && message.ownership_lost) {
           const reason = message.error || "This browser no longer controls the active player.";
           playerIdRef.current = null;
@@ -409,7 +412,7 @@ export function useGameClient(defaultUri: string, keepResults = false) {
         responsePendingRef.current = false;
         presentationAckPendingRef.current.clear();
         setClientState((current) => {
-          if (keepResults && current.gameOverWinner !== undefined) {
+          if (courtyard && current.gameOverWinner !== undefined) {
             return { ...current, status: "disconnected" };
           }
           return {
@@ -423,7 +426,7 @@ export function useGameClient(defaultUri: string, keepResults = false) {
             presentations: [],
             gameOverWinner: undefined,
             responsePending: false,
-            error: closeReason ?? current.error ?? (keepResults ? "Connection lost. Rejoin the match to continue." : null),
+            error: closeReason ?? current.error ?? (courtyard ? "Connection lost. Rejoin the match to continue." : null),
             logs: appendLog(
               current.logs,
               replacementReason
@@ -447,7 +450,7 @@ export function useGameClient(defaultUri: string, keepResults = false) {
         }));
       });
     },
-    [keepResults],
+    [courtyard],
   );
 
   const submitResponse = useCallback(

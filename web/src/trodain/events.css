@@ -323,7 +323,7 @@
 .trodain .game-side .action-panel.is-amount .investment-summary div {padding:0;gap:.25em}
 .trodain .game-side .action-panel.is-amount .investment-summary dd {color:inherit}
 
-/* The live protocol supplies a sealed bid. Show balances, never rival bids. */
+/* Show the acting player's bid above the shared balance table. */
 .trodain .game-side .action-panel[data-commerce=AUCTION_BID] .prompt-header {width:30vw}
 .trodain .game-side .action-panel[data-commerce=AUCTION_BID] .cc-shop {left:11vw;top:15vh;transform:none}
 .cc-bidders {

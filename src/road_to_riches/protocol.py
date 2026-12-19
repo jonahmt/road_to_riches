@@ -51,6 +51,10 @@ class InputRequest:
     player_id: int
     data: dict = field(default_factory=dict)
 
+    def payload(self) -> dict:
+        """Shared prompt fields for live input, decision playback and reports."""
+        return {"type": self.type.value, "player_id": self.player_id, "data": self.data}
+
 
 @dataclass
 class PresentationRequest:
@@ -95,15 +99,7 @@ def _with_game_id(msg: dict, game_id: str | None) -> dict:
 
 
 def msg_input_request(req: InputRequest, game_id: str | None = None) -> dict:
-    return _with_game_id(
-        {
-            "msg": "input_request",
-            "type": req.type.value,
-            "player_id": req.player_id,
-            "data": req.data,
-        },
-        game_id,
-    )
+    return _with_game_id({"msg": "input_request", **req.payload()}, game_id)
 
 
 def msg_log_retract(count: int, game_id: str | None = None) -> dict:

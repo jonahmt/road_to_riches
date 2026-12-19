@@ -58,6 +58,9 @@ const STOCK_END = 291092 / 32000;
 type Track = { source: AudioBufferSourceNode; gain: GainNode };
 type MatchMusic = {
   controller: AbortController;
+  musicBus: GainNode;
+  promotion?: AudioBuffer;
+  fanfare?: Track;
   loading: boolean;
   open: boolean;
   board?: Track;
@@ -154,9 +157,18 @@ export class CourtSound {
     const ctx = this.ctx;
     const output = this.output;
     if (!ctx || !output) return;
-    const match: MatchMusic = this.match ??= {
-      controller: new AbortController(), loading: false, open: false,
-    };
+    if (!this.match) {
+      // Duck both scores together when the broker opens during a promotion.
+      const musicBus = ctx.createGain();
+      musicBus.connect(output);
+      const controller = new AbortController();
+      const next: MatchMusic = { controller, musicBus, loading: false, open: false };
+      this.match = next;
+      void loadTrack(ctx, "/trodain/promotion.wav", controller.signal).then(clip => {
+        if (this.match === next && clip?.numberOfChannels === 2) next.promotion = clip;
+      });
+    }
+    const match = this.match;
     if (match.board || match.loading) return;
     match.loading = true;
     const world = selectedWorld();
@@ -173,7 +185,7 @@ export class CourtSound {
     if (this.match !== match || !buffer) return;
     // The stock file can finish decoding first. Save the opening until exit.
     const paused = !!match.exchange;
-    match.board = startLoop(ctx, output, buffer, score?.loopStart ?? 14.4, score?.loopEnd ?? 115.2, paused ? 0 : MUSIC_LEVEL, paused);
+    match.board = startLoop(ctx, match.musicBus, buffer, score?.loopStart ?? 14.4, score?.loopEnd ?? 115.2, paused ? 0 : MUSIC_LEVEL, paused);
   }
 
   async setExchangeOpen(open: boolean): Promise<void> {
@@ -189,7 +201,7 @@ export class CourtSound {
       const clip = await match.stockClip;
       if (this.match !== match || !match.open || match.exchange || !clip ||
           clip.numberOfChannels !== 2 || clip.duration < STOCK_END) return;
-      match.exchange = startLoop(ctx, output, clip, STOCK_START, STOCK_END, 0);
+      match.exchange = startLoop(ctx, match.musicBus, clip, STOCK_START, STOCK_END, 0);
       if (!match.exchange) return;
       fade(match.exchange, MUSIC_LEVEL, ctx.currentTime);
     } else {
@@ -214,6 +226,7 @@ export class CourtSound {
     this.match = undefined;
     match.controller.abort();
     const now = this.ctx?.currentTime ?? 0;
+    endTrack(match.fanfare, now, fadeSeconds);
     endTrack(match.exchange, now, fadeSeconds);
     endTrack(match.board, now, fadeSeconds);
   }
@@ -223,6 +236,30 @@ export class CourtSound {
     if (!ctx || !this.output || !this.enabled) return;
     try {
       const source = ctx.createBufferSource();
+      const match = this.match;
+      if (name === "promotion" && match?.promotion) {
+        const now = ctx.currentTime;
+        endTrack(match.fanfare, now, .03);
+        const gain = ctx.createGain();
+        gain.gain.value = .36;
+        gain.connect(this.output);
+        source.buffer = match.promotion;
+        source.connect(gain);
+        source.onended = () => {
+          if (match.fanfare?.source === source) match.fanfare = undefined;
+          source.disconnect();
+          gain.disconnect();
+        };
+        source.start();
+        match.fanfare = { source, gain };
+        const level = match.musicBus.gain;
+        level.cancelScheduledValues(now);
+        level.setValueAtTime(level.value, now);
+        level.linearRampToValueAtTime(.15, now + .065);
+        level.setValueAtTime(.15, now + 2.1);
+        level.linearRampToValueAtTime(1, now + match.promotion.duration);
+        return;
+      }
       const clip = this.clips.get(name) ?? synthesize(ctx, name);
       this.clips.set(name, clip);
       source.buffer = clip;

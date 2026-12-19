@@ -28,11 +28,27 @@ interface DieProps {
   winding?: boolean;
   cpu?: boolean;
   onRelease?: () => void;
+  onEventEnd?: () => void;
 }
 
 type Launch = RefObject<DiePose | null>;
 
-export function TrodainDie({ dice, showSettled, winding, cpu, onRelease }: DieProps) {
+// A script roll is its own presentation. It must never replace (or replay)
+// the movement counter, or answer a pending movement prompt.
+export function EventThrow({ value, onThrow, onDone }: {
+  value: number; onThrow: () => void; onDone: () => void;
+}) {
+  const [released, setReleased] = useState(false);
+  const play = useEffectEvent(onThrow);
+  useEffect(() => {
+    const timer = gameClock.setTimeout(() => { setReleased(true); play(); }, 700);
+    return () => gameClock.clearTimeout(timer);
+  }, []);
+  return <TrodainDie winding={!released} showSettled={false} onEventEnd={onDone}
+    dice={released ? { value, animationId: 1, purpose: "event", remaining: 0 } : null}/>;
+}
+
+export function TrodainDie({ dice, showSettled, winding, cpu, onRelease, onEventEnd }: DieProps) {
   const launch = useRef<DiePose | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const release = useEffectEvent(() => onRelease?.());
@@ -50,12 +66,13 @@ export function TrodainDie({ dice, showSettled, winding, cpu, onRelease }: DiePr
       <kbd>Space</kbd> Release
     </button>}
     {dice && <Roll key={dice.animationId} dice={dice} showSettled={showSettled}
-      winding={winding} launch={launch} cpu={cpu}/>}
+      winding={winding} launch={launch} cpu={cpu} onEventEnd={onEventEnd}/>}
   </>;
 }
 
-function Roll({ dice, showSettled, winding, launch, cpu }: DieProps & { dice: DiceState; launch: Launch }) {
+function Roll({ dice, showSettled, winding, launch, cpu, onEventEnd }: DieProps & { dice: DiceState; launch: Launch }) {
   const event = dice.purpose === "event";
+  const finish = useEffectEvent(() => onEventEnd?.());
   const [duration] = useState(event ? DICE_ROLL_DURATION_MS : cpu ? STEP_MS * 4.25 : ROUTE_MS);
   const [phase, setPhase] = useState<"rolling" | "leaving" | "done">(dice.animationId ? "rolling" : "done");
   useEffect(() => {
@@ -64,10 +81,13 @@ function Roll({ dice, showSettled, winding, launch, cpu }: DieProps & { dice: Di
       const timer = gameClock.setTimeout(() => setPhase("done"), duration);
       return () => gameClock.clearTimeout(timer);
     }
-    if (import.meta.env.DEV && window.location.pathname.endsWith("/trodain-review.html")) return;
+    if (!onEventEnd && import.meta.env.DEV && window.location.pathname.endsWith("/trodain-review.html")) return;
     const leave = duration + EVENT_DICE_HOLD_DURATION_MS;
     const leaveTimer = gameClock.setTimeout(() => setPhase("leaving"), leave);
-    const endTimer = gameClock.setTimeout(() => setPhase("done"), leave + EVENT_DICE_FADE_DURATION_MS);
+    const endTimer = gameClock.setTimeout(() => {
+      setPhase("done");
+      finish();
+    }, leave + EVENT_DICE_FADE_DURATION_MS);
     return () => {
       gameClock.clearTimeout(leaveTimer);
       gameClock.clearTimeout(endTimer);

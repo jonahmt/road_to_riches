@@ -920,8 +920,9 @@ temporarily hides both in a live game. Narrow windows stack the roster
 along the bottom. The venture grid, card reveal, promotions, payments,
 market changes and final standings use illustrated courtyard panels.
 The local promotion shows the level change first, then itemizes the salary
-and resulting cash balance. AI promotions show the new level and salary
-together during their timed turn. Collecting a suit updates the tray immediately.
+and resulting cash balance. During AI playback the same two promotion
+pages advance automatically on the game clock. Collecting a suit updates
+the tray immediately.
 
 The intended player-facing label for a square is its name. IDs belong in
 the engine and protocol. The current prototype still displays numbers

@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 
 from road_to_riches.board import load_board
-from road_to_riches.engine.game_loop import GameLog
+from road_to_riches.engine.game_loop import GameConfig, GameLog, GameLoop
 from road_to_riches.models.game_state import GameState
 from road_to_riches.models.player_state import PlayerState
 from road_to_riches.protocol import (
@@ -21,7 +21,7 @@ from road_to_riches.protocol import (
     InputRequestType,
     PresentationRequest,
 )
-from road_to_riches.server.server_input import WebSocketPlayerInput
+from road_to_riches.server.server_input import AIPacing, WebSocketPlayerInput
 
 
 class FakeWebSocket:
@@ -85,6 +85,102 @@ def _make_state() -> GameState:
     board, stock = load_board("boards/test_board.json")
     players = [PlayerState(player_id=0, position=0, ready_cash=1500)]
     return GameState(board=board, stock=stock, players=players)
+
+
+@pytest.mark.parametrize("actor", [0, 1])
+def test_lucky_roll_waits_for_the_browser_before_the_card_pays(monkeypatch, actor):
+    roll = Mock(return_value=3)
+    monkeypatch.setattr("road_to_riches.events.turn_events.roll_dice", roll)
+
+    async def run():
+        adapter = WebSocketPlayerInput(asyncio.get_running_loop(), ai_pacing=AIPacing(0, 0))
+        human = RecordingWebSocket()
+        adapter.set_client_for_player(0, human)
+        adapter.enable_playback(human)
+        state = _make_state()
+        state.players.append(PlayerState(player_id=1, position=0, ready_cash=1500))
+        state.current_player_index = actor
+        config = GameConfig(board_path="boards/test_board.json", num_players=2)
+        game = GameLoop(config, adapter, saved_state=state)
+        playing = asyncio.create_task(asyncio.to_thread(game.run_script, "cards/004/004.py", actor))
+        try:
+            await _wait_for_sent(human, 2)
+            request = json.loads(human.sent[1])
+            assert request["type"] == "event_roll"
+            assert request["player_id"] == 0
+            assert request["data"] == {"player_id": actor, "value": 3}
+            assert not playing.done()
+            assert game.state.players[actor].ready_cash == 1500
+            adapter.receive_presentation_ack(request["request_id"], human, player_id=0)
+            await asyncio.wait_for(playing, 2)
+            await _wait_for_sent(human, 7)
+            messages = [json.loads(raw) for raw in human.sent]
+            assert messages[2]["msg"] == "presentation_resolved"
+            assert not any(m["msg"] == "dice" for m in messages)
+            assert game.state.players[actor].ready_cash == 1620
+            assert game.state.current_player_index == actor
+            roll.assert_called_once()
+        finally:
+            adapter.remove_client_for_player(0)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_ai_order_plays_after_response_before_returning_to_the_engine(disconnect):
+    async def run():
+        pacing = AIPacing(0, 0)
+        adapter = WebSocketPlayerInput(asyncio.get_running_loop(), "default", ai_pacing=pacing)
+        human, bot = RecordingWebSocket(), RecordingWebSocket()
+        adapter.set_client_for_player(0, human)
+        adapter.set_client_for_player(1, bot)
+        adapter.enable_playback(human)
+        state = _make_state()
+        state.players.append(PlayerState(player_id=1, position=0, ready_cash=1500))
+        order = asyncio.to_thread(adapter.choose_stock_buy, state, 1, GameLog())
+        choice = asyncio.create_task(order)
+        try:
+            await _wait_for_sent(human, 2)
+            prompt = json.loads(human.sent[1])
+            assert prompt["type"] == "BUY_STOCK"
+            assert not adapter.receive_response((1, 7), human, player_id=1)
+            assert adapter.receive_response((0, 15), bot, player_id=1)
+            await _wait_for_sent(human, 3)
+            playback = json.loads(human.sent[2])
+            assert playback["type"] == "ai_decision"
+            assert playback["game_id"] == "default"
+            assert playback["player_id"] == 0
+            assert playback["data"] == {
+                "request": {k: prompt[k] for k in ("type", "player_id", "data")},
+                "response": [0, 15],
+            }
+            assert not adapter.receive_response((1, 7), bot, player_id=1)
+            adapter.receive_presentation_ack(playback["request_id"], bot, player_id=0)
+            assert not adapter._presentation_ack_ready.is_set()
+            assert not choice.done()
+            if disconnect:
+                adapter.remove_client_for_player(0)
+            else:
+                adapter.receive_presentation_ack(playback["request_id"], human, player_id=0)
+            assert await asyncio.wait_for(choice, 2) == (0, 15)
+            assert adapter._pending_presentation is None
+            if disconnect:
+                replacement = RecordingWebSocket()
+                adapter.set_client_for_player(0, replacement)
+                adapter.enable_playback(bot)
+                adapter.present_event_roll(state, 1, 6)
+                await _wait_for_sent(replacement, 1)
+                assert json.loads(replacement.sent[0])["msg"] == "dice"
+            else:
+                await _wait_for_sent(human, 4)
+                assert json.loads(human.sent[3])["msg"] == "presentation_resolved"
+        finally:
+            if not adapter._response_ready.is_set():
+                adapter.receive_response(None, bot, player_id=1)
+            adapter.remove_client_for_player(0)
+            adapter.remove_client_for_player(1)
+
+    asyncio.run(run())
 
 
 @pytest.fixture

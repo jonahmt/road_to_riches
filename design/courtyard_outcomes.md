@@ -33,7 +33,11 @@ The revealed grid uses `venture_grid.cells` from the snapshot, with an
 unmarked grid if the snapshot omits it. The protocol sends ownership and
 the drawn card separately, without a mapping from card numbers to cell
 coordinates. The web view therefore shows the number on the illustrated
-card only. CPU turns can still proceed directly to reveal.
+card only. In a courtyard match with decision playback enabled, the CPU
+opens the same selector. Its cursor starts at the first free cell and
+moves one column or row per step to the accepted answer. The grid shows
+the selected coordinate and bonus, then confirms automatically before
+the card reveal. Keyboard and pointer controls stay inactive during playback.
 
 ## Arcade
 

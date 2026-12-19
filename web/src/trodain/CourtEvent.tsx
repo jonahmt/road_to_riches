@@ -164,8 +164,15 @@ export default function CourtEvent({presentation:p,assignedPlayerId:me,state,onC
   const [showSalary,setSalary]=useState(false);
   const {type,data,playerId}=p;
   const promotion=type==="promotion_completed";
-  // Only the player at the bank can turn the page before a remote roll resumes.
-  const salary=promotion&&(showSalary||playerId!==me);
+  // The AI owns its result acknowledgment. Its observer turns the page on
+  // game time, while a remote human's unsynchronized receipt stays on salary.
+  const autoPageMs=promotion&&playerId!==me?Number(data.intro_ms)||0:0;
+  const salary=promotion&&(showSalary||(playerId!==me&&!autoPageMs));
+  useEffect(()=>{
+    if(!autoPageMs)return;
+    const page=gameClock.setTimeout(()=>setSalary(true),autoPageMs);
+    return ()=>gameClock.clearTimeout(page);
+  },[autoPageMs]);
   const venture=type==="venture_card_revealed";
   const trade=type==="stock_trade";
   const investment=type==="shop_investment";

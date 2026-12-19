@@ -265,6 +265,10 @@ class GameServer:
                                 session.game_loop.state,
                             )
 
+                elif msg_type == "enable_playback":
+                    if session.player_input is not None:
+                        session.player_input.enable_playback(ws)
+
                 elif msg_type == "presentation_ack":
                     assert session.player_input is not None
                     session.player_input.receive_presentation_ack(

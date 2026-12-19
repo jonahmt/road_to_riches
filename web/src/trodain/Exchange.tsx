@@ -5,7 +5,7 @@ import { stockPrice, type GameState, type SquareInfo, type InputRequest } from "
 import { closedShopTurns, rankOf } from "../shopStatusPresentation";
 import { clampStockQuantity, defaultStockQuantity, districtLabel, maxBuyQuantity, projectedStockPrice, type StockOverlayMode } from "../stockOverlay";
 import { LocatorMap, team } from "./Locator";
-import { Knight } from "./TrodainHud";
+import { Portrait as Knight } from "./Portrait";
 import "./exchange.css";
 
 type ShopRule = (state: GameState, square: SquareInfo) => number;
@@ -18,6 +18,8 @@ interface ExchangeProps {
   rent?: ShopRule;
   baseRent?: ShopRule;
   capital?: ShopRule;
+  playerId?: number | null;
+  playback?: { district: number; quantity?: number; focus?: "confirm" | "skip" | "max" };
 }
 
 interface Holding { quantity: number; price?: number; price_per_share?: number }
@@ -145,13 +147,14 @@ interface QuantityProps {
   cash: number;
   deficit: number;
   amount: string;
+  focusMax?: boolean;
   busy?: boolean;
   setAmount: (value: string) => void;
 }
 
 const money = (amount: number) => gold(amount) + "G";
 
-export function ExchangeQuantity({mode, id, max, price, pendingFluctuation = 0, cash, deficit, amount, busy, setAmount}: QuantityProps) {
+export function ExchangeQuantity({mode, id, max, price, pendingFluctuation = 0, cash, deficit, amount, busy, setAmount, focusMax}: QuantityProps) {
   const quantity = Number(amount);
   const valid = Number.isInteger(quantity) && quantity > 0 && quantity <= max;
   // Orders settle at the quoted price. The projection is for the end of the turn.
@@ -170,7 +173,7 @@ export function ExchangeQuantity({mode, id, max, price, pendingFluctuation = 0, 
         <button type="button" aria-label="Increase shares" disabled={busy || quantity >= max} onClick={() => adjust(quantity + 1)}>▲</button>
         <button type="button" aria-label="Decrease shares" disabled={busy || quantity <= 1} onClick={() => adjust(quantity - 1)}>▼</button>
       </div>
-      <button type="button" onClick={() => adjust(max)} disabled={busy}>Max {max}</button>
+      <button type="button" onClick={() => adjust(max)} disabled={busy} data-court-focus={focusMax || undefined}>Max {max}</button>
     </div>
     <dl aria-live="polite">
       <dt>{buying ? "Purchase amount" : "Sale amount"}</dt>
@@ -189,12 +192,15 @@ export function Exchange(props: ExchangeProps) {
   return <Market key={JSON.stringify(props.request)} {...props}/>;
 }
 
-function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capital }: ExchangeProps) {
+function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capital, playback, playerId = request.player_id }: ExchangeProps) {
   const { mode, rows, player, cash, deficit } = exchangeMarket(state, request);
-  const ownerName = (id: number) => id === request.player_id ? "You" : "Player " + id;
+  const ownerName = (id: number) => id === playerId ? "You" : "Player " + id;
   const options = rows.filter(r => r.maximum > 0);
-  const [selected, select] = useState(options[0]?.id);
-  const [amount, setAmount] = useState<string | null>(null);
+  const [cursor, select] = useState(options[0]?.id);
+  const [entry, setAmount] = useState<string | null>(null);
+  const selected = playback?.district ?? cursor;
+  const amount = playback ? playback.quantity === undefined ? null : String(playback.quantity) : entry;
+  const observing = !!playback;
   // A trader can survey all districts, even those where they hold no shares.
   const row = rows.find(r => r.id === selected) ?? options[0] ?? rows[0];
   const selectedRow = row?.maximum ? row : undefined;
@@ -237,8 +243,8 @@ function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capita
   useLayoutEffect(() => { if (!busy) sent.current = false; }, [busy, request]);
   useLayoutEffect(() => {
     previous.current = "";
-    if (!busy) dialog.current?.focus({ preventScroll: true });
-  }, [editing, busy]);
+    if (!busy && !observing) dialog.current?.focus({ preventScroll: true });
+  }, [editing, busy, observing]);
   const keydown = useEffectEvent((e: KeyboardEvent) => {
     if (document.body.dataset.gameplayHotkeysSuppressed === "true" ||
         document.querySelector(".ce-overlay, .court-growth, .ta-overlay, .tr-results[open]")) return;
@@ -271,16 +277,17 @@ function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capita
     }
   });
   useLayoutEffect(() => {
+    if (observing) return;
     window.addEventListener("keydown", keydown, true);
     return () => window.removeEventListener("keydown", keydown, true);
-  }, []);
+  }, [observing]);
 
   return <section className="court-exchange" role="dialog" aria-modal="true" aria-labelledby="cx-title"
     onClick={e => {
       // A pointer click on Max or a stepper should not change the Space action.
       if (e.detail && e.target instanceof Element && e.target.closest("button")) dialog.current?.focus({preventScroll: true});
     }}
-    ref={dialog} tabIndex={-1} aria-busy={!!busy} data-phase={editing ? "quantity" : "district"}
+    ref={dialog} tabIndex={-1} aria-busy={!!busy} data-phase={editing ? "quantity" : "district"} inert={observing}
     style={{ "--district": DISTRICT_COLORS[id], "--trader": team[request.player_id] } as CSSProperties}>
     <div className="cx-layout">
       <h2 id="cx-title" aria-description={forced ? "Raise " + gold(deficit) + " in cash" : undefined}>{title}</h2>
@@ -291,7 +298,7 @@ function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capita
       </div>
       {editing ? <ExchangeQuantity mode={mode} id={id} max={max} price={price} cash={cash} deficit={deficit}
           pendingFluctuation={state.stock.stocks.find(s => s.district_id === id)?.pending_fluctuation}
-          amount={amount} busy={busy} setAmount={setAmount}/> : <figure className="cx-locator">
+          amount={amount} busy={busy} setAmount={setAmount} focusMax={playback?.focus === "max"}/> : <figure className="cx-locator">
         <LocatorMap state={state} district={id}/>
         {!selectedRow && <figcaption>{buying ? "Insufficient cash" : "No shares here"}</figcaption>}
       </figure>}
@@ -335,11 +342,12 @@ function Market({ state, request, busy, onSubmit, onBack, rent, baseRent, capita
         })}
       </div>
       <div className="cx-controls">
-        <small>{editing ? "A / D  Adjust   ·   W  Max   ·   S  Min" : "W / S  District"}</small>
-        {(editing || !forced || onBack) && <button type="button" disabled={busy} onClick={back}>
-          <kbd>Esc</kbd>{editing || forced || (buying && onBack) ? "Back" : "Skip"}</button>}
-        {selectedRow && <button type="button" className="cx-confirm" disabled={busy || (editing && !valid)} onClick={commit}>
-          <kbd>Space</kbd>{editing ? buying ? "Buy" : "Sell" : "Choose"}</button>}
+        <small>{observing ? ownerName(request.player_id) : editing ? "A / D  Adjust   ·   W  Max   ·   S  Min" : "W / S  District"}</small>
+        {(editing || !forced || onBack) && <button type="button" disabled={busy} onClick={back} data-court-focus={playback?.focus === "skip" || undefined}>
+          {!observing && <kbd>Esc</kbd>}{editing || forced || (buying && onBack) ? "Back" : "Skip"}</button>}
+        {selectedRow && <button type="button" className="cx-confirm" disabled={busy || (editing && !valid)} onClick={commit}
+          data-court-focus={playback?.focus === "confirm" || undefined}>
+          {!observing && <kbd>Space</kbd>}{editing ? buying ? "Buy" : "Sell" : "Choose"}</button>}
       </div>
     </div>
   </section>;

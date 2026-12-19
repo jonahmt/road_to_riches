@@ -251,6 +251,8 @@
   box-shadow:0 2px 1px #0c1c36;
 }
 .iv-actions button:last-child { background:var(--lit); color:var(--ink); }
+.iv-flow[inert] .iv-actions kbd { display:none; }
+.iv-flow[inert] .iv-actions button:last-child:not([data-court-focus]) { background:var(--panel); color:var(--vellum); }
 .iv-actions kbd { font:700 .86em system-ui,sans-serif; }
 .iv-actions output {
   position:absolute;

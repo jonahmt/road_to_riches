@@ -70,7 +70,7 @@
   font: 900 calc(var(--td-side) * .54) / 1 system-ui, sans-serif;
 }
 
-.td-movement, .td-counter, .td-windup {
+.td-movement, .td-counter, .td-windup, .td-event {
   --td-side: clamp(52px, 17vmin, 96px);
   --td-scale: .86;
   --td-dock: calc(var(--td-scale) * var(--td-side));
@@ -80,7 +80,7 @@
 }
 
 @media (min-width: 780px) and (aspect-ratio > 13/10) {
-  .td-movement, .td-counter, .td-windup {
+  .td-movement, .td-counter, .td-windup, .td-event {
     /* At rest a face projects 14/13 of its CSS side in the 7-side lens. */
     --td-side: min(15.1dvh, 164px);
     --td-scale: 1;

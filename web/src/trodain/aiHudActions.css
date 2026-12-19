@@ -1,0 +1,6 @@
+/* Keep the human cursor colors, then depress just the chosen control. */
+.trodain .th-slot [data-ai-confirmed=true] :is(button[data-court-focus], .th-venture button[aria-pressed=true]) {
+  filter: brightness(1.17);
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px #773a15a6, 0 0 0 2px #fff5b9;
+}

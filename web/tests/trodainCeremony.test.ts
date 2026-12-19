@@ -219,8 +219,7 @@ test("a buy receipt shows the traded quantity, district and execution cost", () 
   assert.match(exercise({ ...receipt, acknowledgmentPending: true }), /Continuing/);
 });
 
-test("investment shows value, then price and capital, releasing only the owner on game time", async t => {
-  exercise(example("shop_investment"));
+async function timedScreen(t: import("node:test").TestContext) {
   // Retain state between server renders and run the receipt's timed effect
   // without the browser keyboard listener.
   const timers = "data:text/javascript," + encodeURIComponent(`
@@ -238,8 +237,15 @@ test("investment shows value, then price and capital, releasing only the owner o
   const effects = await import(timers);
   const code = bundle.output[0].code.replace(react, timers);
   const { default: Screen, gameClock } = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+  gameClock.setSpeed(1);
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
   t.mock.method(performance, "now", () => Date.now());
+  return { effects, Screen, gameClock };
+}
+
+test("investment shows value, then price and capital, releasing only the owner on game time", async t => {
+  exercise(example("shop_investment"));
+  const { effects, Screen, gameClock } = await timedScreen(t);
   let calls = 0;
   function draw(start = false, playerId = 0, acknowledgmentPending = false, price = 53) {
     effects.reset(start);
@@ -345,7 +351,33 @@ test("the illustrated card retains the server name, number and description, with
   assert.doesNotMatch(fallback, /tv-engraving/);
 });
 
-test("a remote promotion immediately shows the new level and salary without granting control", () => {
+test("an AI promotion automatically turns from the level change to salary on game time", async t => {
+  const remote = example("promotion_completed");
+  const presentation = { ...remote, data: { ...remote.data, intro_ms: 1700, stop_ms: 2500 } };
+  const first = exercise(presentation, 2, "Enter");
+  assert.match(first, /Player 0 returned.*Promotion!.*Level 4 to Level 5/);
+  assert.doesNotMatch(first, /View salary|Total promotion salary/);
+  const { effects, Screen, gameClock } = await timedScreen(t);
+  function draw(start = false) {
+    effects.reset(start);
+    return renderToStaticMarkup(createElement(Screen, {
+      presentation, state, assignedPlayerId: 2, onContinue: () => assert.fail("AI owns the release"),
+    }));
+  }
+  assert.equal(draw(true), first);
+  const cleanup = effects.effect();
+  t.mock.timers.tick(500);
+  gameClock.setSpeed(1.5);
+  t.mock.timers.tick(400);
+  gameClock.setSpeed(2);
+  t.mock.timers.tick(299);
+  assert.equal(draw(), first);
+  t.mock.timers.tick(1);
+  assert.match(draw(), /Player 0’s salary.*Total promotion salary.*Waiting for Player 0/);
+  cleanup();
+});
+
+test("a remote human promotion immediately shows the new level and salary without granting control", () => {
   const remote = example("promotion_completed");
   const first = exercise(remote, 2);
   assert.match(first, /Level 5 · Royal bank.*Player 0’s salary.*Total promotion salary.*\+1,939.*Ready cash.*2,059/);

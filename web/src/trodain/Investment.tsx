@@ -65,34 +65,37 @@ interface Props {
   onSubmit: (response: unknown) => void;
   investment?: Flow;
   draw?: Draw;
+  playback?: { accept: boolean; amount?: number; focus?: "confirm" | "max" };
 }
 
-export function Investment({state, request, busy, onSubmit, investment: controlled, draw}: Props) {
+export function Investment({state, request, busy, onSubmit, investment: controlled, draw, playback}: Props) {
   const fallback = useInvestment(state,controlled ? null : request);
   const investment = controlled ?? fallback!;
   const first = investment.offer;
-  if (!first) return <section className="iv-ask">
+  if (!first) return <section className="iv-ask" inert={!!playback}>
     <h2 className="iv-question">No investment available</h2>
     <div className="th-panel th-choice">
-      <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(null)}>Skip</button>
+      <button type="button" data-menu-back disabled={busy} onClick={() => onSubmit(null)} data-court-focus={!!playback || undefined}>Skip</button>
     </div>
   </section>;
-  if (investment.phase === "ask") return <section className="iv-ask">
+  if (investment.phase === "ask") return <section className="iv-ask" inert={!!playback}>
     <h2 className="iv-question">Would you like to invest?</h2>
     <div className="th-panel th-choice">
-      <button type="button" className="th-gold" disabled={busy} onClick={()=>investment.change("select")}>Yes</button>
-      <button type="button" data-menu-back disabled={busy} onClick={()=>onSubmit(null)}>No</button>
+      <button type="button" className="th-gold" disabled={busy} onClick={()=>investment.change("select")}
+        data-court-focus={playback?.accept || undefined}>Yes</button>
+      <button type="button" data-menu-back disabled={busy} onClick={()=>onSubmit(null)}
+        data-court-focus={playback?.accept === false || undefined}>No</button>
     </div>
   </section>;
   const square = first.square;
   const district = square.property_district!;
-  return <section className="iv-flow" data-square-picker="active" data-phase={investment.phase}>
+  return <section className="iv-flow" data-square-picker="active" data-phase={investment.phase} inert={!!playback}>
     <h2 className="iv-question">{investment.phase === "select" ? "Invest in which shop?" : "Invest how much?"}</h2>
     <ShareStrip state={state} district={district}/>
     {investment.phase === "select"
-      ? <PickShop flow={investment} selected={square.id} busy={busy}/>
+      ? <PickShop flow={investment} selected={square.id} busy={busy} playback={playback}/>
       : <Amount key={square.id} state={state} square={square} max={first.max} cash={investment.cash}
-          busy={busy} draw={draw} back={()=>investment.change("select")} onSubmit={onSubmit}/>}
+          busy={busy} draw={draw} back={()=>investment.change("select")} onSubmit={onSubmit} playback={playback}/>}
   </section>;
 }
 
@@ -113,13 +116,13 @@ function useInvestmentKeys(busy: boolean | undefined, act: (key: string) => bool
   },[]);
 }
 
-function PickShop({flow,selected,busy}: {flow: Flow; selected:number; busy?:boolean}) {
+function PickShop({flow,selected,busy,playback}: {flow: Flow; selected:number; busy?:boolean; playback?:Props["playback"]}) {
   const {squares,change} = flow;
   const cycle = (by: number) => {
     const index = squares.findIndex(s => s.id === selected);
     change("select",squares[(index + squares.length + by) % squares.length].id);
   };
-  useInvestmentKeys(busy,key => {
+  useInvestmentKeys(busy || !!playback,key => {
     if (key === "escape") change("ask");
     else if (key === " " || key === "enter") change("amount");
     else if (key === "q" || key === "e") cycle(key === "q" ? -1 : 1);
@@ -134,7 +137,8 @@ function PickShop({flow,selected,busy}: {flow: Flow; selected:number; busy?:bool
       <button type="button" disabled={busy} onClick={()=>cycle(-1)}><kbd>Q</kbd> Previous</button>
       <button type="button" disabled={busy} onClick={()=>cycle(1)}><kbd>E</kbd> Next</button>
     </>}
-    <button type="button" disabled={busy} onClick={()=>change("amount")}><kbd>Space</kbd> Choose</button>
+    <button type="button" disabled={busy} onClick={()=>change("amount")}
+      data-court-focus={playback?.focus === "confirm" || undefined}><kbd>Space</kbd> Choose</button>
   </div>;
 }
 
@@ -155,10 +159,12 @@ interface AmountProps {
   draw?: Draw;
   back: () => void;
   onSubmit: (response: unknown) => void;
+  playback?: Props["playback"];
 }
 
-export function Amount({state,square,max,cash,draw,busy,back,onSubmit}: AmountProps) {
-  const [amount, setAmount] = useState(max);
+export function Amount({state,square,max,cash,draw,busy,back,onSubmit,playback}: AmountProps) {
+  const [entry, setAmount] = useState(max);
+  const amount = playback?.amount ?? entry;
   const [place, setPlace] = useState(0);
   const picture = useRef<HTMLCanvasElement>(null);
   const paint = useEffectEvent(()=>{ if(picture.current) draw?.(picture.current,square.id); });
@@ -172,7 +178,7 @@ export function Amount({state,square,max,cash,draw,busy,back,onSubmit}: AmountPr
   const rank = rankOf(currentShopRent(state,square));
   const confirm = () => { if (!busy && order) onSubmit(order); };
   const adjust = (dir: number) => setAmount(n=>adjustDigit(n,place,dir,max));
-  useInvestmentKeys(busy,key=>{
+  useInvestmentKeys(busy || !!playback,key=>{
     if (key === "escape") back();
     else if (key === " " || key === "enter") confirm();
     else if (key === "a" || key === "arrowleft") setPlace(n=>Math.min(n+1,digits.length-1));
@@ -221,8 +227,10 @@ export function Amount({state,square,max,cash,draw,busy,back,onSubmit}: AmountPr
       {(!order || amount > cash) && <output>{!order ? "Enter 1–" + formatGold(max) + "G" :
           "Sell stock to cover " + formatGold(amount - cash) + "G"}</output>}
       <button type="button" disabled={busy} onClick={back}><kbd>Esc</kbd> Back</button>
-      <button type="button" disabled={busy} onClick={()=>setAmount(max)}>Max {formatGold(max)}G</button>
-      <button type="button" disabled={busy || !order} onClick={confirm}><kbd>Space</kbd> Invest</button>
+      <button type="button" disabled={busy} onClick={()=>setAmount(max)}
+        data-court-focus={playback?.focus === "max" || undefined}>Max {formatGold(max)}G</button>
+      <button type="button" disabled={busy || !order} onClick={confirm}
+        data-court-focus={playback?.focus === "confirm" || undefined}><kbd>Space</kbd> Invest</button>
     </div>
   </>;
 }

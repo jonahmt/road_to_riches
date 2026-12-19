@@ -40,11 +40,16 @@ They are layout calculations, not measurements from a running Wii frame.
 
 | Screen | Estimated reference | Web layout |
 | --- | --- | --- |
-| Promotion | (213, 104), 454 × 159 with four suits above the border | Same target, 19 px copy, 21 px heading and 48 px levels. The local player advances to the salary page. AI turns open on salary. |
+| Promotion | (213, 104), 454 × 159 with four suits above the border | Same target, 19 px copy, 21 px heading and 48 px levels. The local player advances to the salary page. During AI playback the bank shows the level change for 1.7 game seconds, then the salary for 2.5. |
 | Salary | Headline (151, 37), 578 × 83. Breakdown (223, 122), 433 × 144 | Headline (151, 36), 578 × 82. Breakdown centered below it at y ≈ 122 with 19 px labels and 21 px values. The additional comeback bonus and ready cash remain visible. |
 | Suit pickup | The [41:10 sequence](https://www.youtube.com/watch?v=mdQQH9CjDlE&t=2470s) shows collection before card selection | Standard and wild suits update the roster immediately by request. No separate window or confirmation appears. |
 | Festival and fallback messages | Festival is a gallery example with no matching English game message. The generic `ui_game_011` layout does not identify which events use it. | A centered 592 × 78 minimum banner uses 20 px type. Longer server descriptions expand the window. |
 | Transient log notices | English messages 3091 and 3092 describe the Boon and Take a Break outcomes. They do not establish window position. | Short messages sit near the bottom at 45% of viewport width with 16 px text. They use the existing notice queue and disappear without confirmation. |
+
+AI playback allows at least 2 game seconds for an order receipt, 2.6 for a
+district price change, 2.2 for a rent payment and 2.8 for a venture reveal.
+The server holds each result independently of the decision that led to it.
+The viewer never needs to confirm an AI result.
 
 Transaction notices keep the existing nonblocking 2.4-second timer. If a
 menu, die, shop panel, route or overview takes priority, the notice uses

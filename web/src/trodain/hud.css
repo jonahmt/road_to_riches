@@ -149,8 +149,12 @@
 .th-name small { font-size: .75em; font-weight: 750; margin-left: auto; white-space: nowrap; }
 .th-value { margin-block: .09em; }
 .th-value span { font-size: .78em; font-weight: 600; color: #c9d3df; }
-.th-value b { font-size: 1.03em; text-shadow: 0 1px #102039; animation: th-change .55s ease-out; }
+.th-value b { font-size: 1.03em; text-shadow: 0 1px #102039; }
 .th-value + .th-value b { color: var(--gold); }
+.th-value b[data-at-target] { animation: th-target 1.6s ease-in-out infinite; }
+@keyframes th-target {
+  50% { color: #fffbe6; text-shadow: 0 1px #102039, 0 0 .28em #ffbe39; }
+}
 .th-delta {
   position: absolute;
   z-index: 1;
@@ -175,9 +179,26 @@
   22%, 72% { transform: translateY(-3px); opacity: 1; }
   100% { transform: translateY(-20px); opacity: 0; }
 }
-.th-suits { gap: .27em; margin-top: .34em; justify-content: flex-start; }
-.th-suits svg { width: 1.25em; height: 1.25em; color: #758397; filter: drop-shadow(0 1px #101928); }
-.th-wild { align-self: center; color: #fff7da; white-space: nowrap; font-size: .92em; }
+.th-suits { --suit-size: 1.25em; gap: .27em; margin-top: .34em; justify-content: flex-start; align-items: center; }
+.th-suits svg, .th-wild { width: var(--suit-size); height: var(--suit-size); min-width: 0; }
+.th-suits svg { color: #758397; filter: drop-shadow(0 1px #101928); }
+.th-wild > span {
+  display: block;
+  position: relative;
+  height: 100%;
+  background: url("/atlas/plates/suit-yourself.png") center / auto 116% no-repeat;
+}
+.th-wild b {
+  position: absolute;
+  bottom: 0;
+  left: -.35em;
+  padding: 0 .15em;
+  background: var(--ink);
+  border-radius: .3em;
+  color: #fff7da;
+  font-size: .62em;
+  line-height: 1;
+}
 
 .th-tools {
   position: absolute;
@@ -385,7 +406,6 @@
 }
 @keyframes th-appear { from { opacity: 0; } }
 @keyframes th-raise { from { opacity: 0; transform: translateY(8px); } }
-@keyframes th-change { 45% { transform: scale(1.1); color: white; } }
 
 @media (max-height: 685px), (max-width: 1020px) {
   .th-hud { --edge: 14px; --margin: 14px; font-size: 12px; }
@@ -433,7 +453,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .th-hud[data-view=match] .th-roster .th-value b { font-size: clamp(10px, 3.05vw, 15px); }
-  .th-hud[data-view=match] .th-roster .th-value { letter-spacing: -.025em; }
+  .th-hud[data-view=match] .th-roster .th-value { letter-spacing: -.025em; container-type: inline-size; }
+  .th-hud[data-view=match] .th-roster .th-value[data-long] b { font-size: min(14cqi, 15px); }
   .th-hud[data-view=match] .th-roster .th-name strong { font-size: clamp(11px, 3vw, 15px); }
   .th-hud[data-view=match] .th-roster .th-player { padding-inline: clamp(3px, 1vw, 7px); }
   .th-hud[data-view=match] .th-slot {
@@ -469,7 +490,7 @@
   .th-tools button { width: 29px; height: 29px; min-height: 29px; }
   .th-tool-column { justify-content: flex-end; }
   .th-roster { top: calc(var(--edge) + 73px); }
-  .th-suits svg { width: 1.08em; height: 1.08em; }
+  .th-suits { --suit-size: 1.08em; }
   .th-name { flex-wrap: wrap; }
   .th-slot:is([data-prompt=BUY_SHOP], [data-prompt=FORCED_BUYOUT]) h2 { font-size: 1.13em; }
   .th-hud .th-play { font-size: 18px; }
@@ -552,14 +573,16 @@
     align-items: center;
     height: 2.51em;
     margin-left: .88em;
-    padding: 0 .85em 0 1.5em;
+    padding: 0 9% 0 1.5em;
   }
   .th-hud[data-view=match] .th-roster .th-knight { width: 2.18em; left: -.88em; }
   .th-hud[data-view=match] .th-active { transform: none; }
   .th-hud[data-view=match] .th-active::after { left: -1.94em; right: auto; }
   .th-hud[data-view=match] .th-player-data {
     display: grid;
-    grid-template-columns: 1fr 1.08fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-rows: 1em 1.04em;
+    min-width: 0;
     align-items: center;
     gap: 0 .46em;
     line-height: 1;
@@ -569,17 +592,18 @@
   .th-hud[data-view=match] .th-name strong { font-size: 1.06em; letter-spacing: -.025em; }
   .th-hud[data-view=match] .th-name small { font-size: .65em; }
   .th-hud[data-view=match] .th-suits {
+    --suit-size: 1em;
     grid-area: 1/2;
     justify-content: flex-end;
     align-items: center;
     gap: .18em;
     margin: 0;
   }
-  .th-hud[data-view=match] .th-suits svg { width: 1em; height: 1em; }
-  .th-hud[data-view=match] .th-wild { font-size: .74em; }
-  .th-hud[data-view=match] .th-roster .th-value { grid-row: 2; gap: .16em; margin: 0; }
+  /* Leave room for the comma descender above the lower gold rule. */
+  .th-hud[data-view=match] .th-roster .th-value { grid-row: 2; gap: .16em; margin: 0; translate: 0 -.11em; }
   .th-hud[data-view=match] .th-roster .th-value span { font-size: .62em; color: #e6ebef; }
-  .th-hud[data-view=match] .th-roster .th-value b { font-size: 1.18em; font-weight: 780; letter-spacing: -.045em; }
+  .th-hud[data-view=match] .th-roster .th-value b { font-size: 1.04em; font-weight: 780; letter-spacing: -.035em; }
+  .th-hud[data-view=match] .th-roster .th-value[data-long] b { font-size: .93em; }
   .th-hud[data-view=match] .th-delta {
     left: auto;
     right: calc(100% + 2.7em);

@@ -620,7 +620,8 @@ function isGameplayHotkeySuppressed(): boolean {
   return document.body.dataset.gameplayHotkeysSuppressed === "true";
 }
 
-const CourtControls = createContext<{
+export const CourtControls = createContext<{
+  playback?: { amount?: number; partner?: number };
   state: GameState | null;
   picker: boolean;
   playerId: number | null;
@@ -1127,6 +1128,7 @@ function App({ review }: AppProps = {}) {
                 onStart: () => connect(uri), onSubmit: submitResponse, rent: currentShopRent, capital: remainingShopCapital,
                 liquidationStock: !submittedTransaction && !blockingPresentationActive && liquidationAssetMode === "stock" ? liquidationRequest : null,
                 backFromSale: () => setLiquidationAssetMode("choose"),
+                onPlaybackComplete: finishPresentation,
                 onPurchaseComplete: () => {
                   if (activePresentation?.type !== "shop_purchase") return;
                   const shops = activePresentation.data.shops;
@@ -1344,7 +1346,7 @@ function App({ review }: AppProps = {}) {
       )}
 
       {courtyard && clientState.gameState && activePresentation &&
-        !["arcade_intro", "arcade_result", "suit_collected", "shop_purchase"].includes(activePresentation.type) && (
+        !["arcade_intro", "arcade_result", "suit_collected", "shop_purchase", "ai_decision", "event_roll"].includes(activePresentation.type) && (
           <Suspense fallback={null}>
             <CourtEvent
               key={activePresentation.requestId}
@@ -3737,7 +3739,7 @@ export function LiquidationChoiceWidget({
   const court = useContext(CourtControls);
   if (court) return (
     <section className="panel action-panel liquidation-choice-widget" aria-label="Choose an asset to sell">
-      <h2>You're short {formatGold(-cash)}G. What would you like to sell?</h2>
+      <h2>{court.playback ? `Player ${request.player_id} is` : "You're"} short {formatGold(-cash)}G. {court.playback ? "What to sell?" : "What would you like to sell?"}</h2>
       <div className="liquidation-asset-options">
         <button type="button" disabled={!hasStock} onClick={() => onChoose("stock")}>Sell stocks</button>
         <button type="button" disabled={!hasShops} onClick={() => onChoose("shop")}>Sell a shop</button>
@@ -5356,10 +5358,12 @@ export function BuyShopOfferWidget({
   onChangeSquare: () => void;
   onSubmit: (value: unknown) => void;
 }) {
+  const court = useContext(CourtControls);
   const selectedChoice = choices.find((choice) => choice.squareId === selectedSquareId) ?? null;
   const confirmedChoice = choices.find((choice) => choice.squareId === confirmedSquareId) ?? null;
   const readyCash = asNumber(request.data.cash);
-  const [amount, setAmount] = useState("1");
+  const [editedAmount, setAmount] = useState("1");
+  const amount = String(court?.playback?.amount ?? editedAmount);
   const normalizedAmount = normalizePositiveOfferPrice(Number(amount));
 
   useEffect(() => {
@@ -5368,7 +5372,6 @@ export function BuyShopOfferWidget({
     }
   }, [confirmedChoice?.squareId, confirmedChoice?.currentValue]);
 
-  const court = useContext(CourtControls);
   useEffect(() => {
     if (court) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -5489,7 +5492,7 @@ export function BuyShopOfferWidget({
               value={amount}
               disabled={responsePending}
               onChange={(event) => setAmount(event.target.value)}
-              autoFocus
+              autoFocus={!court?.playback}
             />
             <button
               type="button"
@@ -5548,11 +5551,13 @@ export function SellShopOfferWidget({
   onChangeSquare: () => void;
   onSubmit: (value: unknown) => void;
 }) {
+  const court = useContext(CourtControls);
   const selectedChoice = choices.find((choice) => choice.squareId === selectedSquareId) ?? null;
   const confirmedChoice = choices.find((choice) => choice.squareId === confirmedSquareId) ?? null;
   const [targetPlayerId, setTargetPlayerId] = useState<number | null>(null);
-  const targetPlayer = targets.find((player) => player.playerId === targetPlayerId) ?? null;
-  const [amount, setAmount] = useState("1");
+  const targetPlayer = targets.find((player) => player.playerId === (court?.playback?.partner ?? targetPlayerId)) ?? null;
+  const [editedAmount, setAmount] = useState("1");
+  const amount = String(court?.playback?.amount ?? editedAmount);
   const normalizedAmount = normalizePositiveOfferPrice(Number(amount));
 
   useEffect(() => {
@@ -5562,7 +5567,6 @@ export function SellShopOfferWidget({
     }
   }, [confirmedChoice?.squareId, confirmedChoice?.currentValue]);
 
-  const court = useContext(CourtControls);
   useEffect(() => {
     if (court) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -5735,7 +5739,7 @@ export function SellShopOfferWidget({
               value={amount}
               disabled={responsePending}
               onChange={(event) => setAmount(event.target.value)}
-              autoFocus
+              autoFocus={!court?.playback}
             />
             <button
               type="button"
@@ -5807,8 +5811,12 @@ export function TradeExchangeWidget({
   onPhaseChange: (phase: TradePhase) => void;
   onSubmit: (value: unknown) => void;
 }) {
-  const [goldMode, setGoldMode] = useState<"none" | "offer" | "request">("none");
-  const [goldAmount, setGoldAmount] = useState("0");
+  const court = useContext(CourtControls);
+  const [editedMode, setGoldMode] = useState<"none" | "offer" | "request">("none");
+  const [editedAmount, setGoldAmount] = useState("0");
+  const playbackGold = court?.playback?.amount;
+  const goldMode = playbackGold === undefined ? editedMode : playbackGold > 0 ? "offer" : playbackGold < 0 ? "request" : "none";
+  const goldAmount = playbackGold === undefined ? editedAmount : String(Math.abs(playbackGold));
   const phaseProperties = phase === "offer" ? proposerProperties : (targetPlayer?.properties ?? []);
   const chosenSquareIds = phase === "offer" ? offeredSquareIds : requestedSquareIds;
   const selectedChoice =
@@ -5833,7 +5841,6 @@ export function TradeExchangeWidget({
     }
   }, [phase]);
 
-  const court = useContext(CourtControls);
   useEffect(() => {
     if (court) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -6195,9 +6202,11 @@ function CounterOfferWidget({
   onSubmit: (value: unknown) => void;
 }) {
   const facts = negotiationOfferFacts(request.data.offer);
-  const local = useContext(CourtControls)?.playerId;
+  const court = useContext(CourtControls);
+  const local = court?.playerId;
   const originalPrice = asNumber(request.data.original_price);
-  const [amount, setAmount] = useState(String(originalPrice));
+  const [editedAmount, setAmount] = useState(String(originalPrice));
+  const amount = String(court?.playback?.amount ?? editedAmount);
   const numericAmount = Number(amount);
   const isTrade = facts?.type === "trade";
   const normalizedAmount = Number.isFinite(numericAmount)
@@ -6228,7 +6237,7 @@ function CounterOfferWidget({
           step="1"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
-          autoFocus
+          autoFocus={!court?.playback}
         />
         {isTrade && facts && (
           <small>
@@ -6369,7 +6378,9 @@ export function PromptPanel({
     request.type === "CANNON_TARGET" ? "Target who?" :
     request.type === "VACANT_PLOT_TYPE" ? "Build what?" :
     request.type === "RENOVATE" ? "Renovate into what?" :
-    request.type === "COUNTER_PRICE" ? "Adjust the terms." :
+    request.type === "COUNTER_PRICE" ? court.playback ? "Counteroffer" : "Adjust the terms." :
+    court.playback && offer ? (offer.type === "trade" ? "Trade shops?" :
+      offer.buyerId === request.player_id ? "Buy this shop?" : "Sell this shop?") :
     offer?.type === "trade" ? "Agree to this exchange?" :
     offer ? (offer.buyerId === court.playerId ? "Buy this shop at this price?" : "Sell this shop at this price?") : null;
 
@@ -6385,7 +6396,7 @@ export function PromptPanel({
         <CourtSeal/>
         <div>
           <p className="eyebrow">Action</p>
-          <h2>{question ?? (request ? getPromptTitle(request) : "Watching the Board")}</h2>
+          <h2>{court?.playback && request && `Player ${request.player_id} · `}{question ?? (request ? getPromptTitle(request) : "Watching the Board")}</h2>
           {!question && <p>{request ? getPromptHelp(request) : "No decision is needed from you right now."}</p>}
         </div>
       </header>
@@ -6653,7 +6664,8 @@ export function AuctionBidWidget({
   responsePending: boolean;
   onSubmit: (value: unknown) => void;
 }) {
-  const [amount, setAmount] = useState(String(minimum));
+  const [editedAmount, setAmount] = useState(String(minimum));
+  const amount = String(useContext(CourtControls)?.playback?.amount ?? editedAmount);
   const bid = Number(amount);
   const valid = Number.isInteger(bid) && bid >= minimum && bid <= cash;
   return (

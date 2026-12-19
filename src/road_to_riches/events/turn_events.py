@@ -523,7 +523,7 @@ class RollForEventEvent(GameEvent):
     old RollForEvent ScriptCommand.  The game loop reads get_result() and
     sends it back to the generator.
 
-    Non-interactive (the game loop logs and plays dice animation after execute).
+    Dispatch presents the throw before the generator receives the result.
     """
 
     player_id: int
@@ -534,3 +534,6 @@ class RollForEventEvent(GameEvent):
 
     def get_result(self) -> int:
         return self._roll
+
+    def log_message(self) -> str:
+        return f"Player {self.player_id} rolls a {self._roll}!"

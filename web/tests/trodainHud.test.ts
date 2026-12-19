@@ -33,6 +33,7 @@ const hooks = registerHooks({
 });
 const { exchangeMarket, exchangeOrder, ExchangeQuantity, exchangeKey } = await import("../src/trodain/Exchange.tsx");
 const { investmentOffers } = await import("../src/trodain/Investment.tsx");
+const { AiHudActions, hudFrames } = await import("../src/trodain/AiHudActions.tsx");
 const { TrodainHud, bindHudKeys, useStockOffer } = await import("../src/trodain/TrodainHud.tsx").finally(() => hooks.deregister());
 const state: GameState = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
 const make = (type: InputRequest["type"], data: InputRequest["data"]): InputRequest => ({ type, player_id: 0, data });
@@ -79,6 +80,37 @@ const invest = make("INVEST", {
 const grid = (fill: number | null) => Array.from({ length: 8 }, () => Array<number | null>(8).fill(fill));
 const venture = make("CHOOSE_VENTURE_CELL", { cells: grid(null) });
 
+test("computer menus show the real selection without taking human focus", () => {
+  const play = (request: InputRequest, response: unknown) =>
+    renderToStaticMarkup(createElement(AiHudActions, { state, request, response, onDone: noop }));
+  const plan = (request: InputRequest, response: unknown) => hudFrames({state, request, response});
+  assert.match(play(turn, "roll"), /th-menu.*inert="".*th-roll.*data-court-focus="true"/);
+  assert.deepEqual(plan(turn, "roll").map(f => [f.action, !!f.confirmed, !!f.windup]), [
+    ["roll", false, false], ["roll", true, false], [undefined, false, true],
+  ]);
+  const manage = plan(make("PRE_ROLL", { has_stock: false, has_shops: true }), "trade");
+  assert.deepEqual(manage.map(f => f.action), ["roll", "overview", "shops", "buy_shop", "sell_shop", "trade", "trade"]);
+  assert.equal(manage.at(-1)?.confirmed, true);
+  assert.equal(play(fork, 28), ""); // arrows live in the scene
+  for (const request of [stop, buy, buyout]) {
+    assert.match(play(request, false), /inert="".*th-board-ask.*data-court-focus="true"/);
+    assert.deepEqual(plan(request, false).map(f => f.choice), [true, false, false]);
+    assert.deepEqual(plan(request, true).map(f => f.choice), [true, true]);
+    assert.equal(plan(request, false).at(-1)?.confirmed, true);
+  }
+});
+
+test("computer venture cursor travels from first free cell to its exact answer", () => {
+  const cells = grid(null);
+  cells[0][0] = cells[1][2] = 1;
+  const request = make("CHOOSE_VENTURE_CELL", { cells });
+  const frames = hudFrames({state, request, response: [2,2]});
+  assert.deepEqual(frames.map(f => f.cell), [[0,1], [0,2], [1,2], [2,2], [2,2]]);
+  assert.equal(frames.at(-1)?.confirmed, true);
+  const markup = renderToStaticMarkup(createElement(AiHudActions, { state, request, response: [2,2], onDone: noop }));
+  assert.match(markup, /inert="".*th-venture.*aria-label="A2" aria-pressed="true".*Claim A2/);
+});
+
 test("preview, roll wind-up, and live menu expose the appropriate actions", () => {
   assert.deepEqual(actions(render(null, { onStart: noop })), ["Play match"]);
   assert.deepEqual(actions(render(null)), []);
@@ -91,6 +123,32 @@ test("preview, roll wind-up, and live menu expose the appropriate actions", () =
   const empty = { ...state, players: state.players.map(p => ({ ...p, owned_properties: [] })) };
   assert.deepEqual(actions(render(make("PRE_ROLL", { ...turn.data, has_shops: false, has_stock: false }),
     { state: empty, overview: true })), ["Roll dice", "Return to play", "Manage shops"]);
+});
+
+test("only qualifying worth pulses, and the wild card always precedes the four fixed slots", () => {
+  const match = structuredClone(state);
+  match.board.target_networth = 12345;
+  const cash = [1402, 12344, 12345, 12346];
+  for (const [i, player] of match.players.entries()) {
+    player.ready_cash = cash[i];
+    player.owned_properties = [];
+    player.owned_stock = {};
+    player.suits.WILD = i % 3;
+  }
+  const rows = render(turn, { state: match }).match(/<article .*?<\/article>/gs)!;
+  assert.equal(rows.length, 4);
+  rows.forEach((row, i) => {
+    assert.equal(row.includes('data-at-target="true"'), i >= 2);
+    assert.match(row, /Cash<\/span><b>[\d,]+<\/b>/);
+    if (i >= 2) assert.match(row, /Worth<\/span><b data-at-target="true">12,34[56]<\/b>/);
+    const slots = row.slice(row.indexOf('class="th-suits"'));
+    assert.match(slots, /class="th-wild".*data-hud-suit="SPADE".*HEART.*DIAMOND.*CLUB/);
+    assert.doesNotMatch(slots, /★/);
+    assert.equal(slots.includes("Wild cards ×"), i % 3 !== 0);
+    if (i === 2) assert.match(slots, /Wild cards × 2"><b>2<\/b>/);
+  });
+  match.players[2].ready_cash--;
+  assert.equal(render(turn, {state: match}).match(/data-at-target/g)?.length, 1);
 });
 
 test("buying and forced buyouts replace the roster with the buyer’s live balances", () => {

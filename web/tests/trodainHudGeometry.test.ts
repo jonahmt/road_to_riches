@@ -69,7 +69,7 @@ test("the shop, ledger and roster share an edge and the fully occupied roster cl
   near(height, 168);
   near(pixels(match, "--tray"), 261);
   near(pixels(match + " .th-name strong", "font-size", em), 17);
-  near(pixels(roster + " .th-value b", "font-size", em), 19);
+  near(pixels(roster + " .th-value b", "font-size", em), 17);
   near(pixels(buyer, "width"), 180);
   near(pixels(shop, "width"), 225);
   near(pixels(shop, "height"), 177);
@@ -82,7 +82,7 @@ test("the shop, ledger and roster share an edge and the fully occupied roster cl
 });
 
 test("the result face and route arrows match the board scale before and after docking", () => {
-  const cube = ".td-movement, .td-counter, .td-windup";
+  const cube = ".td-movement, .td-counter, .td-windup, .td-event";
   near(pixels(cube, "--td-side") * 7 / 6.5, 80);
   near(pixels(cube, "--td-floor"), 330);
   near(pixels(cube, "--td-left"), 122);

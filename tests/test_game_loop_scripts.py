@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 from unittest.mock import create_autospec, patch
 
 import pytest
@@ -26,6 +27,7 @@ from road_to_riches.models.venture_grid import VentureGrid
 def _make_input() -> PlayerInput:
     mock = create_autospec(PlayerInput, instance=True)
     mock.notify.return_value = None
+    mock.present_event_roll.side_effect = partial(PlayerInput.present_event_roll, mock)
     mock.notify_dice.return_value = None
     mock.retract_log.return_value = None
     return mock
@@ -142,6 +144,10 @@ class TestRunScript:
 
         assert loop.state.current_player.player_id == 0
         assert loop.state.players[0].ready_cash == 1120
+        assert [entry.event.event_type for entry in loop.pipeline.history] == [
+            "RollForEventEvent",
+            "TransferCashEvent",
+        ]
         loop.input.notify_dice.assert_called_once_with(
             3,
             0,

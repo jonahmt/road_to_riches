@@ -52,7 +52,7 @@ this game.
 
 | Screen | Original evidence | Courtyard at 880 × 495 |
 | --- | --- | --- |
-| Full roster | `reference-menu.png` and `reference-stop.png` show (564, 266), 261 × 168. Each player occupies a 42 px band. | Same bounds across the turn, cast, path and shop inspection. Names are 17 px and numbers 19 px. The 35 px portrait sits left, 16 px suits at upper right and the two amounts below. The current-player mark sits outside the left edge. |
+| Full roster | `reference-menu.png` and `reference-stop.png` show (564, 266), 261 × 168. Each player occupies a 42 px band. | Same bounds across the turn, cast, path and shop inspection. Names and amounts are about 17 px. Longer amounts shrink to keep digits and commas inside the gold trim. The 35 px portrait sits left, 16 px suits at upper right and the two amounts below. The current-player mark sits outside the left edge. |
 | Signed cash change | `reference-payment.png` at 41:01.2 shows about 82 × 32 bubbles to the left of the two affected rows. | Each animated change starts at 81 px minimum width with 18 px signed numerals, anchored to that player’s own row. Longer amounts expand left. |
 | Locator | The map in `reference-menu.png` is near (60, 296), 137 × 138. Frame 1313 also shows a 186 × 20 shortcut underneath. | (60, 296), 138 × 138, with a 186 px wide label and 15 px text at y ≈ 434. It remains during the shop submenu. |
 | Stop and inspection | The right panel in `reference-stop.png` shows district, shop, stars, value, price and capital at (600, 83), 225 × 177. Frame 8583 omits capital for an unowned shop. | Same footprint. The 19 px district and 16 px shop identifier occupy separate lines ending near x816 and x809. Labels end at x809 with 16 px type. Amounts at x816 use 19 px type with a 42 px row pitch. An owned shop also identifies the owner under the thumbnail. Manual inspection retains its close control. The four balances below stay fixed. |
@@ -91,3 +91,29 @@ die poses. The CSS test reads the desktop declarations through Vite. It
 does not measure browser text wrapping, animations or occlusion. The
 [gallery](trodain_parity.md) covers live layout and the
 [event notes](courtyard_presentations.md) cover receipts and transitions.
+
+## Roster and automatic turns
+
+The roster reserves the leftmost suit slot for the illustrated Suit Yourself
+card. A second or subsequent wild adds a count inside that slot. Spade,
+heart, diamond and club keep their positions when wild cards change.
+Cash can count through payments. Worth always shows the current total and
+only pulses in brightness while that player meets or exceeds the board's
+target. The pulse stops on a drop below target and respects reduced motion.
+
+For the [local playback protocol](technical.md), Court shows the computer's
+prompt as an inert view. The server supplies the actual answer. Each menu
+reconstructs a visible path from its normal opening selection to that answer.
+The player cannot submit a choice on the computer's behalf. The browser
+acknowledges completion automatically before the server applies the action.
+
+The shared HUD covers turn choices, route arrows, stops, purchases and
+Venture cells. The exchange and investment flows show the invitation,
+cursor, quantity and confirmation, including the maximum when it is the
+default. The exchange uses the same camera and music as human play.
+The other decisions use the commerce and script widgets with the same
+on-board selection highlights. All playback timers follow the game clock.
+
+For a scripted die, the automatic windup lasts 700 ms, the throw 760 ms,
+the result 1,000 ms and the fade 240 ms at normal speed. The movement
+counter stays independent. Only after the fade can the script continue.

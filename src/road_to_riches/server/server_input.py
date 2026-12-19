@@ -1,7 +1,6 @@
 """Server-side PlayerInput that routes requests to specific players over WebSocket.
 
-Each input request is sent only to the client controlling that player_id.
-Broadcast messages (log, dice, state_sync, game_over) go to all clients.
+Input requests are broadcast. Only the assigned socket can answer.
 """
 
 from __future__ import annotations
@@ -10,8 +9,10 @@ import asyncio
 import logging
 import threading
 from collections import deque
+from dataclasses import replace
 from time import monotonic
 from typing import Any
+from uuid import uuid4
 
 from road_to_riches.engine.affordability import stock_liquidation_value
 from road_to_riches.engine.game_loop import GameLog, PlayerInput
@@ -39,6 +40,19 @@ from road_to_riches.protocol import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_OUTBOUND_MESSAGES = 128
+PLAYBACK_TIMEOUT_SECONDS = 30
+PLAYBACK_TYPES = frozenset({"ai_decision", "event_roll"})
+
+# Game seconds, including the reveal animation and time to read the result.
+# The three arcade reels take 2.29 s to stop before displaying the outcome.
+AI_RESULT_MINIMUM_SECONDS = {
+    "stock_trade": 2.0,
+    "stock_price_changed": 2.6,
+    "rent_payment": 2.2,
+    "venture_card_revealed": 2.8,
+    "arcade_intro": 2.0,
+    "arcade_result": 4.0,
+}
 
 
 class AIPacing:
@@ -105,6 +119,8 @@ class WebSocketPlayerInput(PlayerInput):
         self._pending_request: InputRequest | None = None
         self._pending_presentation: PresentationRequest | None = None
         self._presentation_ack_ready = threading.Event()
+        self._playback_lock = threading.Lock()
+        self._playback_ws: Any | None = None
         self._last_dice: tuple[int, int] | None = None
         self._recent_log: deque[str] = deque(maxlen=100)
 
@@ -121,10 +137,25 @@ class WebSocketPlayerInput(PlayerInput):
         if ws not in self._all_ws:
             self._all_ws.append(ws)
 
+    def enable_playback(self, ws: Any) -> None:
+        """Opt the local human's current connection into automatic playback."""
+        with self._playback_lock:
+            if self.ai_pacing is not None and self._player_ws.get(0) is ws:
+                self._playback_ws = ws
+
     def remove_client_for_player(self, player_id: int) -> None:
         """Unregister a player's client."""
         ws = self._player_ws.pop(player_id, None)
         if ws is not None:
+            if player_id == 0:
+                with self._playback_lock:
+                    self._playback_ws = None
+                    pending = self._pending_presentation
+                    if pending and pending.presentation_type in PLAYBACK_TYPES:
+                        # Playback can be skipped on disconnect. Real decisions
+                        # and result barriers still belong to the reconnecting player.
+                        self._pending_presentation = None
+                        self._presentation_ack_ready.set()
             ws_id = id(ws)
             if ws_id in self._ws_players:
                 pids = self._ws_players[ws_id]
@@ -142,7 +173,7 @@ class WebSocketPlayerInput(PlayerInput):
         Accept only explicit responses from the WebSocket assigned to the
         player currently being prompted.
         """
-        if self._expecting_player is None:
+        if self._expecting_player is None or self._response_ready.is_set():
             logger.warning("Ignoring input response when no player is expected")
             return False
         if player_id is None:
@@ -430,20 +461,17 @@ class WebSocketPlayerInput(PlayerInput):
                     )
                 ),
             )
-        if self._pending_request is not None:
+        prompt = self._pending_request
+        if prompt is not None:
             self._send_raw(
                 ws,
-                encode(msg_input_request(self._pending_request, game_id=self._game_id)),
+                encode(msg_input_request(prompt, game_id=self._game_id)),
             )
-        if self._pending_presentation is not None:
+        pending = self._pending_presentation
+        if pending and (pending.presentation_type not in PLAYBACK_TYPES or ws is self._playback_ws):
             self._send_raw(
                 ws,
-                encode(
-                    msg_presentation_request(
-                        self._pending_presentation,
-                        game_id=self._game_id,
-                    )
-                ),
+                encode(msg_presentation_request(pending, game_id=self._game_id)),
             )
 
     def _request_input(self, req: InputRequest, state: GameState) -> Any:
@@ -460,11 +488,15 @@ class WebSocketPlayerInput(PlayerInput):
         self._response_ready.wait()
         self._expecting_player = None
         self._expecting_request_type = None
-        # The browser already has the prompt. Wait after the authorized AI
-        # response so disconnects during this interval cannot strand the turn.
-        if self.ai_pacing is not None and req.player_id != 0:
-            self.ai_pacing.wait(self.ai_pacing.decision_delay)
         self._pending_request = None
+        # Show the accepted choice against the pre-action state. The engine
+        # cannot spend cash or advance a turn until this method returns.
+        if self.ai_pacing is not None and req.player_id != 0:
+            played = self._playback(
+                "ai_decision", {"request": req.payload(), "response": self._response}
+            )
+            if not played:
+                self.ai_pacing.wait(self.ai_pacing.decision_delay)
         logger.debug("Got response: %r", self._response)
         return self._response
 
@@ -476,20 +508,15 @@ class WebSocketPlayerInput(PlayerInput):
 
     def report_context(self) -> dict[str, Any]:
         """Return current presentation/input context for optional bug evidence."""
-        pending_prompt = None
-        if self._pending_request is not None:
-            pending_prompt = {
-                "type": self._pending_request.type.value,
-                "player_id": self._pending_request.player_id,
-                "data": self._pending_request.data,
-            }
+        prompt = self._pending_request
+        presentation = self._pending_presentation
         pending_presentation = None
-        if self._pending_presentation is not None:
+        if presentation is not None:
             pending_presentation = {
-                "request_id": self._pending_presentation.request_id,
-                "type": self._pending_presentation.presentation_type,
-                "player_id": self._pending_presentation.player_id,
-                "data": self._pending_presentation.data,
+                "request_id": presentation.request_id,
+                "type": presentation.presentation_type,
+                "player_id": presentation.player_id,
+                "data": presentation.data,
             }
         movement_dice = None
         if self._last_dice is not None:
@@ -498,7 +525,7 @@ class WebSocketPlayerInput(PlayerInput):
                 "remaining": self._last_dice[1],
             }
         return {
-            "pending_prompt": pending_prompt,
+            "pending_prompt": prompt.payload() if prompt else None,
             "pending_presentation": pending_presentation,
             "movement_dice": movement_dice,
             "recent_log": list(self._recent_log),
@@ -931,8 +958,40 @@ class WebSocketPlayerInput(PlayerInput):
     def notify_ui(self, notification_type: str, data: dict[str, Any] | None = None) -> None:
         self._broadcast(msg_ui_notification(notification_type, data, game_id=self._game_id))
 
+    def present_event_roll(self, state: GameState, player_id: int, value: int) -> None:
+        if not self._playback("event_roll", {"player_id": player_id, "value": value}, state):
+            super().present_event_roll(state, player_id, value)
+
+    def _playback(self, kind: str, data: dict, state: GameState | None = None) -> bool:
+        """Pause for one automatic sequence on the opted-in local browser only."""
+        with self._playback_lock:
+            ws = self._playback_ws
+            if ws is None:
+                return False
+            request = PresentationRequest(uuid4().hex, kind, 0, data)
+            self._presentation_ack_ready.clear()
+            self._pending_presentation = request
+            if state is not None:
+                # AI prompts already sent this snapshot; script rolls may
+                # immediately follow other effects in the same generator.
+                self._send_raw(ws, encode(msg_state_sync(game_state_to_dict(state), self._game_id)))
+            self._send_raw(ws, encode(msg_presentation_request(request, self._game_id)))
+
+        if not self._presentation_ack_ready.wait(PLAYBACK_TIMEOUT_SECONDS):
+            logger.warning("Timed out waiting for automatic %s playback", kind)
+        with self._playback_lock:
+            self._pending_presentation = None
+            if self._playback_ws is ws:
+                self._send_raw(
+                    ws, encode(msg_presentation_resolved(request.request_id, self._game_id))
+                )
+        return True
+
     def present(self, state: GameState, request: PresentationRequest) -> None:
         """Broadcast a presentation and block until its owning socket acknowledges."""
+        autoplay = self._playback_ws is not None and request.player_id != 0
+        if autoplay and request.presentation_type == "promotion_completed":
+            request = replace(request, data={**request.data, "intro_ms": 1700, "stop_ms": 2500})
         self._presentation_ack_ready.clear()
         self._pending_presentation = request
         self._send_state(state)
@@ -944,11 +1003,17 @@ class WebSocketPlayerInput(PlayerInput):
         )
         self._presentation_ack_ready.wait()
         if self.ai_pacing is not None and request.player_id != 0:
-            if request.presentation_type == "shop_investment":
+            if request.presentation_type == "shop_investment" or (
+                autoplay and request.presentation_type == "promotion_completed"
+            ):
                 duration = (request.data["intro_ms"] + request.data["stop_ms"]) / 1000
             else:
                 purchase = request.data if request.presentation_type == "shop_purchase" else None
                 duration = ai_presentation_seconds(self.ai_pacing.presentation_delay, purchase)
+                if autoplay:
+                    duration = max(
+                        duration, AI_RESULT_MINIMUM_SECONDS.get(request.presentation_type, 0)
+                    )
             self.ai_pacing.wait(duration)
         self._broadcast(msg_presentation_resolved(request.request_id, game_id=self._game_id))
         self._pending_presentation = None

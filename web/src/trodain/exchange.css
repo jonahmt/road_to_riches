@@ -115,6 +115,19 @@
   box-shadow: inset 0 0 0 1px #985d2f, inset 0 0 0 2px #fff1b2;
 }
 .cx-layout .cx-row[aria-pressed=true] > * { border-right-color: #ffdc6c; }
+.court-exchange[inert] .cx-row[aria-pressed=true] { position: relative; }
+.court-exchange[inert] .cx-row[aria-pressed=true]::before {
+  content: "";
+  position: absolute;
+  top: 50%; right: 100%;
+  transform: translateY(-50%);
+  width: min(1.31em, 3.6vw); height: 80%;
+  background: var(--lit);
+  clip-path: polygon(0 26%,44% 26%,44% 0,100% 50%,44% 100%,44% 74%,0 74%);
+}
+.court-exchange[inert] .cx-controls .cx-confirm:not([data-court-focus]) {
+  background: var(--ledger); color: #fff2ce; text-shadow: none; box-shadow: none;
+}
 .cx-purse [data-deficit] { color:#ff9288; }
 .cx-locator, .cx-order {
   grid-area: 3/2/6/3;

@@ -45,6 +45,27 @@ Start at zero with looping enabled and use `loopStart` and `loopEnd` in seconds,
 
 The mix aligns and crossfades the two performances of the same phrase. The last 250 ms before the jump and a 100 ms extension past it match the corresponding frames on the first pass. This gives a resampler continuous input at the join. File duration includes the extension. Deriving the loop from file duration or using whole-file repeat would replay the intro.
 
+## Promotion
+
+[Banners Aloft](../web/public/trodain/promotion.wav) plays once on the
+promotion announcement for any player. Six short strokes from the high
+strings, flute and celesta rise over the horns. The full D major chord
+arrives at 1.21 seconds with a harp flourish and bell. The last second
+lets the hall ring out. This original three-second cue uses the same
+instruments and hall as the Atlas.
+
+The courtyard preloads the stereo WAV when match music starts. The board and
+stock market share a music gain control. Both dip to 15% over 65 ms, then
+return to normal between 2.1 and 3 seconds. This keeps the fanfare clear
+even when the next screen opens early. Music time and game input continue
+throughout. Mute applies to the whole mix. If loading fails, the original
+short synthesized chime still signals the promotion.
+
+Run `"$PYTHON" artifacts/atlas/music/src/promotion.py` in the rendering
+environment below to rebuild the standalone cue. Its
+[written score](../artifacts/atlas/music/src/promotion.py) uses MIDI pitches
+and times in seconds.
+
 ## Editing and rendering
 
 [The score book](../artifacts/atlas/music/src/music.py) contains the written themes, chord changes, counterpoint and rhythm parts. [The arranger](../artifacts/atlas/music/src/folio.py) uses an eighth-note grid. Each row covers four bars. Capital C is middle C, lowercase c the octave above. A hyphen holds a note and a dot rests. The key signature applies to melody and answers. Chord names specify absolute pitches. The MIDI tempo is measured in quarter notes even for compound meters.

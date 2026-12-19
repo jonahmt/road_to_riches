@@ -71,6 +71,9 @@
 }
 .court-route.court-back::after {background:linear-gradient(130deg,#fcf2dc,#9daeca)}
 .court-route.court-back kbd {border-color:#ccdcf1;color:#dfecff}
+.court-route-muted { opacity:.36; }
+.court-route-chosen::after { background:#ffdc65; }
+.court-route-chosen kbd { color:#152138; background:#ffdc65; }
 .court-shop {
   position:absolute; right:clamp(18px,5vw,96px); top:17%; z-index:6;
   width:clamp(214px,min(25vw,44vh),420px);

@@ -21,6 +21,7 @@ const bundle = await build({
     transform(code, id) {
       if (id.endsWith("/src/App.tsx")) return code + `
         export { reviewPrompts } from "./trodain/reviewPrompts";
+        export { actionSteps, AiActions } from "./trodain/AiActions";
         export { Promotion } from "./trodain/CourtEvent";
         export { remainingShopCapital };
         export { arrangeReviewPurchase, reviewEvents } from "./trodain/reviewEvents";`;
@@ -37,9 +38,9 @@ const bundle = await build({
 });
 assert.ok("output" in bundle && bundle.output[0].type === "chunk");
 type Gallery = typeof import("../src/App.tsx") & typeof import("../src/trodain/reviewPrompts.ts") &
-  typeof import("../src/trodain/CourtEvent.tsx") &
+  typeof import("../src/trodain/CourtEvent.tsx") & typeof import("../src/trodain/AiActions.tsx") &
   typeof import("../src/trodain/reviewEvents.ts");
-const { default: App, currentShopRent, remainingShopCapital, Promotion, LegacyPresentation, reviewPrompts, reviewEvents, arrangeReviewPurchase }: Gallery = await import(
+const { default: App, actionSteps, AiActions, CourtControls, currentShopRent, remainingShopCapital, Promotion, LegacyPresentation, reviewPrompts, reviewEvents, arrangeReviewPurchase }: Gallery = await import(
   "data:text/javascript;base64," + Buffer.from(bundle.output[0].code + "\n//# sourceURL=review.mjs").toString("base64")
 );
 const showcase = JSON.parse(readFileSync(new URL("../src/trodain/showcase.json", import.meta.url), "utf8"));
@@ -294,5 +295,63 @@ test("the original board retains its dedicated events and a single fallback for 
       assert.equal(html.match(/role="dialog"/g)?.length, 1, presentation.type);
       assert.equal(html.includes("Game Event"), !known.has(presentation.type), presentation.type);
     }
+  }
+});
+
+test("AI commerce uses inert human menus and ends on the accepted server choice", () => {
+  const responses: Record<string, unknown> = {
+    CHOOSE_SHOP_BUY: [2, 21, 271], CHOOSE_SHOP_SELL: [1, 27, 194],
+    TRADE: {target_player_id: 2, offer_shops: [22,27], request_shops: [21], gold_offer: -42},
+    ACCEPT_OFFER: "reject", COUNTER_PRICE: -13, CHOOSE_SHOP_AUCTION: 22,
+    AUCTION_BID: 84, LIQUIDATION: ["shop", 27, 0], SCRIPT_DECISION: 3, CANNON_TARGET: 2,
+    VACANT_PLOT_TYPE: "VP_TAX_OFFICE", RENOVATE: null, CHOOSE_ANY_SQUARE: 18,
+  };
+  const prompts = reviewPrompts.filter(prompt => screens[prompt.type] !== "hud");
+  assert.deepEqual(prompts.map(p => p.type).sort(), Object.keys(responses).sort());
+  for (const request of prompts) {
+    const response = responses[request.type];
+    const state = structuredClone(showcase);
+    const html = renderToStaticMarkup(createElement(AiActions, {
+      state, request, response, onDone: () => assert.fail("rendering should not advance playback"),
+    }));
+    assert.match(html, /data-playback="[^"]+" inert=""/);
+    const steps = actionSteps(state, request, response);
+    const views = steps.map(step => {
+      const view = renderToStaticMarkup(createElement(CourtControls.Provider, {
+        value: { state, playerId: 0, requestType: request.type, picker: !!step.selection,
+          playback: { amount: step.amount, partner: step.partner } },
+      }, step.content));
+      assert.match(view, /class="panel action-panel/);
+      assert.doesNotMatch(view, /NaN|undefined|Infinity|autoFocus|WASD move|Open Tools/);
+      if (step.selection) assert.ok(step.selection.eligibleSquareIds.has(step.selection.selectedSquareId));
+      return view;
+    });
+    const last = steps.at(-1)!;
+    assert.ok(last.focus, request.type);
+    if (request.type === "TRADE") {
+      assert.ok(views.some(view => view.includes("cc-partners")));
+      assert.deepEqual(steps.filter(s => s.focus === "[data-menu-first]").map(s => [...s.selection!.chosenSquareIds!]), [[22,27],[21]]);
+      assert.match(views.at(-1)!, /cc-pair.*value="42"/);
+    }
+    if (request.type === "CHOOSE_SHOP_SELL") assert.match(views.at(-1)!, /cc-shop.*value="194"/);
+    if (request.type === "CHOOSE_SHOP_BUY") assert.match(views.at(-1)!, /cc-shop.*value="271"/);
+    if (request.type === "AUCTION_BID") {
+      assert.match(views.at(-1)!, /Bid 84/);
+      assert.equal(actionSteps(state, request, null).at(-1)?.focus, "[data-menu-back]");
+    }
+    if (request.type === "COUNTER_PRICE") assert.match(views.at(-1)!, /Send -13/);
+    if (request.type === "LIQUIDATION") {
+      assert.match(views[0], /Sell stocks/);
+      assert.equal(last.selection?.selectedSquareId, 27);
+      assert.match(views.at(-1)!, /Bank sale value/);
+      assert.equal(actionSteps(state, request, ["stock", 2, 4]).length, 1);
+    }
+    if (request.type === "CHOOSE_ANY_SQUARE") {
+      assert.equal(steps[0].selection?.selectedSquareId, state.players[0].position);
+      assert.equal(last.selection?.selectedSquareId, 18);
+    }
+    if (request.type === "ACCEPT_OFFER") assert.equal(last.focus, ".offer-response-actions > button:nth-of-type(3)");
+    if (request.type === "SCRIPT_DECISION") assert.equal(last.focus, ".script-decision-options > button:nth-of-type(4)");
+    assert.deepEqual(state, showcase);
   }
 });

@@ -23,6 +23,7 @@ export interface Frame {
   demo: boolean;
   eligible: ReadonlySet<number>;
   paths: ReadonlyMap<number,string>;
+  aiDestination?: number;
   selecting: boolean;
   chosen?: ReadonlySet<number>;
   selected: number|null;
@@ -220,6 +221,8 @@ export function createCourt(host:HTMLElement,initial:Frame,onReady:()=>void,onFa
     }
     for(const [id,label] of frame.paths) {
       const key=keys.get(id)??anchor("court-route");
+      key.classList.toggle("court-route-muted", frame.aiDestination!==undefined && frame.aiDestination!==id);
+      key.classList.toggle("court-route-chosen", frame.aiDestination===id);
       const back=!frame.eligible.has(id);
       if(key.dataset.label===label && key.classList.contains("court-back")===back)continue;
       key.dataset.label=label;

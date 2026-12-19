@@ -159,8 +159,9 @@ before the associated price presentations. Neither changes an input payload.
 
 - `stock_trade` carries `player_id`, `district_id`, `side`, actual filled
   `quantity`, `unit_price`, `total`, `shares_after` and `cash_after`. Human
-  traders acknowledge the receipt explicitly. AI traders use the usual
-  presentation delay. A partial liquidation can lead to another liquidation
+  traders acknowledge the receipt explicitly. AI traders use the configured
+  presentation delay with a two-second minimum during courtyard playback.
+  A partial liquidation can lead to another liquidation
   request. Hide the previous menu while its response is pending.
 - `shop_investment` carries `player_id`, `square_id`, actual invested `amount`
   and before/after pairs for `value`, `price` (rent) and `max_capital`.
@@ -591,13 +592,47 @@ releases the barrier. Launchers and server/session fallbacks share both
 defaults, while explicit flags or the `ai_delay` and `ai_presentation_delay`
 lobby session values can override them independently.
 
+The local single-human courtyard browser sends `enable_playback` after
+each `assign_player`. The server accepts this only from the socket controlling
+player 0 in the default server-paced game. This connection can acknowledge
+two automatic presentations. Both use the existing `presentation_request`,
+`presentation_ack` and `presentation_resolved` messages. Player 0 owns the
+acknowledgment while the payload identifies the acting player.
+
+- After accepting an AI response, the server closes the input prompt and
+  sends `ai_decision` with the original `request` (type, player_id, data)
+  and the actual `response`, including a declined choice. The game thread
+  waits for the browser to finish showing the choice before returning it
+  to the engine. This replaces the fixed AI response delay. Existing
+  validation, transaction, and stock price presentations follow in order.
+- A script that yields `RollForEventEvent` uses the normal event pipeline.
+  Dispatch presents `event_roll` with the roller's `player_id` and the
+  single server-generated `value`. The browser animates the throw
+  automatically. The generator receives its result only after that
+  presentation, so a payout or a further decision cannot preempt the roll.
+  The movement counter remains separate.
+
+The server sends these two presentations only to the opted-in browser.
+Disconnecting or replacing that socket releases automatic playback and
+clears the opt-in. A 30-second timeout guards against an unresponsive
+renderer. Normal input and result barriers keep their own reconnect
+behavior. Other clients retain the usual AI delay and ordinary event die
+notifications.
+
+AI-owned results retain their normal acknowledgments. During playback, the
+server holds each result for its [reading time](courtyard_presentations.md)
+on the adjustable game clock. An AI promotion includes `intro_ms` for the
+level change and `stop_ms` for the salary breakdown. The browser changes
+pages at the first deadline and the server releases the result after both.
+
 The local single-human courtyard launcher enables `set_game_speed` on
 the default game. The server accepts this message only on the socket
 assigned to player 0, with matching `game_id`, `player_id` and a numeric
 `speed` of 1, 1.5 or 2. It changes pacing independently of game inputs
 and presentation acknowledgements. The AI subprocesses respond without
-sleeping. The game thread holds each response or presentation for the
-configured delay, including the intro and individual stops on shop tours.
+sleeping. The game thread holds responses without playback and AI-owned
+presentations for the configured delay, including the intro and individual
+stops on shop tours.
 A condition variable lets the WebSocket handler retime the remaining
 delay when the rate changes. The setting is local to that session and
 does not enter saved game state or affect multiplayer sessions.

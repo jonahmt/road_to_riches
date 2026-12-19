@@ -325,6 +325,10 @@ class PlayerInput(ABC):
     ) -> None:
         """Notify the UI of dice roll / remaining moves. Override if needed."""
 
+    def present_event_roll(self, state: GameState, player_id: int, value: int) -> None:
+        """Show a script roll before resuming its generator, without starting movement."""
+        self.notify_dice(value, 0, purpose="event", animate=True)
+
     def notify_ui(self, notification_type: str, data: dict[str, Any] | None = None) -> None:
         """Notify the UI about semantic, non-log presentation metadata.
 
@@ -485,6 +489,8 @@ class GameLoop:
                 self._handle_turn(event)
             case RollEvent():
                 self._handle_roll(event)
+            case RollForEventEvent():
+                self.input.present_event_roll(self.state, event.player_id, event.get_result())
             case WillMoveEvent():
                 self._handle_will_move(event)
             case MoveEvent():
@@ -1494,7 +1500,7 @@ class GameLoop:
 
         Drives the generator to completion. Yielded objects are either:
         - GameEvent instances: enqueued into the pipeline, get_result() sent back
-        - ScriptCommand instances: handled for I/O (messages, decisions, dice rolls)
+        - ScriptCommand instances: handled for I/O (messages and decisions)
         """
         import os
 
@@ -1515,14 +1521,6 @@ class GameLoop:
                     # Extra roll from script — run full movement sub-loop
                     self._do_extra_roll(cmd.player_id)
                     result = None
-                elif isinstance(cmd, RollForEventEvent):
-                    # Roll for event — execute, log, return roll value
-                    cmd.execute(self.state)
-                    roll = cmd.get_result()
-                    self.log.log(f"Player {cmd.player_id} rolls a {roll}!")
-                    self.input.notify_dice(roll, 0, purpose="event", animate=True)
-                    self.input.notify(self.state, self.log)
-                    result = roll
                 elif isinstance(cmd, GameEvent):
                     self._execute_event(cmd)
                     result = cmd.get_result()
